@@ -18,6 +18,7 @@ import {
   getExtraDiceLuckCost,
   isRadiationImmune,
 } from "../systems/fallout/rules";
+import { recalculateFalloutDerived } from "../systems/fallout/derived";
 import type {
   CombatDiceRollResult,
   FalloutAttribute,
@@ -283,6 +284,18 @@ export async function updateFalloutCharacterRecord(
   }
   if (input.items !== undefined) patch.items = input.items;
   if (input.perks !== undefined) patch.perks = input.perks;
+
+  const merged = { ...existing, ...patch } as unknown as FalloutCharacter;
+  const derived = recalculateFalloutDerived(merged);
+  patch.hpMax = derived.hpMax;
+  patch.hpCurrent = derived.hpCurrent;
+  patch.defense = derived.defense;
+  patch.initiative = derived.initiative;
+  patch.meleeDamageBonus = derived.meleeDamageBonus;
+  patch.carryWeightMax = derived.carryWeightMax;
+  patch.carryWeightCurrent = derived.carryWeightCurrent;
+  patch.encumbranceLevel = derived.encumbranceLevel;
+  patch.bodyParts = derived.bodyParts;
 
   const [updated] = await db
     .update(falloutCharacters)
@@ -641,6 +654,8 @@ function mapDbToFalloutCharacter(row: typeof falloutCharacters.$inferSelect): Fa
     initiative: row.initiative,
     meleeDamageBonus: row.meleeDamageBonus,
     carryWeightMax: row.carryWeightMax,
+    carryWeightCurrent: (row as any).carryWeightCurrent ?? 0,
+    encumbranceLevel: (row as any).encumbranceLevel ?? 0,
     attributes: (row.attributes as any) || {},
     skills: (row.skills as any) || {},
     tagSkills: (row.tagSkills as any) || [],

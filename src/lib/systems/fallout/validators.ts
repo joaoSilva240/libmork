@@ -45,10 +45,35 @@ export const falloutBodyPartSchema = z.object({
   label: z.string(),
   minRoll: z.number().int().min(1).max(20),
   maxRoll: z.number().int().min(1).max(20),
-  injuries: z.number().int().min(0).max(3).default(0),
-  isCrippled: z.boolean().default(false),
+  injuries: z.union([
+    z.tuple([
+      z.union([z.literal(0), z.literal(1), z.literal(2)]),
+      z.union([z.literal(0), z.literal(1), z.literal(2)]),
+      z.union([z.literal(0), z.literal(1), z.literal(2)]),
+    ]),
+    z.number().int().min(0).max(3),
+  ]).default([0, 0, 0]),
+  status: z.enum(["healthy", "wounded", "crippled"]).optional(),
+  isCrippled: z.boolean().optional(),
   resistances: falloutResistancesSchema,
 });
+
+export const falloutCharacterPerkSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  rank: z.number().int().min(1).default(1),
+  maxRank: z.number().int().min(1).optional(),
+  description: z.string().max(4000).nullable().optional(),
+  requirements: z.string().max(500).nullable().optional(),
+  imageUrl: z.string().max(500).nullable().optional(),
+  sourceKey: z.string().max(100).optional(),
+});
+
+/** Perks aceitam o formato legado (string) e o estruturado vindo do catálogo. */
+export const falloutPerkEntrySchema = z.union([
+  // String legada sem restrições: fichas antigas podem conter nomes vazios ou longos.
+  z.string(),
+  falloutCharacterPerkSchema,
+]);
 
 export const createFalloutCharacterSchema = z.object({
   campaignId: z.string().uuid().optional().nullable(),
@@ -76,8 +101,9 @@ export const createFalloutCharacterSchema = z.object({
     luc: 5,
   }),
   tagSkills: z.array(falloutSkillNameSchema).max(3).default([]),
-  perks: z.array(z.string()).default([]),
+  perks: z.array(falloutPerkEntrySchema).default([]),
   caps: z.number().int().min(0).default(0),
+  items: z.array(z.any()).optional(),
 });
 
 export type CreateFalloutCharacterInput = z.infer<typeof createFalloutCharacterSchema>;
@@ -95,7 +121,7 @@ export const updateFalloutCharacterSchema = z.object({
   tagSkills: z.array(falloutSkillNameSchema).max(3).optional(),
   bodyParts: z.record(falloutBodyLocationSchema, falloutBodyPartSchema).optional(),
   items: z.array(z.any()).optional(),
-  perks: z.array(z.string()).optional(),
+  perks: z.array(falloutPerkEntrySchema).optional(),
 });
 
 export type UpdateFalloutCharacterInput = z.infer<typeof updateFalloutCharacterSchema>;

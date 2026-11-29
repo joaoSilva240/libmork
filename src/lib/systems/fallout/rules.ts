@@ -6,9 +6,13 @@
 import type {
   CombatDiceRollResult,
   CombatDie,
+  FalloutAttribute,
   FalloutBodyLocation,
   FalloutBodyPart,
   FalloutCharacter,
+  FalloutCharacterPerk,
+  FalloutItem,
+  FalloutModItem,
   FalloutOrigin,
   FalloutRadiationCondition,
   FalloutRadiationStage,
@@ -17,9 +21,15 @@ import type {
   FalloutRollResult,
   FalloutSkillName,
   FalloutSkillState,
+  FalloutWeaponItem,
 } from "./types";
 import type { CreateFalloutCharacterInput } from "./validators";
+import { recalculateFalloutDerived } from "./derived";
+import { FALLOUT_ORIGIN_CONFIGS } from "./origins";
+import { catalogItemToFalloutItem, type CatalogItem } from "./itemCatalog";
 import {
+  FALLOUT_ATTRIBUTES,
+  FALLOUT_ATTRIBUTE_CONFIGS,
   FALLOUT_BODY_LOCATIONS,
   FALLOUT_DEFAULT_BODY_PARTS,
   FALLOUT_RADIATION_IMMUNE_ORIGINS,
@@ -371,8 +381,8 @@ export function initializeFalloutBodyParts(): Record<FalloutBodyLocation, Fallou
       label: meta.label,
       minRoll: meta.minRoll,
       maxRoll: meta.maxRoll,
-      injuries: 0,
-      isCrippled: false,
+      injuries: [0, 0, 0],
+      status: "healthy",
       resistances: {
         physical: 0,
         energy: 0,
@@ -401,6 +411,79 @@ export function initializeFalloutSkills(
   return skills as Record<FalloutSkillName, FalloutSkillState>;
 }
 
+/** Aceita o formato legado (string) e o estruturado do catálogo, sem bloquear ranks. */
+export function normalizeFalloutPerk(
+  entry: string | FalloutCharacterPerk,
+): FalloutCharacterPerk {
+  if (typeof entry === "string") return { name: entry, rank: 1 };
+  return { ...entry, rank: Math.max(1, entry.rank ?? 1) };
+}
+
+/** Ajuste de rank em jogo: piso 1 e teto no maxRank quando o catálogo informa. */
+export function adjustFalloutPerkRank(
+  perk: FalloutCharacterPerk,
+  delta: number,
+): FalloutCharacterPerk {
+  const raised = Math.max(1, perk.rank + delta);
+  return { ...perk, rank: perk.maxRank ? Math.min(raised, perk.maxRank) : raised };
+}
+
+/** Rótulo curto PT-BR do atributo: FOR, PER, RES, CAR, INT, AGI, SOR. */
+export function getFalloutAttributeShortLabel(attribute: FalloutAttribute): string {
+  return FALLOUT_ATTRIBUTE_CONFIGS[attribute].shortLabel.split(" / ")[0];
+}
+
+type PerkRequirementSource = {
+  requirements?: string | null;
+  requirementsEx?: unknown;
+};
+
+// No compêndio Foundry `system.requirements` vem vazio: a fonte real é `requirementsEx`.
+export function getFalloutPerkRequirementText(
+  source: PerkRequirementSource | null | undefined,
+): string | null {
+  const structured = source?.requirementsEx;
+  if (structured && typeof structured === "object") {
+    const { attributes, level } = structured as { attributes?: unknown; level?: unknown };
+    const parts: string[] = [];
+    if (attributes && typeof attributes === "object") {
+      for (const attribute of FALLOUT_ATTRIBUTES) {
+        const entry = (attributes as Record<string, unknown>)[attribute];
+        const minimum =
+          entry && typeof entry === "object" ? (entry as { value?: unknown }).value : undefined;
+        if (typeof minimum === "number" && minimum > 0) {
+          parts.push(`${getFalloutAttributeShortLabel(attribute)} ${minimum}`);
+        }
+      }
+    }
+    if (typeof level === "number" && level > 1) parts.push(`Nível ${level}`);
+    if (parts.length > 0) return parts.join(", ");
+  }
+  const legacy = typeof source?.requirements === "string" ? source.requirements.trim() : "";
+  return legacy || null;
+}
+
+export function applyFalloutConsumable(
+  character: FalloutCharacter,
+  itemId: string,
+): FalloutCharacter | null {
+  const index = character.items.findIndex((i) => i.id === itemId);
+  if (index === -1) return null;
+  const item = character.items[index];
+  if (item.type !== "consumable") return null;
+  if (item.quantity <= 0) return null;
+
+  const hpCurrent = Math.min(character.hpMax, character.hpCurrent + (item.hpRestored ?? 0));
+  const radiation = Math.max(0, character.radiation - (item.radsCured ?? 0)) + (item.radsInflicted ?? 0);
+  const newQuantity = item.quantity - 1;
+
+  const items = newQuantity <= 0
+    ? character.items.filter((_, i) => i !== index)
+    : character.items.map((it, i) => i === index ? { ...it, quantity: newQuantity } : it);
+
+  return { ...character, hpCurrent, radiation, items };
+}
+
 export function createInitialFalloutCharacter(
   input: CreateFalloutCharacterInput,
   ownerId: string,
@@ -409,9 +492,7 @@ export function createInitialFalloutCharacter(
   const charId = id || `fallout-char-${Date.now()}`;
   const now = new Date().toISOString();
 
-  const maxHp = calculateMaxHp(input.attributes.end, input.attributes.luc, input.level);
-
-  return {
+  const base: FalloutCharacter = {
     id: charId,
     campaignId: input.campaignId || null,
     ownerId,
@@ -422,19 +503,89 @@ export function createInitialFalloutCharacter(
     attributes: { ...input.attributes },
     skills: initializeFalloutSkills(input.tagSkills),
     tagSkills: [...(input.tagSkills || [])],
-    hpCurrent: maxHp,
-    hpMax: maxHp,
+    hpCurrent: 0,
+    hpMax: 0,
     radiation: 0,
     luckPointsCurrent: input.attributes.luc,
-    defense: calculateDefense(input.attributes.agi),
-    initiative: calculateInitiative(input.attributes.per, input.attributes.agi),
-    meleeDamageBonus: calculateMeleeDamageBonus(input.attributes.str),
-    carryWeightMax: calculateCarryWeightMax(input.attributes.str),
+    defense: 0,
+    initiative: 0,
+    meleeDamageBonus: 0,
+    carryWeightMax: 0,
+    carryWeightCurrent: 0,
+    encumbranceLevel: 0,
     caps: input.caps || 0,
     bodyParts: initializeFalloutBodyParts(),
-    items: [],
+    items: input.items ?? [],
     perks: [...(input.perks || [])],
     createdAt: now,
     updatedAt: now,
   };
+
+  const derived = recalculateFalloutDerived(base);
+  return { ...derived, hpCurrent: derived.hpMax };
+}
+
+export function getMaxFalloutPerks(level: number): number {
+  return Math.ceil(Math.max(1, level) / 2);
+}
+
+export function applyModToWeapon(weapon: FalloutWeaponItem, mod: FalloutModItem): FalloutWeaponItem {
+  const fx = mod.modEffects;
+  const qualitiesAdd = fx.qualitiesAdd ?? [];
+  const qualitiesRemove = new Set(fx.qualitiesRemove ?? []);
+  return {
+    ...weapon,
+    damageDiceRating: weapon.damageDiceRating + (fx.damageBonus ?? 0),
+    fireRate: Math.max(0, weapon.fireRate + (fx.fireRateBonus ?? 0)),
+    weight: weapon.weight + (fx.weightDelta ?? 0),
+    qualities: [...new Set([...weapon.qualities.filter((q) => !qualitiesRemove.has(q)), ...qualitiesAdd])],
+    installedMods: [...(weapon.installedMods ?? []), mod.id],
+    installedModsData: { ...(weapon.installedModsData ?? {}), [mod.id]: mod.modEffects },
+  };
+}
+
+export function removeModFromWeapon(weapon: FalloutWeaponItem, mod: FalloutModItem): FalloutWeaponItem {
+  const installedModsData = weapon.installedModsData ?? {};
+  const fx = installedModsData[mod.id] ?? mod.modEffects;
+  const qualitiesAdd = new Set(fx.qualitiesAdd ?? []);
+  const qualitiesRemove = fx.qualitiesRemove ?? [];
+  const { [mod.id]: _, ...remainingData } = installedModsData;
+  return {
+    ...weapon,
+    damageDiceRating: weapon.damageDiceRating - (fx.damageBonus ?? 0),
+    fireRate: Math.max(0, weapon.fireRate - (fx.fireRateBonus ?? 0)),
+    weight: weapon.weight - (fx.weightDelta ?? 0),
+    qualities: [...weapon.qualities.filter((q) => !qualitiesAdd.has(q)), ...qualitiesRemove],
+    installedMods: (weapon.installedMods ?? []).filter((id) => id !== mod.id),
+    installedModsData: remainingData,
+  };
+}
+
+export function resolveStartingItems(
+  origin: FalloutOrigin,
+  catalogLookup: (sourceKey: string) => CatalogItem | null,
+): FalloutItem[] {
+  const config = FALLOUT_ORIGIN_CONFIGS[origin];
+  const items: FalloutItem[] = [];
+  for (const entry of config.startingItems) {
+    const catalogItem = catalogLookup(entry.sourceKey);
+    let item: FalloutItem;
+    if (catalogItem) {
+      item = catalogItemToFalloutItem(catalogItem);
+    } else {
+      item = {
+        id: `starting-${entry.sourceKey}-${items.length}`,
+        name: entry.name,
+        type: "miscellany",
+        weight: 0,
+        costCaps: 0,
+        quantity: entry.quantity ?? 1,
+      };
+    }
+    if (entry.quantity && (item.type === "ammo" || item.type === "consumable" || item.type === "mod")) {
+      (item as any).quantity = entry.quantity;
+    }
+    items.push(item);
+  }
+  return items;
 }

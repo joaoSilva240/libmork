@@ -20,7 +20,10 @@ import {
   type CombatDiceRollResult,
   type FalloutCharacter,
   type FalloutBodyLocation,
+  type FalloutWeaponItem,
+  type FalloutAmmoItem,
 } from "@/lib/systems/fallout/types";
+import type { CombatSessionState } from "@/lib/engine/combat";
 import {
   rollCombatDice,
   getCharacterRadiation,
@@ -83,6 +86,11 @@ interface FalloutDiceRollerModalProps {
   initialSkill?: FalloutSkillName;
   /** Sorte já debitada no servidor; sincroniza a ficha sem novo PATCH. */
   onLuckSpent?: (luckPointsCurrent: number) => void;
+  initialMode?: "test2d20" | "combatDice";
+  initialWeapon?: FalloutWeaponItem | null;
+  onApGenerated?: (apCount: number) => void;
+  onConsumeAmmo?: (ammoItemId: string, amount: number) => void;
+  combatState?: CombatSessionState | null;
 }
 
 export function FalloutDiceRollerModal({
@@ -93,11 +101,26 @@ export function FalloutDiceRollerModal({
   initialAttribute = "agi",
   initialSkill = "small_guns",
   onLuckSpent,
+  initialMode = "test2d20",
+  initialWeapon = null,
+  onApGenerated,
+  onConsumeAmmo,
+  combatState: combatStateProp,
 }: FalloutDiceRollerModalProps) {
-  const { rollDice, emitFalloutDiceRoll, emitFalloutApUpdate, subscribeFalloutApUpdate } =
-    useSocket();
+  const {
+    rollDice,
+    emitFalloutDiceRoll,
+    emitFalloutApUpdate,
+    subscribeFalloutApUpdate,
+    subscribeCombatState,
+    updateCombatState,
+    updateActorStatus,
+  } = useSocket();
 
-  const [mode, setMode] = useState<"test2d20" | "combatDice">("test2d20");
+  const [mode, setMode] = useState<"test2d20" | "combatDice">(initialMode);
+  const [liveCombatState, setLiveCombatState] = useState<CombatSessionState | null>(
+    combatStateProp ?? null,
+  );
 
   // Estado do Teste 2d20
   const [selectedAttr, setSelectedAttr] = useState<FalloutAttribute>(initialAttribute);
@@ -123,9 +146,95 @@ export function FalloutDiceRollerModal({
   const [luckPoints, setLuckPoints] = useState(character?.luckPointsCurrent ?? 0);
 
   // Estado dos Dados de Combate (DC)
+  const [selectedWeaponId, setSelectedWeaponId] = useState<string>("__custom__");
   const [combatDiceCount, setCombatDiceCount] = useState<number>(4);
   const [weaponLabel, setWeaponLabel] = useState<string>("Pistola 10mm");
+  const [selectedTargetId, setSelectedTargetId] = useState<string>("");
+  const [autoDeductTargetHp, setAutoDeductTargetHp] = useState<boolean>(true);
+  const [selectedAmmoId, setSelectedAmmoId] = useState<string>("");
+  const [ammoCost, setAmmoCost] = useState<number>(0);
   const [lastCombatResult, setLastCombatResult] = useState<CombatDiceRollResult | null>(null);
+  const [lastAppliedDamageInfo, setLastAppliedDamageInfo] = useState<string | null>(null);
+  const [lastAmmoConsumedInfo, setLastAmmoConsumedInfo] = useState<string | null>(null);
+
+  const characterWeapons = (character?.items ?? []).filter(
+    (i): i is FalloutWeaponItem => i.type === "weapon" && !i.stashed,
+  );
+  const characterAmmo = (character?.items ?? []).filter(
+    (i): i is FalloutAmmoItem => i.type === "ammo" && !i.stashed,
+  );
+  const combatTargets = (liveCombatState?.combatants ?? []).filter(
+    (c) => c.id !== character?.id && c.characterId !== character?.id,
+  );
+
+  const findMatchingAmmoId = (ammoType?: string | null): string => {
+    if (!ammoType) return "";
+    const needle = ammoType.trim().toLowerCase();
+    if (!needle) return "";
+    const match = characterAmmo.find((a) => a.name.toLowerCase().includes(needle));
+    return match?.id ?? "";
+  };
+
+  useEffect(() => {
+    if (combatStateProp !== undefined) {
+      setLiveCombatState(combatStateProp);
+    }
+  }, [combatStateProp]);
+
+  useEffect(() => {
+    if (!subscribeCombatState) return;
+    return subscribeCombatState((next) => {
+      setLiveCombatState(next);
+    });
+  }, [subscribeCombatState]);
+
+  // Sincroniza perícia, atributo, modo e arma selecionados sempre que o modal for aberto ou as props mudarem
+  useEffect(() => {
+    if (isOpen) {
+      if (initialAttribute) setSelectedAttr(initialAttribute);
+      if (initialSkill) setSelectedSkill(initialSkill);
+      setMode(initialMode ?? "test2d20");
+      setExtraDice(0);
+      setLast2d20Result(null);
+      setLastHitLocation(null);
+      setRollId(null);
+      setRerolledIndexes([]);
+      setRerollingIndex(null);
+      setLastApCost(0);
+      setLastApGenerated(0);
+      setLastLuckCost(0);
+      setRollError(null);
+      setLastCombatResult(null);
+      setLastAppliedDamageInfo(null);
+      setLastAmmoConsumedInfo(null);
+
+      if (initialWeapon) {
+        setSelectedWeaponId(initialWeapon.id);
+        setWeaponLabel(initialWeapon.name);
+        setCombatDiceCount(Math.max(1, initialWeapon.damageDiceRating || 4));
+        setAmmoCost(
+          Math.max(0, initialWeapon.ammoPerShot ?? (initialWeapon.ammoType ? 1 : 0)),
+        );
+        setSelectedAmmoId(findMatchingAmmoId(initialWeapon.ammoType));
+      } else {
+        setSelectedWeaponId(characterWeapons[0]?.id ?? "__custom__");
+        if (characterWeapons[0]) {
+          setWeaponLabel(characterWeapons[0].name);
+          setCombatDiceCount(Math.max(1, characterWeapons[0].damageDiceRating || 4));
+          setAmmoCost(
+            Math.max(0, characterWeapons[0].ammoPerShot ?? (characterWeapons[0].ammoType ? 1 : 0)),
+          );
+          setSelectedAmmoId(findMatchingAmmoId(characterWeapons[0].ammoType));
+        } else {
+          setWeaponLabel("Pistola 10mm");
+          setCombatDiceCount(4);
+          setAmmoCost(0);
+          setSelectedAmmoId("");
+        }
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialAttribute, initialSkill, initialMode, initialWeapon]);
 
   useEffect(() => {
     setLuckPoints(character?.luckPointsCurrent ?? 0);
@@ -150,7 +259,7 @@ export function FalloutDiceRollerModal({
   }, [isOpen, campaignId]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !subscribeFalloutApUpdate) return;
     return subscribeFalloutApUpdate((payload) => {
       if (!campaignId || payload.campaignId === campaignId) {
         if (payload.partyAP !== undefined) setPartyAP(payload.partyAP);
@@ -232,18 +341,19 @@ export function FalloutDiceRollerModal({
       setLuckPoints(data.luckPointsCurrent);
 
       if (data.luckCost > 0) onLuckSpent?.(data.luckPointsCurrent);
+      if (data.apGenerated > 0) onApGenerated?.(data.apGenerated);
 
       if (data.ap && campaignId) {
         setPartyAP(data.ap.partyAP);
         setMaxPartyAP(data.ap.maxPartyAP || 6);
-        emitFalloutApUpdate({
+        emitFalloutApUpdate?.({
           campaignId,
           partyAP: data.ap.partyAP,
           overseerAP: data.ap.overseerAP,
         });
       }
     },
-    [campaignId, emitFalloutApUpdate, onLuckSpent],
+    [campaignId, emitFalloutApUpdate, onApGenerated, onLuckSpent],
   );
 
   const handleRoll2d20 = async () => {
@@ -319,6 +429,8 @@ export function FalloutDiceRollerModal({
   const handleRollCombatDice = () => {
     const result = rollCombatDice(combatDiceCount);
     setLastCombatResult(result);
+    setLastAppliedDamageInfo(null);
+    setLastAmmoConsumedInfo(null);
 
     showDice3D(
       result.dice.map((d) => ({
@@ -326,6 +438,55 @@ export function FalloutDiceRollerModal({
         value: d.dieValue,
       })),
     );
+
+    const selectedAmmo = characterAmmo.find((a) => a.id === selectedAmmoId);
+    let ammoDetail = "";
+    if (selectedAmmoId && ammoCost > 0 && onConsumeAmmo) {
+      onConsumeAmmo(selectedAmmoId, ammoCost);
+      const info = `Munição consumida: -${ammoCost} (${selectedAmmo?.name ?? "Munição"})`;
+      setLastAmmoConsumedInfo(info);
+      ammoDetail = ` | ${info}`;
+    }
+
+    const target = combatTargets.find((c) => c.id === selectedTargetId);
+    let targetDetail = "";
+    if (target && autoDeductTargetHp) {
+      if (last2d20Result && !last2d20Result.isSuccess) {
+        setLastAppliedDamageInfo("Último teste 2d20 falhou — dano não aplicado ao alvo.");
+      } else if (result.totalDamage > 0) {
+        const newHp = Math.max(0, target.hpCurrent - result.totalDamage);
+        if (liveCombatState && updateCombatState) {
+          const updatedSession: CombatSessionState = {
+            ...liveCombatState,
+            combatants: liveCombatState.combatants.map((c) =>
+              c.id === target.id
+                ? { ...c, hpCurrent: newHp, isFallen: newHp <= 0 ? true : c.isFallen }
+                : c,
+            ),
+          };
+          setLiveCombatState(updatedSession);
+          updateCombatState(updatedSession);
+        }
+        if (campaignId && updateActorStatus) {
+          updateActorStatus({
+            campaignId,
+            actorId: target.type === "npc" ? target.id : (target.characterId ?? target.id),
+            currentHp: newHp,
+            maxHp: target.hpMax,
+          });
+        }
+        if (campaignId && target.type === "npc") {
+          fetch(`/api/campaigns/${campaignId}/actors/${target.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ hitPointsCurrent: newHp, reason: "combate" }),
+          }).catch(() => {});
+        }
+        const dmgInfo = `${target.name}: -${result.totalDamage} HP (${target.hpCurrent} → ${newHp}/${target.hpMax})`;
+        setLastAppliedDamageInfo(dmgInfo);
+        targetDetail = ` | Alvo: ${dmgInfo}`;
+      }
+    }
 
     if (campaignId) {
       const facesStr = result.dice
@@ -340,7 +501,7 @@ export function FalloutDiceRollerModal({
         formula: `${combatDiceCount} DC (${weaponLabel})`,
         result: result.totalDamage,
         damage: result.totalDamage,
-        diceDetail: `${weaponLabel}: ${result.totalDamage} de Dano e ${result.totalEffects} Efeito(s) [${facesStr}]`,
+        diceDetail: `${weaponLabel}: ${result.totalDamage} de Dano e ${result.totalEffects} Efeito(s) [${facesStr}]${targetDetail}${ammoDetail}`,
         rolledDice: result.dice.map((d) => ({ sides: 6 as const, value: d.dieValue })),
         system: "fallout_2d20",
       });
@@ -765,12 +926,53 @@ export function FalloutDiceRollerModal({
                   <label className="block text-[11px] uppercase text-amber-400 mb-1">
                     Arma / Ataque
                   </label>
-                  <input
-                    type="text"
-                    value={weaponLabel}
-                    onChange={(e) => setWeaponLabel(e.target.value)}
-                    className="w-full bg-black border border-amber-500/50 rounded px-2.5 py-1.5 text-xs text-amber-200"
-                  />
+                  {characterWeapons.length > 0 ? (
+                    <div className="space-y-1.5">
+                      <select
+                        aria-label="Arma / Ataque"
+                        value={selectedWeaponId}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setSelectedWeaponId(val);
+                          if (val === "__custom__") return;
+                          const w = characterWeapons.find((item) => item.id === val);
+                          if (w) {
+                            setWeaponLabel(w.name);
+                            setCombatDiceCount(Math.max(1, w.damageDiceRating || 4));
+                            setAmmoCost(Math.max(0, w.ammoPerShot ?? (w.ammoType ? 1 : 0)));
+                            setSelectedAmmoId(findMatchingAmmoId(w.ammoType));
+                          }
+                        }}
+                        className="w-full bg-black border border-amber-500/50 rounded px-2.5 py-1.5 text-xs text-amber-200"
+                      >
+                        {characterWeapons.map((w) => (
+                          <option key={w.id} value={w.id} className="bg-zinc-950 text-amber-200">
+                            {w.name} ({w.damageDiceRating} DC)
+                          </option>
+                        ))}
+                        <option value="__custom__" className="bg-zinc-950 text-amber-200">
+                          Outro / Manual
+                        </option>
+                      </select>
+                      {selectedWeaponId === "__custom__" && (
+                        <input
+                          type="text"
+                          aria-label="Nome da arma ou ataque"
+                          value={weaponLabel}
+                          onChange={(e) => setWeaponLabel(e.target.value)}
+                          className="w-full bg-black border border-amber-500/50 rounded px-2.5 py-1.5 text-xs text-amber-200"
+                        />
+                      )}
+                    </div>
+                  ) : (
+                    <input
+                      type="text"
+                      aria-label="Arma / Ataque"
+                      value={weaponLabel}
+                      onChange={(e) => setWeaponLabel(e.target.value)}
+                      className="w-full bg-black border border-amber-500/50 rounded px-2.5 py-1.5 text-xs text-amber-200"
+                    />
+                  )}
                 </div>
 
                 <div>
@@ -779,12 +981,102 @@ export function FalloutDiceRollerModal({
                   </label>
                   <input
                     type="number"
+                    aria-label="Quantidade de Dados (DC)"
                     min={1}
                     max={25}
                     value={combatDiceCount}
                     onChange={(e) => setCombatDiceCount(Math.max(1, Number(e.target.value)))}
                     className="w-full bg-black border border-amber-500/50 rounded px-2.5 py-1.5 text-xs text-amber-200"
                   />
+                </div>
+              </div>
+
+              {/* Alvo & Munição */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] uppercase text-amber-400 mb-1">Alvo</label>
+                  <select
+                    aria-label="Alvo"
+                    value={selectedTargetId}
+                    onChange={(e) => setSelectedTargetId(e.target.value)}
+                    className="w-full bg-black border border-amber-500/50 rounded px-2.5 py-1.5 text-xs text-amber-200"
+                  >
+                    <option value="" className="bg-zinc-950 text-amber-200">
+                      Nenhum alvo (apenas rolar)
+                    </option>
+                    {combatTargets.map((c) => (
+                      <option key={c.id} value={c.id} className="bg-zinc-950 text-amber-200">
+                        {c.name} (HP {c.hpCurrent}/{c.hpMax})
+                      </option>
+                    ))}
+                  </select>
+                  {selectedTargetId && (
+                    <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-amber-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={autoDeductTargetHp}
+                        onChange={(e) => setAutoDeductTargetHp(e.target.checked)}
+                        className="accent-amber-500"
+                      />
+                      <span>Deduzir vida do alvo automaticamente</span>
+                    </label>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="col-span-2">
+                      <label className="block text-[11px] uppercase text-amber-400 mb-1">
+                        Munição
+                      </label>
+                      <select
+                        aria-label="Munição"
+                        value={selectedAmmoId}
+                        onChange={(e) => setSelectedAmmoId(e.target.value)}
+                        className="w-full bg-black border border-amber-500/50 rounded px-2 py-1.5 text-xs text-amber-200"
+                      >
+                        <option value="" className="bg-zinc-950 text-amber-200">
+                          Não consumir munição
+                        </option>
+                        {characterAmmo.map((a) => (
+                          <option key={a.id} value={a.id} className="bg-zinc-950 text-amber-200">
+                            {a.name} ({a.shotsCurrent ?? a.quantity} disp.)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase text-amber-400 mb-1">
+                        Custo de Munição
+                      </label>
+                      <input
+                        type="number"
+                        aria-label="Custo de Munição"
+                        min={0}
+                        max={99}
+                        value={ammoCost}
+                        onChange={(e) => setAmmoCost(Math.max(0, Number(e.target.value)))}
+                        className="w-full bg-black border border-amber-500/50 rounded px-2 py-1.5 text-xs text-amber-200"
+                      />
+                    </div>
+                  </div>
+                  {selectedAmmoId &&
+                    ammoCost > 0 &&
+                    (() => {
+                      const ammo = characterAmmo.find((a) => a.id === selectedAmmoId);
+                      const avail = ammo ? (ammo.shotsCurrent ?? ammo.quantity ?? 0) : 0;
+                      if (avail < ammoCost) {
+                        return (
+                          <div className="flex items-center gap-1 text-[10px] text-red-400">
+                            <AlertTriangle size={12} />
+                            <span>
+                              Munição insuficiente ({avail} disp. / custo {ammoCost})
+                            </span>
+                          </div>
+                        );
+                      }
+                      return null;
+                    })()}
                 </div>
               </div>
 
@@ -845,6 +1137,17 @@ export function FalloutDiceRollerModal({
                       </div>
                     ))}
                   </div>
+
+                  {(lastAppliedDamageInfo || lastAmmoConsumedInfo) && (
+                    <div className="space-y-1 border-t border-amber-500/30 pt-2 text-xs">
+                      {lastAppliedDamageInfo && (
+                        <div className="text-amber-300 font-semibold">{lastAppliedDamageInfo}</div>
+                      )}
+                      {lastAmmoConsumedInfo && (
+                        <div className="text-emerald-300">{lastAmmoConsumedInfo}</div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

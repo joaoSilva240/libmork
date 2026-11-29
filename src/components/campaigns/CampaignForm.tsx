@@ -407,11 +407,11 @@ export function CampaignForm() {
                     onClick={() => !isLoading && setRulesEngine("fallout_2d20")}
                     className={`cursor-pointer rounded-xl border p-3.5 transition-all select-none ${
                       rulesEngine === "fallout_2d20"
-                        ? "border-emerald-500 bg-emerald-950/40 shadow-md ring-1 ring-emerald-500/60"
-                        : "border-gray-800 bg-gray-950/70 hover:border-gray-700 hover:bg-gray-950"
+                        ? "border-emerald-500 bg-emerald-950/40 ring-1 ring-emerald-500/50"
+                        : "border-gray-800 bg-gray-950/60 hover:border-gray-700"
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-1 min-h-[24px]">
+                    <div className="flex items-center justify-between mb-1.5 min-h-[24px]">
                       <span className="font-bold text-xs text-emerald-300 font-mono">
                         Fallout 2d20
                       </span>
@@ -419,7 +419,7 @@ export function CampaignForm() {
                         <span className="h-2 w-2 rounded-full bg-emerald-400" />
                       )}
                     </div>
-                    <p className="text-[11px] text-gray-400">
+                    <p className="text-[11px] text-gray-400 leading-relaxed">
                       Sobrevivência pós-apocalíptica S.P.E.C.I.A.L., dados de combate, radiação e
                       Pip-Boy.
                     </p>
