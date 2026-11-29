@@ -665,9 +665,9 @@ export function LibraryRaces({ onRegisterActions }: LibraryRacesProps = {}) {
       )}
 
       {/* Painel Principal */}
-      <div className="rounded-2xl border border-gray-800 bg-gray-900 p-4 shadow-xl flex flex-col min-h-[500px]">
+      <div className="rounded-2xl border border-gray-800 bg-gray-900 p-4 shadow-xl flex flex-col min-h-0 max-h-[calc(100vh-16rem)] overflow-hidden">
         {/* Header e Filtros */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-800 pb-3 mb-4">
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-gray-800 pb-3 mb-4">
           <div className="flex items-center gap-3">
             <h3 className="font-semibold text-white text-sm">
               Raças e Ancestralidades Cadastradas
@@ -733,7 +733,7 @@ export function LibraryRaces({ onRegisterActions }: LibraryRacesProps = {}) {
             </p>
           </div>
         ) : (
-          <div ref={parentRef} className="flex-1 overflow-y-auto pr-1">
+          <div ref={parentRef} className="min-h-0 flex-1 overflow-y-auto pr-1">
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
               {raceItemsToRender.map(({ index, key }) => {
                 const race = paginatedRaces[index];
@@ -871,7 +871,7 @@ export function LibraryRaces({ onRegisterActions }: LibraryRacesProps = {}) {
 
         {/* Paginação */}
         {totalPages > 1 && (
-          <div className="mt-auto pt-4 border-t border-gray-800 flex items-center justify-between text-xs text-gray-400">
+          <div className="shrink-0 mt-auto pt-4 border-t border-gray-800 flex items-center justify-between text-xs text-gray-400">
             <span>
               Página {currentPage} de {totalPages}
             </span>

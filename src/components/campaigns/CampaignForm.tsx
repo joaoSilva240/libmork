@@ -407,19 +407,22 @@ export function CampaignForm() {
                     onClick={() => !isLoading && setRulesEngine("fallout_2d20")}
                     className={`cursor-pointer rounded-xl border p-3.5 transition-all select-none ${
                       rulesEngine === "fallout_2d20"
-                        ? "border-emerald-500 bg-emerald-950/40 ring-1 ring-emerald-500/50"
-                        : "border-gray-800 bg-gray-950/60 hover:border-gray-700"
+                        ? "border-[#ffc200] bg-[#0c3260] ring-1 ring-[#ffc200]/70"
+                        : "border-[#266db8]/70 bg-[#072242] hover:border-[#ffc200]/80 hover:bg-[#0c3260]"
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1.5 min-h-[24px]">
-                      <span className="font-bold text-xs text-emerald-300 font-mono">
+                      <span
+                        style={{ fontFamily: "var(--font-overseer), 'Overseer', sans-serif" }}
+                        className="font-bold text-sm tracking-wide text-[#ffc200]"
+                      >
                         Fallout 2d20
                       </span>
                       {rulesEngine === "fallout_2d20" && (
-                        <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                        <span className="h-2 w-2 rounded-full bg-[#ffc200]" />
                       )}
                     </div>
-                    <p className="text-[11px] text-gray-400 leading-relaxed">
+                    <p className="text-[11px] text-[#b8d4f2] leading-relaxed">
                       Sobrevivência pós-apocalíptica S.P.E.C.I.A.L., dados de combate, radiação e
                       Pip-Boy.
                     </p>
@@ -1134,25 +1137,36 @@ export function CampaignForm() {
                       </p>
 
                       <div className="flex flex-wrap gap-2 text-xs pt-1">
-                        <span
-                          className="inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] drop-shadow-sm"
-                          style={{
-                            backgroundColor: previewTheme.colors.dominant.dark,
-                            borderColor: previewTheme.colors.dominant.border,
-                            color: previewTheme.colors.secondary.pure,
-                          }}
-                        >
-                          {rulesEngine === "d20_mod" ? (
-                            /* eslint-disable-next-line @next/next/no-img-element */
-                            <img
-                              src="/DD-Logo.png"
-                              alt="D&D Logo"
-                              className="h-4 w-auto object-contain inline-block"
-                            />
-                          ) : (
-                            "2d20 somado"
-                          )}
-                        </span>
+                        {rulesEngine === "fallout_2d20" ? (
+                          <span
+                            style={{ fontFamily: "var(--font-overseer), 'Overseer', sans-serif" }}
+                            className="inline-flex items-center gap-1 rounded border bg-[#0c3260] border-[#ffc200] px-2.5 py-0.5 text-xs text-[#ffc200] font-bold tracking-wider drop-shadow-sm"
+                          >
+                            Fallout 2d20
+                          </span>
+                        ) : (
+                          <span
+                            className="inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] drop-shadow-sm"
+                            style={{
+                              backgroundColor: previewTheme.colors.dominant.dark,
+                              borderColor: previewTheme.colors.dominant.border,
+                              color: previewTheme.colors.secondary.pure,
+                            }}
+                          >
+                            {rulesEngine === "d20_mod" ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src="/DD-Logo.png"
+                                alt="D&D Logo"
+                                className="h-4 w-auto object-contain inline-block"
+                              />
+                            ) : rulesEngine === "missing_zero" ? (
+                              "MISSING — Edição ZERO"
+                            ) : (
+                              "2d20 somado"
+                            )}
+                          </span>
+                        )}
                         {difficultyModifierShadowPoints > 0 && (
                           <span
                             className="rounded border px-2 py-1 text-[11px] drop-shadow-sm"

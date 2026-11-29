@@ -6,9 +6,10 @@ import {
   PF2E_DAMAGE_TYPES_PT,
 } from "@/lib/content/pf2e-item-formatter";
 import { useEffect, useRef, useState } from "react";
+import { Pencil, Trash2, X } from "lucide-react";
 import { ATTRIBUTES } from "@/lib/utils/constants";
 import type { ContentType, ContentRuleSystem } from "@/lib/validators/content";
-import { Button, Form, Input, Spinner } from "@/components/ui";
+import { Button, ConditionIcon, Form, Input, Spinner } from "@/components/ui";
 import type { Spell } from "@/types";
 
 import { LibraryClasses } from "@/components/classes/LibraryClasses";
@@ -32,6 +33,7 @@ type FieldDef = {
 
 type TypeConfig = {
   label: string;
+  singularLabel: string;
   fields: FieldDef[];
   showInList: string[];
 };
@@ -42,6 +44,7 @@ type ManagerContentType =
 const TYPE_CONFIGS: Record<ManagerContentType, TypeConfig> = {
   skills: {
     label: "Perícias",
+    singularLabel: "Perícia",
     fields: [
       { name: "name", label: "Nome", type: "text", required: true },
       { name: "description", label: "Descrição", type: "textarea" },
@@ -63,6 +66,7 @@ const TYPE_CONFIGS: Record<ManagerContentType, TypeConfig> = {
   },
   spells: {
     label: "Magias",
+    singularLabel: "Magia",
     fields: [
       { name: "name", label: "Nome", type: "text", required: true },
       { name: "circle", label: "Círculo (1-9)", type: "number", min: 1, max: 9, required: true },
@@ -88,6 +92,7 @@ const TYPE_CONFIGS: Record<ManagerContentType, TypeConfig> = {
   },
   items: {
     label: "Itens",
+    singularLabel: "Item",
     fields: [
       { name: "name", label: "Nome", type: "text", required: true },
       { name: "description", label: "Descrição", type: "textarea" },
@@ -98,6 +103,7 @@ const TYPE_CONFIGS: Record<ManagerContentType, TypeConfig> = {
   },
   conditions: {
     label: "Condições",
+    singularLabel: "Condição",
     fields: [
       { name: "name", label: "Nome", type: "text", required: true },
       { name: "description", label: "Descrição", type: "textarea" },
@@ -106,6 +112,7 @@ const TYPE_CONFIGS: Record<ManagerContentType, TypeConfig> = {
   },
   attacks: {
     label: "Ataques",
+    singularLabel: "Ataque",
     fields: [
       { name: "name", label: "Nome", type: "text", required: true },
       { name: "description", label: "Descrição", type: "textarea" },
@@ -123,31 +130,37 @@ const TYPE_CONFIGS: Record<ManagerContentType, TypeConfig> = {
   },
   classes: {
     label: "Classes",
+    singularLabel: "Classe",
     fields: [],
     showInList: [],
   },
   "class-features": {
     label: "Habilidades de Classe",
+    singularLabel: "Habilidade de Classe",
     fields: [],
     showInList: [],
   },
   races: {
     label: "Raças",
+    singularLabel: "Raça",
     fields: [],
     showInList: [],
   },
   npcs: {
     label: "NPCs",
+    singularLabel: "NPC",
     fields: [],
     showInList: [],
   },
   worlds: {
     label: "Mundos",
+    singularLabel: "Mundo",
     fields: [],
     showInList: [],
   },
   documents: {
     label: "Regras / PDFs",
+    singularLabel: "Regra / PDF",
     fields: [],
     showInList: [],
   },
@@ -190,7 +203,7 @@ const RULE_SYSTEM_FILTER_OPTIONS: {
   {
     value: "fallout_2d20",
     label: "Fallout 2d20",
-    activeClass: "border-emerald-500 bg-emerald-600/20 text-emerald-200",
+    activeClass: "border-[#ffc200] bg-[#0c3260] text-[#ffc200]",
   },
 ];
 
@@ -508,15 +521,21 @@ export function ContentManager({ basePath, title }: ContentManagerProps) {
   ]);
 
   useEffect(() => {
-    if (!selectedSpell || (activeType !== "spells" && activeType !== "items")) return;
+    if (!selectedSpell && !editingId) return;
 
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSelectedSpell(null);
+      if (event.key === "Escape") {
+        if (editingId) {
+          setEditingId(null);
+        } else {
+          setSelectedSpell(null);
+        }
+      }
     };
 
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
-  }, [selectedSpell]);
+  }, [selectedSpell, editingId]);
 
   // Helpers para traduzir — com feedback acionável e retry
   const humanizeTranslationError = (code: string | null, rawError: string): string => {
@@ -900,7 +919,7 @@ export function ContentManager({ basePath, title }: ContentManagerProps) {
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm(`Excluir esta ${config.label.toLowerCase().replace(/s$/, "")}?`)) {
+    if (!window.confirm(`Excluir ${config.singularLabel.toLowerCase()}?`)) {
       return;
     }
 
@@ -1209,20 +1228,33 @@ export function ContentManager({ basePath, title }: ContentManagerProps) {
               activeType === "conditions") && (
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[11px] font-semibold text-secondary-muted">Sistema:</span>
-                {RULE_SYSTEM_FILTER_OPTIONS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => setRuleSystemFilter(option.value)}
-                    className={`rounded-full border px-3 py-1 text-[11px] font-bold transition-all cursor-pointer ${
-                      ruleSystemFilter === option.value
-                        ? option.activeClass
-                        : "border-gray-800 bg-gray-900 text-secondary-muted hover:text-secondary-pure"
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
+                {RULE_SYSTEM_FILTER_OPTIONS.map((option) => {
+                  const isFalloutOption = option.value === "fallout_2d20";
+                  const isActive = ruleSystemFilter === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => setRuleSystemFilter(option.value)}
+                      style={
+                        isFalloutOption
+                          ? { fontFamily: "var(--font-overseer), 'Overseer', sans-serif" }
+                          : undefined
+                      }
+                      className={`rounded-full border px-3 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+                        isFalloutOption ? "tracking-wide text-xs" : ""
+                      } ${
+                        isActive
+                          ? option.activeClass
+                          : isFalloutOption
+                            ? "border-[#266db8]/70 bg-[#072242] text-[#b8d4f2] hover:border-[#ffc200]/70 hover:text-[#ffc200]"
+                            : "border-gray-800 bg-gray-900 text-secondary-muted hover:text-secondary-pure"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
               </div>
             )}
         </div>
@@ -1589,38 +1621,22 @@ export function ContentManager({ basePath, title }: ContentManagerProps) {
                       {paginatedItems.map((item) => (
                         <div
                           key={item.id as string}
-                          role={
-                            activeType === "spells" || activeType === "items" ? "button" : undefined
-                          }
-                          tabIndex={
-                            activeType === "spells" || activeType === "items" ? 0 : undefined
-                          }
-                          onClick={
-                            activeType === "spells" || activeType === "items"
-                              ? () => setSelectedSpell(item)
-                              : undefined
-                          }
-                          onKeyDown={
-                            activeType === "spells" || activeType === "items"
-                              ? (event) => {
-                                  if (event.key === "Enter" || event.key === " ") {
-                                    event.preventDefault();
-                                    setSelectedSpell(item);
-                                  }
-                                }
-                              : undefined
-                          }
-                          className={`rounded-xl border border-secondary-border bg-secondary-card p-3.5 hover:border-accent hover:shadow-lg transition-all cursor-pointer ${
-                            activeType === "spells" || activeType === "items"
-                              ? "focus:outline-none focus:ring-2 focus:ring-accent"
-                              : ""
-                          }`}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setSelectedSpell(item)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              setSelectedSpell(item);
+                            }
+                          }}
+                          className="rounded-xl border border-secondary-border bg-secondary-card p-3.5 hover:border-accent hover:shadow-lg transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-accent"
                         >
                           <div
                             className={
                               activeType === "spells" || activeType === "items"
                                 ? "flex items-center gap-3"
-                                : "flex items-start justify-between"
+                                : "flex items-start justify-between gap-2"
                             }
                           >
                             {(activeType === "spells" || activeType === "items") &&
@@ -1649,42 +1665,45 @@ export function ContentManager({ basePath, title }: ContentManagerProps) {
                             ) : null}
                             <div className="min-w-0 flex-1">
                               <div className="flex items-start justify-between gap-2">
-                                {activeType === "spells" || activeType === "items" ? (
-                                  <span className="text-left font-bold text-sm text-secondary-pure hover:text-accent-hover">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  {activeType === "conditions" && (
+                                    <ConditionIcon
+                                      name={String(item.name)}
+                                      className="h-5 w-5 shrink-0 text-accent"
+                                    />
+                                  )}
+                                  <span className="text-left font-bold text-sm text-secondary-pure hover:text-accent-hover truncate">
                                     {item.name as string}
                                   </span>
-                                ) : (
-                                  <button
-                                    onClick={() =>
-                                      editingId === item.id
-                                        ? setEditingId(null)
-                                        : startEditing(item)
-                                    }
-                                    className="text-left font-bold text-sm text-secondary-pure hover:text-accent-hover flex items-center gap-1.5"
-                                  >
-                                    <span>{item.name as string}</span>
-                                    <span className="text-xs text-purple-400 opacity-70">
-                                      {editingId === item.id ? "−" : "✎"}
-                                    </span>
-                                  </button>
-                                )}
-                                {(activeType === "spells" || activeType === "items") && (
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
                                   <button
                                     type="button"
                                     aria-label={`Editar ${String(item.name)}`}
+                                    title={`Editar ${String(item.name)}`}
                                     onClick={(event) => {
                                       event.stopPropagation();
-                                      if (editingId === item.id) {
-                                        setEditingId(null);
-                                      } else {
-                                        startEditing(item);
-                                      }
+                                      startEditing(item);
                                     }}
-                                    className="shrink-0 text-xs text-purple-400 hover:text-purple-300"
+                                    className="rounded-md p-1 text-purple-400 hover:bg-purple-950/60 hover:text-purple-200 transition-colors"
                                   >
-                                    ✎
+                                    <Pencil size={14} />
                                   </button>
-                                )}
+                                  {activeType !== "spells" && activeType !== "items" && (
+                                    <button
+                                      type="button"
+                                      aria-label={`Excluir ${String(item.name)}`}
+                                      title={`Excluir ${String(item.name)}`}
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        handleDelete(item.id as string);
+                                      }}
+                                      className="rounded-md p-1 text-red-400 hover:bg-red-950/60 hover:text-red-300 transition-colors"
+                                    >
+                                      <Trash2 size={14} />
+                                    </button>
+                                  )}
+                                </div>
                               </div>
 
                               <div className="mt-1 space-y-0.5 text-xs text-gray-400">
@@ -1762,51 +1781,21 @@ export function ContentManager({ basePath, title }: ContentManagerProps) {
                               </div>
                             </div>
 
-                            <button
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                handleDelete(item.id as string);
-                              }}
-                              className="ml-2 shrink-0 text-xs font-semibold text-red-400 hover:text-red-300"
-                            >
-                              Excluir
-                            </button>
+                            {(activeType === "spells" || activeType === "items") && (
+                              <button
+                                type="button"
+                                aria-label={`Excluir ${String(item.name)}`}
+                                title={`Excluir ${String(item.name)}`}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  handleDelete(item.id as string);
+                                }}
+                                className="ml-2 shrink-0 rounded-md p-1 text-red-400 hover:bg-red-950/60 hover:text-red-300 transition-colors"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            )}
                           </div>
-
-                          {editingId === item.id && (
-                            <div
-                              className="space-y-3 border-t border-gray-800 mt-3 pt-3"
-                              onClick={(event) => event.stopPropagation()}
-                            >
-                              <p className="text-xs font-bold text-purple-300">
-                                Editar {config.label.replace(/s$/, "")}
-                              </p>
-                              {renderFields(
-                                editData,
-                                (name, value) =>
-                                  setEditData((prev) => ({ ...prev, [name]: value })),
-                                isSaving,
-                                "edit",
-                              )}
-                              <div className="flex gap-2 pt-1">
-                                <Button
-                                  type="button"
-                                  variant="master"
-                                  isLoading={isSaving}
-                                  onClick={() => handleSaveEdit(item.id as string)}
-                                >
-                                  Salvar
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="secondary"
-                                  onClick={() => setEditingId(null)}
-                                >
-                                  Cancelar
-                                </Button>
-                              </div>
-                            </div>
-                          )}
                         </div>
                       ))}
                     </div>
@@ -2477,6 +2466,183 @@ export function ContentManager({ basePath, title }: ContentManagerProps) {
           );
         })()}
 
+      {/* Overlay de Detalhes (Condições, Perícias, Ataques) */}
+      {selectedSpell &&
+        activeType !== "spells" &&
+        activeType !== "items" &&
+        (() => {
+          const item = selectedSpell;
+          const detailFields = config.fields.filter(
+            (field) =>
+              field.name !== "name" &&
+              field.type !== "textarea" &&
+              item[field.name] !== null &&
+              item[field.name] !== undefined &&
+              item[field.name] !== "",
+          );
+          const textFields = config.fields.filter(
+            (field) =>
+              field.type === "textarea" &&
+              item[field.name] !== null &&
+              item[field.name] !== undefined &&
+              item[field.name] !== "",
+          );
+
+          return (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
+              onClick={() => setSelectedSpell(null)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="content-details-title"
+                className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-purple-800 bg-gray-950 p-6 text-gray-100 shadow-2xl space-y-4"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <div className="flex items-start justify-between gap-3 border-b border-purple-900/60 pb-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {activeType === "conditions" && (
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-purple-800/60 bg-purple-950/50 text-accent">
+                        <ConditionIcon name={String(item.name)} className="h-5 w-5" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <h3
+                        id="content-details-title"
+                        className="text-lg font-bold text-purple-200 truncate"
+                      >
+                        {String(item.name)}
+                      </h3>
+                      <p className="text-xs text-gray-400">
+                        {config.singularLabel} ·{" "}
+                        {item.campaignId ? "Privado da campanha" : "Global"}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedSpell(null);
+                        startEditing(item);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-purple-700/60 bg-purple-950/60 px-2.5 py-1.5 text-xs font-semibold text-purple-200 hover:bg-purple-900/60 transition-colors"
+                    >
+                      <Pencil size={13} />
+                      <span>Editar</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Fechar detalhes"
+                      onClick={() => setSelectedSpell(null)}
+                      className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                </div>
+
+                {detailFields.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {detailFields.map((field) => (
+                      <div
+                        key={field.name}
+                        className="rounded-xl border border-gray-800 bg-gray-900/70 px-3 py-2 text-xs"
+                      >
+                        <p className="text-[10px] uppercase tracking-wider text-purple-400 font-semibold">
+                          {field.label}
+                        </p>
+                        <p className="mt-0.5 text-gray-100 font-medium">
+                          {String(item[field.name])}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {textFields.length > 0 ? (
+                  <div className="space-y-3">
+                    {textFields.map((field) => (
+                      <section key={field.name}>
+                        <h4 className="mb-1 text-sm font-semibold text-purple-300">
+                          {field.label}
+                        </h4>
+                        <p className="whitespace-pre-wrap text-sm leading-6 text-gray-300">
+                          {String(item[field.name])}
+                        </p>
+                      </section>
+                    ))}
+                  </div>
+                ) : (
+                  detailFields.length === 0 && (
+                    <p className="text-sm text-gray-400 italic">
+                      Nenhuma descrição cadastrada.
+                    </p>
+                  )
+                )}
+              </div>
+            </div>
+          );
+        })()}
+
+      {/* Overlay de Edição de Conteúdo */}
+      {editingId !== null && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
+          onClick={() => setEditingId(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-content-title"
+            className="w-full max-w-md rounded-3xl border border-purple-800 bg-gray-950 p-6 shadow-2xl space-y-4 text-gray-100 max-h-[90vh] overflow-y-auto"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-purple-900/60 pb-3">
+              <h3 id="edit-content-title" className="text-base font-bold text-purple-200">
+                Editar {config.singularLabel}
+              </h3>
+              <button
+                type="button"
+                aria-label="Fechar edição"
+                onClick={() => setEditingId(null)}
+                className="rounded-lg p-1 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {renderFields(
+                editData,
+                (name, value) => setEditData((prev) => ({ ...prev, [name]: value })),
+                isSaving,
+                "edit",
+              )}
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingId(null)}
+                  className="w-1/2 rounded-xl border border-secondary-border bg-dominant-container px-4 py-2.5 text-xs font-bold text-secondary-offwhite hover:bg-dominant-container/80 transition shadow-md"
+                >
+                  Cancelar
+                </button>
+                <Button
+                  type="button"
+                  variant="master"
+                  isLoading={isSaving}
+                  onClick={() => handleSaveEdit(editingId)}
+                  className="w-1/2"
+                >
+                  Salvar
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal / Overlay de Criação de Conteúdo */}
       {showCreateModal && (
         <div
@@ -2489,14 +2655,15 @@ export function ContentManager({ basePath, title }: ContentManagerProps) {
           >
             <div className="flex items-center justify-between border-b border-purple-900/60 pb-3">
               <h3 className="text-base font-bold text-purple-200">
-                Criar Nova {config.label.replace(/s$/, "")}
+                Criar {config.singularLabel}
               </h3>
               <button
                 type="button"
+                aria-label="Fechar criação"
                 onClick={() => setShowCreateModal(false)}
-                className="text-gray-400 hover:text-white"
+                className="rounded-lg p-1 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors"
               >
-                ✕
+                <X size={16} />
               </button>
             </div>
 

@@ -21,7 +21,7 @@ import {
   SettingsFilledIcon,
   TreasuryIcon,
 } from "@/components/ui/Icons";
-import { MessageSquare, Dices, CalendarDays } from "lucide-react";
+import { MessageSquare, Dices, CalendarDays, Radiation, Palette, SlidersHorizontal } from "lucide-react";
 import { PlayerCommunityHub } from "@/components/sessions/PlayerCommunityHub";
 import { SessionInviteFeed } from "@/components/sessions/SessionInviteFeed";
 import { Dice3DSettingsPanel } from "@/components/dice/Dice3DSettingsPanel";
@@ -661,37 +661,23 @@ export function PlayerDashboard() {
             <div className="border-t border-secondary-border bg-secondary-card/95 backdrop-blur-md px-4 py-2">
               <div className="mx-auto max-w-7xl">
                 <nav
-                  className="grid grid-cols-3 gap-2"
+                  className="grid grid-cols-2 gap-2"
                   role="tablist"
                   aria-label="Configurações do Tema e Interface"
                 >
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={settingsSubTab === "themes_colors"}
+                    aria-selected={settingsSubTab !== "ui_details"}
                     onClick={() => setSettingsSubTab("themes_colors")}
                     className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
-                      settingsSubTab === "themes_colors"
+                      settingsSubTab !== "ui_details"
                         ? "bg-accent text-white shadow-sm ring-1 ring-accent"
                         : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
                     }`}
                   >
-                    <span className="text-sm">🎨</span>
-                    <span className="truncate">Temas</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={settingsSubTab === "fonts"}
-                    onClick={() => setSettingsSubTab("fonts")}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
-                      settingsSubTab === "fonts"
-                        ? "bg-accent text-white shadow-sm ring-1 ring-accent"
-                        : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
-                    }`}
-                  >
-                    <span className="text-sm">✍️</span>
-                    <span className="truncate">Tipografia</span>
+                    <Palette size={14} className="shrink-0" />
+                    <span className="truncate">Temas & Tipografia</span>
                   </button>
                   <button
                     type="button"
@@ -704,7 +690,7 @@ export function PlayerDashboard() {
                         : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
                     }`}
                   >
-                    <span className="text-sm">📐</span>
+                    <SlidersHorizontal size={14} className="shrink-0" />
                     <span className="truncate">Detalhes</span>
                   </button>
                 </nav>
@@ -854,10 +840,13 @@ export function PlayerDashboard() {
                         className="group relative overflow-hidden rounded-xl border border-emerald-800/60 bg-[#0b120e] p-4 text-left transition-all hover:border-emerald-500 hover:shadow-[0_0_20px_rgba(16,185,129,0.15)]"
                       >
                         <div className="mb-2 flex items-center justify-between">
-                          <span className="rounded-full border border-emerald-700/60 bg-emerald-950/70 px-2 py-0.5 font-mono text-[10px] font-bold tracking-widest text-emerald-400">
+                          <span
+                            style={{ fontFamily: "var(--font-overseer), 'Overseer', sans-serif" }}
+                            className="rounded-full border border-[#ffc200]/80 bg-[#0c3260] px-2.5 py-0.5 text-xs font-bold tracking-wider text-[#ffc200]"
+                          >
                             FALLOUT 2d20
                           </span>
-                          <span className="text-lg">☢️</span>
+                          <Radiation size={16} className="text-[#ffc200]" />
                         </div>
                         <h3 className="truncate font-mono text-sm font-bold text-emerald-300 group-hover:text-emerald-200">
                           {fc.name}
@@ -1044,7 +1033,12 @@ export function PlayerDashboard() {
                                     MISSING — Edição ZERO
                                   </span>
                                 ) : campaign.rulesEngine === "fallout_2d20" ? (
-                                  <span className="text-emerald-300 font-semibold font-mono">
+                                  <span
+                                    style={{
+                                      fontFamily: "var(--font-overseer), 'Overseer', sans-serif",
+                                    }}
+                                    className="inline-flex items-center rounded border border-[#ffc200]/75 bg-[#0c3260] px-2 py-0.5 text-xs font-bold tracking-wider text-[#ffc200]"
+                                  >
                                     Fallout 2d20
                                   </span>
                                 ) : (
@@ -1339,7 +1333,10 @@ export function PlayerDashboard() {
                             MISSING — Edição ZERO
                           </span>
                         ) : selectedCampaign.rulesEngine === "fallout_2d20" ? (
-                          <span className="inline-flex items-center gap-1 rounded bg-emerald-950/90 border border-emerald-500/60 px-2.5 py-0.5 text-emerald-300 text-[11px] font-semibold tracking-wider font-mono drop-shadow-sm">
+                          <span
+                            style={{ fontFamily: "var(--font-overseer), 'Overseer', sans-serif" }}
+                            className="inline-flex items-center gap-1 rounded bg-[#0c3260] border border-[#ffc200]/80 px-2.5 py-0.5 text-[#ffc200] text-xs font-bold tracking-wider drop-shadow-sm"
+                          >
                             Fallout 2d20
                           </span>
                         ) : (

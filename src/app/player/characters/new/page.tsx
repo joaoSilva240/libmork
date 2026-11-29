@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { Radiation } from "lucide-react";
 import { CharacterWizard } from "@/components/characters/CharacterWizard";
 import { MissingHabitantCreateForm } from "@/components/systems/missing/MissingHabitantCreateForm";
 import { FalloutCharacterWizard } from "@/components/systems/fallout";
@@ -130,26 +131,29 @@ function NewCharacterContent() {
         {/* Card C: Fallout 2d20 (Sobrevivência Pós-Apocalíptica) */}
         <div
           onClick={() => setSelectedSystem("fallout_2d20")}
-          className="group relative cursor-pointer overflow-hidden rounded-2xl border border-emerald-900/60 bg-zinc-950 p-6 transition-all hover:border-emerald-400 hover:bg-black hover:shadow-[0_0_25px_rgba(16,185,129,0.2)] flex flex-col justify-between font-mono"
+          className="group relative cursor-pointer overflow-hidden rounded-2xl border border-[#266db8] bg-[#072242] p-6 transition-all hover:border-[#ffc200] hover:bg-[#0c3260] hover:shadow-[0_0_25px_rgba(255,194,0,0.22)] flex flex-col justify-between"
         >
           <div>
             <div className="flex items-center justify-between mb-4">
-              <span className="rounded-full bg-emerald-950/80 border border-emerald-600/60 px-3 py-1 text-xs font-bold text-emerald-300">
+              <span className="rounded-full bg-[#0c3260] border border-[#d49b00]/70 px-3 py-1 text-xs font-bold text-[#ffc200]">
                 Pós-Apocalíptico
               </span>
-              <span className="text-2xl">☢️</span>
+              <Radiation size={22} className="text-[#ffc200]" />
             </div>
-            <h2 className="text-xl font-bold text-emerald-100 group-hover:text-emerald-300 transition-colors">
+            <h2
+              style={{ fontFamily: "var(--font-overseer), 'Overseer', sans-serif" }}
+              className="text-2xl tracking-wide font-bold text-[#ffc200] group-hover:text-[#efdd6f] transition-colors"
+            >
               Fallout 2d20 (Pip-Boy)
             </h2>
-            <p className="mt-2 text-xs text-zinc-400 leading-relaxed font-sans">
+            <p className="mt-2 text-xs text-[#b8d4f2] leading-relaxed font-sans">
               Sistema oficial 2d20 da Modiphius. Distribua atributos S.P.E.C.I.A.L., escolha suas 3
               Tag Skills, gerencie radiação, membros e Action Points no Pip-Boy 3000.
             </p>
           </div>
-          <div className="mt-6 flex items-center justify-between border-t border-emerald-900/50 pt-4">
-            <span className="text-xs text-emerald-600 font-medium">RobCo Pip-Boy // 2d20</span>
-            <span className="text-xs font-bold text-emerald-400 group-hover:translate-x-1 transition-transform">
+          <div className="mt-6 flex items-center justify-between border-t border-[#1f5d9e] pt-4">
+            <span className="text-xs text-[#b8d4f2] font-medium">RobCo Pip-Boy // 2d20</span>
+            <span className="text-xs font-bold text-[#ffc200] group-hover:translate-x-1 transition-transform">
               Criar Sobrevivente →
             </span>
           </div>

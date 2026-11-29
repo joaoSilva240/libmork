@@ -122,6 +122,7 @@ export const updateFalloutCharacterSchema = z.object({
   bodyParts: z.record(falloutBodyLocationSchema, falloutBodyPartSchema).optional(),
   items: z.array(z.any()).optional(),
   perks: z.array(falloutPerkEntrySchema).optional(),
+  conditions: z.array(z.string().min(1).max(100)).optional(),
 });
 
 export type UpdateFalloutCharacterInput = z.infer<typeof updateFalloutCharacterSchema>;

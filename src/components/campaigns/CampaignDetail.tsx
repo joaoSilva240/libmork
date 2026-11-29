@@ -522,7 +522,10 @@ export function CampaignDetail() {
                 <span>MISSING — Edição ZERO</span> {/* ARQUIVO CONFIDENCIAL */}
               </span>
             ) : campaign.rulesEngine === "fallout_2d20" ? (
-              <span className="shrink-0 rounded bg-emerald-950/90 border border-emerald-500/60 px-2 py-0.5 text-[10px] text-emerald-300 font-bold uppercase tracking-wider font-mono">
+              <span
+                style={{ fontFamily: "var(--font-overseer), 'Overseer', sans-serif" }}
+                className="shrink-0 rounded bg-[#0c3260] border border-[#ffc200]/80 px-2.5 py-0.5 text-xs text-[#ffc200] font-bold tracking-wider"
+              >
                 Fallout 2d20
               </span>
             ) : (

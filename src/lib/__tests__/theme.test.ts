@@ -114,8 +114,9 @@ describe("Theme & WCAG AAA Contrast Engine (src/lib/theme.ts)", () => {
   });
 
   describe("Built-in Themes WCAG AAA Verification", () => {
-    it("all 10 built-in presets pass WCAG AAA contrast standard on primary text surfaces", () => {
+    it("all 11 built-in presets pass WCAG AAA contrast standard on primary text surfaces", () => {
       const themeNames = Object.keys(themes) as Array<keyof typeof themes>;
+      expect(themeNames.filter((name) => name !== "custom")).toHaveLength(11);
 
       for (const name of themeNames) {
         if (name === "custom") continue;
@@ -150,12 +151,35 @@ describe("Theme & WCAG AAA Contrast Engine (src/lib/theme.ts)", () => {
       expect(themes["emerald-dark"].mode).toBe("dark");
       expect(themes["amber-dark"].mode).toBe("dark");
       expect(themes["sapphire-dark"].mode).toBe("dark");
+      expect(themes["vault-tec"].mode).toBe("dark");
       expect(themes["high-contrast-dark"].mode).toBe("dark");
 
       expect(themes["parchment-light"].mode).toBe("light");
       expect(themes["alabaster-light"].mode).toBe("light");
       expect(themes["nordic-light"].mode).toBe("light");
       expect(themes["high-contrast-light"].mode).toBe("light");
+    });
+
+    it("configures Especial Vault-Tec with authentic blue surfaces, gold accent, and AAA contrast", () => {
+      const vt = themes["vault-tec"];
+      expect(vt.label).toBe("Especial Vault-Tec");
+      expect(vt.badge).toBe("Especial");
+      expect(vt.mode).toBe("dark");
+      expect(vt.colors.dominant.deep).toBe("#072242");
+      expect(vt.colors.secondary.card).toBe("#0c3260");
+      expect(vt.colors.accent.primary).toBe("#d49b00");
+      expect(vt.colors.accent.vibrant).toBe("#ffc200");
+      expect(vt.fonts.headingId).toBe("overseer");
+      expect(vt.fonts.bodyId).toBe("sans");
+      expect(vt.fonts.presetId).toBe("vault-tec");
+
+      const evaluation = evaluateThemeContrast(vt);
+      expect(evaluation.isAaaCompliant).toBe(true);
+
+      setTheme("vault-tec");
+      expect(document.documentElement.getAttribute("data-theme")).toBe("vault-tec");
+      const stored = JSON.parse(localStorage.getItem(THEME_STORAGE_KEY) || "{}");
+      expect(stored.name).toBe("vault-tec");
     });
   });
 
@@ -180,6 +204,9 @@ describe("Theme & WCAG AAA Contrast Engine (src/lib/theme.ts)", () => {
       expect(AVAILABLE_FONTS.fstein).toBeDefined();
       expect(AVAILABLE_FONTS.reappeat).toBeDefined();
       expect(AVAILABLE_FONTS["215000e"]).toBeDefined();
+      expect(AVAILABLE_FONTS.overseer).toBeDefined();
+      expect(AVAILABLE_FONTS.overseer.origin).toBe("local");
+      expect(AVAILABLE_FONTS.overseer.headingOnly).toBe(true);
     });
 
     it("registers all Google Fonts with TTRPG & D&D thematic", () => {
@@ -211,11 +238,15 @@ describe("Theme & WCAG AAA Contrast Engine (src/lib/theme.ts)", () => {
       expect(FONT_PRESETS.pergaminho).toBeDefined();
       expect(FONT_PRESETS.moderno).toBeDefined();
       expect(FONT_PRESETS.codex).toBeDefined();
+      expect(FONT_PRESETS["vault-tec"]).toBeDefined();
+      expect(FONT_PRESETS["vault-tec"].headingId).toBe("overseer");
+      expect(FONT_PRESETS["vault-tec"].bodyId).toBe("sans");
 
       // Verifica se todos os presets referenciam fontes válidas em AVAILABLE_FONTS
       for (const preset of Object.values(FONT_PRESETS)) {
         expect(AVAILABLE_FONTS[preset.headingId]).toBeDefined();
         expect(AVAILABLE_FONTS[preset.bodyId]).toBeDefined();
+        expect(AVAILABLE_FONTS[preset.bodyId].headingOnly).not.toBe(true);
       }
     });
   });
@@ -256,6 +287,28 @@ describe("Theme & WCAG AAA Contrast Engine (src/lib/theme.ts)", () => {
     it("falls back to default-dark if storage is empty", () => {
       const fallback = getStoredTheme();
       expect(fallback.name).toBe(DEFAULT_THEME);
+    });
+
+    it("migrates legacy stored vault-tec (optima/moderno) to Overseer heading font", () => {
+      localStorage.setItem(
+        THEME_STORAGE_KEY,
+        JSON.stringify({
+          ...themes["vault-tec"],
+          fonts: {
+            heading: AVAILABLE_FONTS.optima.css,
+            body: AVAILABLE_FONTS.sans.css,
+            headingId: "optima",
+            bodyId: "sans",
+            presetId: "moderno",
+          },
+        }),
+      );
+
+      const loaded = getStoredTheme();
+      expect(loaded.name).toBe("vault-tec");
+      expect(loaded.fonts.headingId).toBe("overseer");
+      expect(loaded.fonts.bodyId).toBe("sans");
+      expect(loaded.fonts.presetId).toBe("vault-tec");
     });
   });
 });

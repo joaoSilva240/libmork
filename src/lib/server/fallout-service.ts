@@ -284,6 +284,7 @@ export async function updateFalloutCharacterRecord(
   }
   if (input.items !== undefined) patch.items = input.items;
   if (input.perks !== undefined) patch.perks = input.perks;
+  if (input.conditions !== undefined) patch.conditions = input.conditions;
 
   const merged = { ...existing, ...patch } as unknown as FalloutCharacter;
   const derived = recalculateFalloutDerived(merged);
@@ -662,6 +663,9 @@ function mapDbToFalloutCharacter(row: typeof falloutCharacters.$inferSelect): Fa
     bodyParts: (row.bodyParts as any) || {},
     items: (row.items as any) || [],
     perks: (row.perks as any) || [],
+    conditions: Array.isArray((row as { conditions?: unknown }).conditions)
+      ? (row as { conditions: string[] }).conditions
+      : [],
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

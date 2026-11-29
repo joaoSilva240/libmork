@@ -946,6 +946,7 @@ export const falloutCharacters = pgTable(
     bodyParts: jsonb("body_parts").notNull().default({}),
     items: jsonb("items").notNull().default([]),
     perks: jsonb("perks").notNull().default([]),
+    conditions: jsonb("conditions").notNull().default([]),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

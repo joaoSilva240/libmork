@@ -326,6 +326,7 @@ export interface FalloutCharacter {
   bodyParts: Record<FalloutBodyLocation, FalloutBodyPart>;
   items: FalloutItem[];
   perks: Array<string | FalloutCharacterPerk>;
+  conditions?: string[];
   createdAt: string;
   updatedAt: string;
 }

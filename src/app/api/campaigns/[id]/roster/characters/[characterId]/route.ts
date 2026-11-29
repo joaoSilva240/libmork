@@ -5,16 +5,22 @@
 // =============================================================================
 
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { db } from "@/lib/db";
-import { characterCampaigns } from "@/lib/db/schema";
+import { characterCampaigns, falloutCharacters } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
 import { getCampaignAsMaster } from "@/lib/auth/campaign-access";
 import { updateActorSchema } from "@/lib/validators/session";
-import { applyCharacterUpdate } from "@/lib/server/session-actions";
+import {
+  applyCharacterUpdate,
+  applyFalloutCharacterUpdate,
+} from "@/lib/server/session-actions";
 import { eq, and } from "drizzle-orm";
 import { logger } from "@/lib/logger";
 
 type RouteContext = { params: Promise<{ id: string; characterId: string }> };
+
+const uuidSchema = z.string().uuid();
 
 /**
  * PATCH /api/campaigns/:id/roster/characters/:characterId
@@ -38,6 +44,55 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       );
     }
 
+    const body = await request.json();
+    const validation = updateActorSchema.safeParse(body);
+
+    if (!validation.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Dados inválidos",
+          errors: validation.error.issues,
+        },
+        { status: 400 },
+      );
+    }
+
+    if (campaign.rulesEngine === "fallout_2d20") {
+      const [survivor] = await db
+        .select({ id: falloutCharacters.id })
+        .from(falloutCharacters)
+        .where(and(eq(falloutCharacters.campaignId, id), eq(falloutCharacters.id, characterId)))
+        .limit(1);
+
+      if (!survivor) {
+        return NextResponse.json(
+          { success: false, error: "Personagem não está nesta campanha" },
+          { status: 404 },
+        );
+      }
+
+      const result = await applyFalloutCharacterUpdate(
+        id,
+        characterId,
+        session.user.id,
+        validation.data,
+      );
+
+      if ("error" in result) {
+        return NextResponse.json(
+          { success: false, error: result.error },
+          { status: result.status ?? 404 },
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        data: result.data,
+        logs: result.logs,
+      });
+    }
+
     const [link] = await db
       .select()
       .from(characterCampaigns)
@@ -53,18 +108,12 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const body = await request.json();
-    const validation = updateActorSchema.safeParse(body);
+    const hasInvalidConditionUuid =
+      validation.data.conditionsAdd?.some((cid) => !uuidSchema.safeParse(cid).success) ||
+      validation.data.conditionsRemove?.some((cid) => !uuidSchema.safeParse(cid).success);
 
-    if (!validation.success) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Dados inválidos",
-          errors: validation.error.issues,
-        },
-        { status: 400 },
-      );
+    if (hasInvalidConditionUuid) {
+      return NextResponse.json({ success: false, error: "Condição inválida" }, { status: 400 });
     }
 
     const result = await applyCharacterUpdate(id, characterId, session.user.id, validation.data);

@@ -72,6 +72,7 @@ body {
   --font-fstein: "FStein", fantasy, serif;
   --font-reappeat: "Reappeat", fantasy, sans-serif;
   --font-215000e: "215000E", fantasy, sans-serif;
+  --font-overseer: "Overseer", ui-sans-serif, sans-serif;
 
   /* Variáveis dinâmicas de superfície e texto neutro para o tema escuro */
   --theme-bg-deep: var(--dominant-deep, #09090b);
@@ -212,6 +213,30 @@ body {
     ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
+[data-theme="vault-tec"] {
+  --dominant-pure: #031326;
+  --dominant-deep: #072242;
+  --dominant-dark: #0a2b52;
+  --dominant-container: #12427a;
+  --dominant-border: #1f5d9e;
+
+  --secondary-pure: #ffffff;
+  --secondary-offwhite: #f2f7fc;
+  --secondary-muted: #b8d4f2;
+  --secondary-border: #266db8;
+  --secondary-card: #0c3260;
+
+  --accent-primary: #d49b00;
+  --accent-vibrant: #ffc200;
+  --accent-hover: #efdd6f;
+  --accent-dark: #8a6200;
+  --accent-glow: rgba(255, 194, 0, 0.22);
+
+  --font-heading: var(--font-overseer);
+  --font-body:
+    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
 @theme {
   --color-dominant: var(--dominant-deep);
   --color-dominant-pure: var(--dominant-pure);
@@ -299,6 +324,27 @@ h6 {
 
 .btn-rpg {
   font-family: var(--font-heading, var(--font-cinzel));
+}
+
+[data-theme="vault-tec"] .btn-rpg {
+  font-family: var(--font-body);
+}
+
+/* Vault-Tec: Botões de abas do Escudo do Mestre invertidos (fundo claro/amarelo, ícone escuro) */
+[data-theme="vault-tec"] .shield-tab-btn[aria-selected="false"] {
+  background-color: var(--color-secondary-offwhite);
+  color: var(--color-dominant-deep);
+}
+
+[data-theme="vault-tec"] .shield-tab-btn[aria-selected="false"]:hover {
+  background-color: var(--color-secondary-pure);
+  color: var(--color-dominant-deep);
+}
+
+[data-theme="vault-tec"] .shield-tab-btn[aria-selected="true"] {
+  background-color: var(--color-accent-hover);
+  color: var(--color-dominant-deep);
+  box-shadow: 0 0 0 1px var(--color-dominant-deep) inset;
 }
 
 /* Regras de Legibilidade AAA para Modo Claro */
@@ -449,6 +495,38 @@ h6 {
   src: url("/fonts/215000E.ttf") format("truetype");
   font-weight: normal;
   font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Overseer";
+  src: url("/fonts/Overseer.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Overseer";
+  src: url("/fonts/Overseer Bold.otf") format("opentype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Overseer";
+  src: url("/fonts/Overseer Italic.otf") format("opentype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Overseer";
+  src: url("/fonts/Overseer Bold Italic.otf") format("opentype");
+  font-weight: 700;
+  font-style: italic;
   font-display: swap;
 }
 

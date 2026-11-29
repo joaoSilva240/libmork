@@ -181,6 +181,8 @@ export function MasterRoster({
                 manaPointsMax: freshPlayer.manaPointsMax,
                 conditions: freshPlayer.conditions,
                 status: freshPlayer.status,
+                system: freshPlayer.system,
+                origin: freshPlayer.origin,
               };
             }
           } else if (actor.kind === "npc") {
@@ -317,6 +319,31 @@ export function MasterRoster({
       cancelled = true;
     };
   }, [campaignId]);
+
+  useEffect(() => {
+    if (isLoading || !selectedWorldId) return;
+    if (worlds.some((w) => w.id === selectedWorldId)) return;
+
+    let cancelled = false;
+    const loadSelectedWorld = async () => {
+      try {
+        const res = await fetch(`/api/worlds/${selectedWorldId}`, { credentials: "include" });
+        const json = await res.json();
+        if (!cancelled && res.ok && json.data) {
+          setWorlds((prev) =>
+            prev.some((w) => w.id === selectedWorldId) ? prev : [...prev, json.data as World],
+          );
+        }
+      } catch {
+        // Fallback silencioso: MapEditor abre modo global se o mundo não puder ser buscado
+      }
+    };
+
+    void loadSelectedWorld();
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoading, selectedWorldId, worlds]);
 
   useEffect(() => {
     let cancelled = false;
@@ -564,6 +591,8 @@ export function MasterRoster({
     manaPointsMax: player.manaPointsMax,
     conditions: player.conditions,
     status: player.status,
+    system: player.system,
+    origin: player.origin,
   });
 
   const actors = useMemo<RosterActor[]>(
@@ -1033,15 +1062,23 @@ export function MasterRoster({
           />
         </div>
       ) : (
-        selected && (
-          <ActorOverlay
-            campaignId={campaignId}
-            actor={selected}
-            onClose={() => setSelected(null)}
-            onChanged={handleRosterChanged}
-            combatState={combatState}
-          />
-        )
+        (() => {
+          const activeSelected = selected
+            ? (actors.find((a) => a.id === selected.id && a.kind === selected.kind) ?? selected)
+            : null;
+          return (
+            activeSelected && (
+              <ActorOverlay
+                campaignId={campaignId}
+                actor={activeSelected}
+                rulesEngine={rulesEngine}
+                onClose={() => setSelected(null)}
+                onChanged={handleRosterChanged}
+                combatState={combatState}
+              />
+            )
+          );
+        })()
       )}
 
       {!isMissing && showEncounterModal && selectedWorldId && (

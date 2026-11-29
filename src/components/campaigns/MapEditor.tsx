@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import { Save } from "lucide-react";
 import "leaflet/dist/leaflet.css";
 import "@/styles/leaflet.css";
 import type { MapPin } from "@/types";
@@ -24,23 +25,39 @@ export function MapEditor({ worldId, mapUrl, onSave, isMissing = false }: MapEdi
 
   // Carregar pins do servidor
   useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
     const loadPins = async () => {
       try {
         const response = await fetch(`/api/worlds/${worldId}/pins`, {
           credentials: "include",
         });
         const data = await response.json();
+        if (cancelled) return;
         if (response.ok && data.data) {
           setPins(data.data);
+        } else {
+          console.warn("Falha ao carregar pins do mapa:", response.status, data?.error);
+          setPins([]);
         }
       } catch (err) {
-        console.error("Erro ao carregar pins:", err);
-        setError("Erro ao carregar pins do mapa");
+        if (!cancelled) {
+          console.error("Erro ao carregar pins:", err);
+          setPins([]);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
     loadPins();
+
+    return () => {
+      cancelled = true;
+    };
   }, [worldId]);
 
   // Estado para rastrear o modo do mapa (custom vs tile layer)
@@ -50,10 +67,13 @@ export function MapEditor({ worldId, mapUrl, onSave, isMissing = false }: MapEdi
   useEffect(() => {
     if (!mapContainerRef.current || loading) return;
 
+    let cancelled = false;
+
     // Importar Leaflet dinamicamente (client-side only)
     const loadLeaflet = async () => {
       try {
         const L = await import("leaflet");
+        if (cancelled || !mapContainerRef.current) return;
         window.L = L;
 
         // Configurar ícones de marker
@@ -84,16 +104,12 @@ export function MapEditor({ worldId, mapUrl, onSave, isMissing = false }: MapEdi
         // Ativar animação de bounce após criação do mapa
         (map.options as any).bounceAnimation = true;
 
-        // Adicionar tile layer padrão (será removido se usar mapUrl)
-        const tileLayer = L.tileLayer(
-          "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-          {
-            attribution:
-              '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-            subdomains: "abcd",
-            maxZoom: 19,
-          },
-        ).addTo(map);
+        // Adicionar tile layer padrão OSM (será removido se usar mapUrl)
+        const tileLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution:
+            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+          maxZoom: 19,
+        }).addTo(map);
 
         // Função para carregar imagem customizada
         const loadCustomMap = () => {
@@ -103,18 +119,21 @@ export function MapEditor({ worldId, mapUrl, onSave, isMissing = false }: MapEdi
           }
 
           const img = new Image();
-          img.crossOrigin = "Anonymous";
           img.src = mapUrl;
 
           img.onload = () => {
+            if (cancelled) return;
+
             // Remover tile layer
             map.removeLayer(tileLayer);
 
-            // Usar bounds padrão do mundo (latitude e longitude completas)
-            // Southwest: [-90, -180], Northeast: [90, 180]
+            // Calcular bounds proporcionais em faixa segura da projeção Mercator
+            const aspect = img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 2;
+            const halfLat = 60;
+            const halfLng = Math.min(160, Math.max(30, halfLat * aspect));
             const bounds = L.latLngBounds([
-              [-90, -180],
-              [90, 180],
+              [-halfLat, -halfLng],
+              [halfLat, halfLng],
             ]);
 
             // Criar image overlay
@@ -128,14 +147,11 @@ export function MapEditor({ worldId, mapUrl, onSave, isMissing = false }: MapEdi
             map.fitBounds(ImageBounds, { padding: [50, 50] });
 
             // Calcular maxZoom baseado nas dimensões da imagem
-            // Para imagem cubrir o mundo inteiro, maxZoom = log2(imageWidth / 256)
-            // Onde 256 é a largura padrão do tile no zoom 0
-            const imageWidth = img.width;
+            const imageWidth = img.width || img.naturalWidth || 1024;
             const calculatedMaxZoom = Math.floor(Math.log2(imageWidth / 256)) + 1;
 
             // Ajustar os limites de zoom do mapa
-            // Usar o mínimo entre o calculado e 20 para evitar valores excessivos
-            const finalMaxZoom = Math.min(calculatedMaxZoom, 20);
+            const finalMaxZoom = Math.min(Math.max(calculatedMaxZoom, 4), 20);
             map.options.minZoom = minZoomLevel;
             map.options.maxZoom = finalMaxZoom;
 
@@ -143,6 +159,7 @@ export function MapEditor({ worldId, mapUrl, onSave, isMissing = false }: MapEdi
           };
 
           img.onerror = () => {
+            if (cancelled) return;
             console.warn("Falha ao carregar mapa customizado, usando tile layer padrão");
             setMapMode("global");
           };
@@ -168,23 +185,26 @@ export function MapEditor({ worldId, mapUrl, onSave, isMissing = false }: MapEdi
         if (pins.length > 0) {
           const latLngs = pins.map((p) => [p.lat, p.lng] as [number, number]);
           const bounds = window.L.latLngBounds(latLngs);
-          map.fitBounds(bounds, { padding: [50, 50] });
+          map.fitBounds(bounds, { padding: [50, 50], maxZoom: 12 });
         }
       } catch (err) {
-        console.error("Erro ao carregar Leaflet:", err);
-        setError("Erro ao carregar mapa interativo");
+        if (!cancelled) {
+          console.error("Erro ao carregar Leaflet:", err);
+          setError("Erro ao carregar mapa interativo");
+        }
       }
     };
 
     loadLeaflet();
 
     return () => {
+      cancelled = true;
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
       }
     };
-  }, [loading, mapUrl]);
+  }, [loading, mapUrl, worldId]);
 
   // Atualizar pins quando a lista mudar
   useEffect(() => {
@@ -205,7 +225,7 @@ export function MapEditor({ worldId, mapUrl, onSave, isMissing = false }: MapEdi
       if (pins.length > 0) {
         const latLngs = pins.map((p) => [p.lat, p.lng] as [number, number]);
         const bounds = window.L.latLngBounds(latLngs);
-        mapInstanceRef.current.fitBounds(bounds, { padding: [50, 50] });
+        mapInstanceRef.current.fitBounds(bounds, { padding: [50, 50], maxZoom: 12 });
       }
     }
   }, [pins, loading, mapMode]);
@@ -356,29 +376,31 @@ export function MapEditor({ worldId, mapUrl, onSave, isMissing = false }: MapEdi
       {/* Container do Mapa */}
       <div
         ref={mapContainerRef}
-        className={`h-full w-full ${
+        className={`h-full w-full ${mapMode === "global" ? "map-global-dark" : ""} ${
           isMissing ? "contrast-[1.08] saturate-[0.75] sepia-[0.18]" : ""
         }`}
       />
 
-      {/* Toolbar superior */}
-      <div className="absolute top-2 left-1/2 z-[500] -translate-x-1/2 flex flex-col items-center gap-1.5 pointer-events-auto">
+      {/* Toolbar superior compacta */}
+      <div className="absolute top-2 left-1/2 z-[500] -translate-x-1/2 flex flex-col items-center gap-1 pointer-events-auto">
         {isMissing && (
-          <div className="rounded border border-zinc-700 bg-zinc-950/90 px-3 py-0.5 text-center shadow-lg backdrop-blur">
+          <div className="rounded border border-zinc-700 bg-zinc-950/90 px-2.5 py-0.5 text-center shadow backdrop-blur whitespace-nowrap">
             <span className="font-mono text-[10px] font-black uppercase tracking-wider text-amber-400">
               [ MAPA DE CAMPO // TOPOGRAFIA DE INVESTIGAÇÃO — CONFIDENCIAL ]
             </span>
           </div>
         )}
         <div
-          className={`flex items-center gap-2 rounded-lg backdrop-blur px-4 py-2 shadow-lg ${
+          className={`flex items-center gap-1.5 rounded-lg backdrop-blur px-2.5 py-1 shadow-md whitespace-nowrap ${
             isMissing
               ? "border border-zinc-700 bg-zinc-900/90 font-mono text-zinc-300"
-              : "border border-purple-700/50 bg-gray-900/90 text-purple-300"
+              : "border border-purple-700/40 bg-gray-900/85 text-purple-300"
           }`}
         >
           <span
-            className={`text-xs font-semibold ${isMissing ? "text-zinc-300" : "text-purple-300"}`}
+            className={`text-[11px] font-medium whitespace-nowrap ${
+              isMissing ? "text-zinc-300" : "text-purple-300"
+            }`}
           >
             {mapMode === "custom"
               ? isMissing
@@ -388,9 +410,11 @@ export function MapEditor({ worldId, mapUrl, onSave, isMissing = false }: MapEdi
                 ? "Topografia global"
                 : "Mapa global"}
           </span>
-          <div className="h-4 w-px bg-zinc-700" />
+          <div className="h-3 w-px bg-zinc-700 shrink-0" />
           <span
-            className={`text-xs font-semibold ${isMissing ? "text-amber-400" : "text-cyan-400"}`}
+            className={`text-[11px] font-medium whitespace-nowrap ${
+              isMissing ? "text-amber-400" : "text-cyan-400"
+            }`}
           >
             {pins.length}{" "}
             {isMissing
@@ -399,14 +423,14 @@ export function MapEditor({ worldId, mapUrl, onSave, isMissing = false }: MapEdi
                 : "ponto de evidência"
               : `pin${pins.length !== 1 ? "s" : ""}`}
           </span>
-          <div className="h-4 w-px bg-zinc-700" />
+          <div className="h-3 w-px bg-zinc-700 shrink-0" />
           <button
             onClick={handleSave}
             disabled={isSaving}
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+            className={`flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
               isMissing
                 ? "bg-zinc-800 border border-zinc-600 text-zinc-200 hover:bg-zinc-700 font-mono"
-                : "bg-purple-600 text-white hover:bg-purple-500"
+                : "bg-purple-600/90 text-white hover:bg-purple-500"
             }`}
           >
             {isSaving ? (
@@ -416,20 +440,7 @@ export function MapEditor({ worldId, mapUrl, onSave, isMissing = false }: MapEdi
               </>
             ) : (
               <>
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="h-3.5 w-3.5"
-                >
-                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-                  <polyline points="17 21 17 13 7 13 7 21" />
-                  <polyline points="7 3 7 8 15 8" />
-                </svg>
+                <Save size={11} />
                 <span>{isMissing ? "Salvar Posições" : "Salvar Mapa"}</span>
               </>
             )}
@@ -437,22 +448,17 @@ export function MapEditor({ worldId, mapUrl, onSave, isMissing = false }: MapEdi
         </div>
       </div>
 
-      {/* Instrução flutuante */}
-      <div className="absolute bottom-4 left-4 z-[500] pointer-events-none">
-        <div
-          className={`rounded-lg backdrop-blur p-3 shadow-lg max-w-sm ${
-            isMissing
-              ? "border border-zinc-700 bg-zinc-950/90 text-zinc-400 font-mono"
-              : "border border-gray-700 bg-gray-900/90 text-gray-400"
-          }`}
-        >
-          <p className="text-xs">
-            {isMissing
-              ? "Topografia de campo: arraste para escanear a área. Botão direito para demarcar ponto de interesse ou evidência."
-              : "Clique e arraste para navegar no mapa. Clique direito para adicionar um local. Use os pins para marcar pontos de interesse."}
-          </p>
+      {/* Instrução flutuante (apenas Missing Zero) */}
+      {isMissing && (
+        <div className="absolute bottom-4 left-4 z-[500] pointer-events-none">
+          <div className="rounded-lg backdrop-blur p-3 shadow-lg max-w-sm border border-zinc-700 bg-zinc-950/90 text-zinc-400 font-mono">
+            <p className="text-xs">
+              Topografia de campo: arraste para escanear a área. Botão direito para demarcar ponto
+              de interesse ou evidência.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

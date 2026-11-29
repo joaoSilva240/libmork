@@ -9,14 +9,24 @@ import {
   X,
   Square,
   Volume2,
+  VolumeX,
+  Radio,
   SkipBack,
   SkipForward,
   ListMusic,
   Unlink,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { useJukebox } from "@/hooks/useJukebox";
 import { YouTubeAudioPlayer } from "@/components/audio/YouTubeAudioPlayer";
+import { RadioStreamAudioPlayer } from "@/components/audio/RadioStreamAudioPlayer";
 import { getYouTubeThumbnailUrl, formatAudioTime } from "@/lib/audio/youtube";
+import {
+  FALLOUT_RADIO_STATIONS,
+  getFalloutRadioStationById,
+  isFalloutRadioTrackId,
+} from "@/lib/audio/fallout-radio";
 import type { AudioTrack } from "@/lib/audio/jukebox-protocol";
 import { SCENES, SCENE_ORDER, type ActiveScene, type SceneType } from "@/lib/scenes/sceneConfig";
 import { filterTracksForScene } from "@/lib/scenes/sceneJukebox";
@@ -27,6 +37,7 @@ interface MasterJukeboxProps {
   userName: string;
   className?: string;
   activeScene?: ActiveScene;
+  isFallout?: boolean;
 }
 
 export function MasterJukebox({
@@ -35,6 +46,7 @@ export function MasterJukebox({
   userName,
   className = "",
   activeScene = null,
+  isFallout = false,
 }: MasterJukeboxProps) {
   const {
     tracks,
@@ -57,10 +69,16 @@ export function MasterJukebox({
   const [sceneOverride, setSceneOverride] = useState<"all" | "geral" | SceneType | null>(null);
   const [prevActiveScene, setPrevActiveScene] = useState<ActiveScene>(activeScene);
   const [addScene, setAddScene] = useState<"" | SceneType>("");
+  const [carouselOffset, setCarouselOffset] = useState(0);
+  const [selectedStationId, setSelectedStationId] = useState<string>(FALLOUT_RADIO_STATIONS[0].id);
+  const [radioVolume, setRadioVolume] = useState<number>(60);
+  const [radioMuted, setRadioMuted] = useState<boolean>(false);
+  const [radioError, setRadioError] = useState<string | null>(null);
 
   if (prevActiveScene !== activeScene) {
     setPrevActiveScene(activeScene);
     setSceneOverride(null);
+    setCarouselOffset(0);
   }
   const [volumeLocal, setVolumeLocal] = useState<Record<string, number>>({});
   const [progress, setProgress] = useState<Record<string, { current: number; duration: number }>>(
@@ -252,6 +270,39 @@ export function MasterJukebox({
     }`;
 
   const playingIds = playingTrackIds ?? new Set<string>(playingTrackId ? [playingTrackId] : []);
+  const activeRadioId = Array.from(playingIds).find(isFalloutRadioTrackId) ?? null;
+  const activeRadioStation = activeRadioId
+    ? (getFalloutRadioStationById(activeRadioId) ?? null)
+    : null;
+  const isRadioPlaying = activeRadioStation !== null;
+
+  useEffect(() => {
+    if (activeRadioId) {
+      setSelectedStationId(activeRadioId);
+    }
+  }, [activeRadioId]);
+
+  const handleToggleRadio = () => {
+    setRadioError(null);
+    if (activeRadioId && activeRadioId === selectedStationId) {
+      togglePlay(activeRadioId);
+    } else if (activeRadioId && activeRadioId !== selectedStationId) {
+      togglePlay(activeRadioId);
+      togglePlay(selectedStationId);
+    } else {
+      togglePlay(selectedStationId);
+    }
+  };
+
+  const handleSelectStation = (nextId: string) => {
+    setSelectedStationId(nextId);
+    setRadioError(null);
+    if (activeRadioId && activeRadioId !== nextId) {
+      togglePlay(activeRadioId);
+      togglePlay(nextId);
+    }
+  };
+
   const visibleTracks =
     sceneOverride === "all"
       ? tracks
@@ -293,6 +344,44 @@ export function MasterJukebox({
     }
   });
 
+  const sceneChips = [
+    ...(activeScene
+      ? [
+          {
+            key: "auto",
+            testId: "jukebox-scene-chip-auto",
+            label: `Seguir cena (${SCENES[activeScene].label})`,
+            active: sceneOverride === null,
+            onClick: () => setSceneOverride(null),
+          },
+        ]
+      : []),
+    {
+      key: "all",
+      testId: "jukebox-scene-chip-all",
+      label: "Todas",
+      active: sceneOverride === "all",
+      onClick: () => setSceneOverride("all"),
+    },
+    {
+      key: "geral",
+      testId: "jukebox-scene-chip-geral",
+      label: "Gerais",
+      active: sceneOverride === "geral",
+      onClick: () => setSceneOverride("geral"),
+    },
+    ...SCENE_ORDER.map((s) => ({
+      key: s,
+      testId: `jukebox-scene-chip-${s}`,
+      label: SCENES[s].label,
+      active: sceneOverride === s,
+      onClick: () => setSceneOverride(s),
+    })),
+  ];
+
+  const safeOffset = sceneChips.length > 0 ? carouselOffset % sceneChips.length : 0;
+  const orderedChips = [...sceneChips.slice(safeOffset), ...sceneChips.slice(0, safeOffset)];
+
   return (
     <div className={`bg-gray-900 border border-gray-800 rounded p-3 ${className}`}>
       <div className="mb-2 flex shrink-0 items-center justify-between">
@@ -310,41 +399,146 @@ export function MasterJukebox({
         )}
       </div>
 
-      {/* Chips de filtro por cena */}
-      <div className="mb-2 flex shrink-0 flex-wrap gap-1">
-        {activeScene && (
-          <button
-            data-testid="jukebox-scene-chip-auto"
-            onClick={() => setSceneOverride(null)}
-            className={chipCls(sceneOverride === null)}
-          >
-            Seguir cena ({SCENES[activeScene].label})
-          </button>
-        )}
-        <button
-          data-testid="jukebox-scene-chip-all"
-          onClick={() => setSceneOverride("all")}
-          className={chipCls(sceneOverride === "all")}
+      {isFallout && (
+        <div
+          data-testid="fallout-radio-section"
+          className="mb-2.5 shrink-0 rounded-lg border border-accent/40 bg-secondary-card p-2.5 space-y-2"
         >
-          Todas
-        </button>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Radio size={13} className="shrink-0 text-accent-vibrant" />
+              <span className="text-xs font-bold text-secondary-pure truncate">
+                Rádio Fallout.FM
+              </span>
+              {isRadioPlaying && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 border border-accent/40 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-accent-hover shrink-0">
+                  <span className="h-1.5 w-1.5 rounded-full bg-accent-vibrant animate-pulse" />
+                  AO VIVO
+                </span>
+              )}
+            </div>
+            <span className="text-[10px] text-secondary-muted font-mono shrink-0">fallout.fm</span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <select
+              aria-label="Estação Fallout.FM"
+              value={selectedStationId}
+              onChange={(e) => handleSelectStation(e.target.value)}
+              className="flex-1 min-w-0 rounded border border-secondary-border bg-dominant-deep px-2 py-1 text-xs text-secondary-pure focus:outline-none focus:border-accent"
+            >
+              {FALLOUT_RADIO_STATIONS.map((station) => (
+                <option key={station.id} value={station.id}>
+                  {station.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={handleToggleRadio}
+              aria-label={isRadioPlaying ? "Pausar rádio Fallout.FM" : "Tocar rádio Fallout.FM"}
+              className={`shrink-0 inline-flex items-center gap-1 rounded border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                isRadioPlaying
+                  ? "border-accent bg-accent text-white"
+                  : "border-secondary-border bg-dominant-container text-secondary-pure hover:border-accent hover:text-accent-vibrant"
+              }`}
+            >
+              {isRadioPlaying ? <Pause size={13} /> : <Play size={13} />}
+              <span>{isRadioPlaying ? "Pausar" : "Tocar"}</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setRadioMuted((prev) => !prev)}
+              aria-label={radioMuted ? "Ativar som da rádio" : "Silenciar rádio"}
+              title={radioMuted ? "Ativar som da rádio" : "Silenciar rádio"}
+              className="shrink-0 text-secondary-muted hover:text-secondary-pure cursor-pointer"
+            >
+              {radioMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+            </button>
+            <input
+              type="range"
+              aria-label="Volume da rádio Fallout.FM"
+              min={0}
+              max={100}
+              value={radioMuted ? 0 : radioVolume}
+              onChange={(e) => {
+                const nextVol = Number(e.target.value);
+                setRadioVolume(nextVol);
+                if (nextVol > 0 && radioMuted) setRadioMuted(false);
+              }}
+              className="flex-1 accent-accent cursor-pointer h-1.5"
+            />
+            <span className="w-8 text-right text-[10px] font-mono text-secondary-muted shrink-0">
+              {radioMuted ? 0 : radioVolume}%
+            </span>
+          </div>
+
+          {radioError && (
+            <p role="alert" className="text-[11px] text-rose-400">
+              {radioError}
+            </p>
+          )}
+
+          {activeRadioStation && (
+            <RadioStreamAudioPlayer
+              streamUrl={activeRadioStation.streamUrl}
+              playing={true}
+              volume={radioMuted ? 0 : radioVolume}
+              onError={setRadioError}
+            />
+          )}
+        </div>
+      )}
+
+      {/* Chips de filtro por cena (carrossel horizontal infinito) */}
+      <div className="mb-2 flex shrink-0 items-center gap-1" data-testid="jukebox-scene-carousel">
         <button
-          data-testid="jukebox-scene-chip-geral"
-          onClick={() => setSceneOverride("geral")}
-          className={chipCls(sceneOverride === "geral")}
+          type="button"
+          aria-label="Tags anteriores"
+          title="Tags anteriores"
+          onClick={() =>
+            setCarouselOffset((prev) => (prev - 1 + sceneChips.length) % sceneChips.length)
+          }
+          className="shrink-0 rounded border border-gray-800 bg-gray-950/70 p-1 text-gray-400 hover:border-gray-700 hover:text-white cursor-pointer"
         >
-          Gerais
+          <ChevronLeft size={14} />
         </button>
-        {SCENE_ORDER.map((s) => (
-          <button
-            key={s}
-            data-testid={`jukebox-scene-chip-${s}`}
-            onClick={() => setSceneOverride(s)}
-            className={chipCls(sceneOverride === s)}
-          >
-            {SCENES[s].label}
-          </button>
-        ))}
+        <div
+          onWheel={(e) => {
+            if (sceneChips.length <= 1) return;
+            e.preventDefault();
+            if (e.deltaY > 0 || e.deltaX > 0) {
+              setCarouselOffset((prev) => (prev + 1) % sceneChips.length);
+            } else {
+              setCarouselOffset((prev) => (prev - 1 + sceneChips.length) % sceneChips.length);
+            }
+          }}
+          className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {orderedChips.map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              data-testid={chip.testId}
+              onClick={chip.onClick}
+              className={`${chipCls(chip.active)} shrink-0 whitespace-nowrap`}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          aria-label="Próximas tags"
+          title="Próximas tags"
+          onClick={() => setCarouselOffset((prev) => (prev + 1) % sceneChips.length)}
+          className="shrink-0 rounded border border-gray-800 bg-gray-950/70 p-1 text-gray-400 hover:border-gray-700 hover:text-white cursor-pointer"
+        >
+          <ChevronRight size={14} />
+        </button>
       </div>
 
       {/* Input de URL */}
@@ -419,11 +613,7 @@ export function MasterJukebox({
       )}
 
       {/* Lista de faixas */}
-      {tracks.length === 0 ? (
-        <p className="text-sm text-gray-500">
-          Nenhuma faixa de áudio adicionada. Cole uma URL do YouTube para começar.
-        </p>
-      ) : items.length === 0 ? (
+      {tracks.length === 0 ? null : items.length === 0 ? (
         <p className="text-sm text-gray-500">Nenhuma faixa encontrada para este filtro de cena.</p>
       ) : (
         <div className="space-y-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">

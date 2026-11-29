@@ -77,8 +77,35 @@ describe("MapEditor Component", () => {
     expect(
       screen.queryByText("[ MAPA DE CAMPO // TOPOGRAFIA DE INVESTIGAÇÃO — CONFIDENCIAL ]"),
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Clique e arraste para navegar no mapa/),
+    ).not.toBeInTheDocument();
 
     const rootWrapper = container.firstChild as HTMLElement;
     expect(rootWrapper.className).toContain("bg-gray-950");
+
+    const L = (await import("leaflet")).default as unknown as {
+      tileLayer: ReturnType<typeof vi.fn>;
+    };
+    expect(L.tileLayer).toHaveBeenCalledWith(
+      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      expect.objectContaining({ maxZoom: 19 }),
+    );
+    expect(container.querySelector(".map-global-dark")).toBeInTheDocument();
+  });
+
+  it("continua renderizando o mapa quando o carregamento de pins retorna erro HTTP", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({ success: false, error: "Acesso negado" }),
+    } as Response);
+
+    render(<MapEditor worldId="global-world-1" isMissing={false} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Salvar Mapa")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Erro ao carregar pins do mapa")).not.toBeInTheDocument();
   });
 });

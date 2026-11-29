@@ -20,6 +20,7 @@ import {
 import { requireAuth } from "@/lib/auth/session";
 import { getCampaignAsMaster } from "@/lib/auth/campaign-access";
 import { getFalloutCharactersByCampaign } from "@/lib/server/fallout-service";
+import { toFalloutRosterConditions } from "@/lib/systems/fallout/conditions";
 import { eq, inArray, and } from "drizzle-orm";
 import { logger } from "@/lib/logger";
 
@@ -98,7 +99,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
         hitPointsMax: character.hpMax,
         manaPointsCurrent: 0,
         manaPointsMax: 0,
-        conditions: [],
+        conditions: toFalloutRosterConditions(character.conditions ?? []),
         system: "fallout_2d20",
         origin: character.origin,
       }));

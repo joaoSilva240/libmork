@@ -114,6 +114,7 @@ export function MasterMediaPanel({
           userId={masterId}
           userName="Mestre"
           activeScene={activeScene}
+          isFallout={isFallout}
           className="h-full w-full overflow-y-auto border-0 bg-transparent p-3"
         />
       ),

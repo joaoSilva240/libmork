@@ -107,12 +107,26 @@ describe("MasterFalloutPanel — card de recursos do Escudo (Fallout 2d20)", () 
   it("reúne AP da Equipe, AP do Supervisor e Radiação em um único card", async () => {
     await renderPanel();
 
-    expect(screen.getByTestId("fallout-shield-panel")).toBeInTheDocument();
-    expect(screen.getByTestId("fallout-ap-card")).toBeInTheDocument();
-    expect(screen.getByTestId("fallout-overseer-card")).toBeInTheDocument();
-    expect(screen.getByTestId("fallout-radiation-card")).toBeInTheDocument();
+    const panel = screen.getByTestId("fallout-shield-panel");
+    const apCard = screen.getByTestId("fallout-ap-card");
+    const overseerCard = screen.getByTestId("fallout-overseer-card");
+    const radiationCard = screen.getByTestId("fallout-radiation-card");
+
+    expect(panel).toBeInTheDocument();
+    expect(panel).toHaveClass("bg-dominant-deep");
+    expect(panel).not.toHaveClass("bg-[#050b08]");
+    expect(apCard).toBeInTheDocument();
+    expect(apCard).toHaveClass("bg-secondary-card");
+    expect(overseerCard).toBeInTheDocument();
+    expect(overseerCard).toHaveClass("bg-secondary-card");
+    expect(radiationCard).toBeInTheDocument();
+    expect(radiationCard).toHaveClass("bg-secondary-card");
     expect(screen.getByTestId("card-party-ap")).toHaveTextContent("3/6");
     expect(screen.getByTestId("card-overseer-ap")).toHaveTextContent("2");
+
+    expect(screen.queryByText(/Dado natural 1 gera AP/i)).toBeNull();
+    expect(screen.queryByText(/Pool do Mestre para complicações/i)).toBeNull();
+    expect(screen.queryByText(/Cada RAD corta 1 do teto/i)).toBeNull();
   });
 
   it("pré-seleciona apenas sobreviventes vulneráveis e ignora as origens imunes", async () => {

@@ -77,4 +77,40 @@ describe("CharacterCarousel Component", () => {
     fireEvent.click(screen.getByText("Agente Marcos"));
     expect(handleSelect).toHaveBeenCalledWith(mockHabitantActive);
   });
+
+  it("oculta barra e texto de MP quando manaPointsMax === 0 e exibe quando manaPointsMax > 0", () => {
+    const falloutSurvivor: RosterActor = {
+      kind: "character",
+      id: "fallout-1",
+      name: "Lucy MacLean",
+      imageUrl: null,
+      level: 2,
+      xp: 100,
+      hitPoints: 12,
+      hitPointsMax: 15,
+      manaPoints: 0,
+      manaPointsMax: 0,
+    };
+
+    const mageActor: RosterActor = {
+      kind: "character",
+      id: "mage-1",
+      name: "Merlin",
+      imageUrl: null,
+      level: 4,
+      xp: 400,
+      hitPoints: 18,
+      hitPointsMax: 20,
+      manaPoints: 8,
+      manaPointsMax: 12,
+    };
+
+    render(<CharacterCarousel actors={[falloutSurvivor, mageActor]} onSelect={vi.fn()} />);
+
+    expect(screen.getByText("HP 12/15")).toBeInTheDocument();
+    expect(screen.queryByText("MP 0/0")).not.toBeInTheDocument();
+
+    expect(screen.getByText("HP 18/20")).toBeInTheDocument();
+    expect(screen.getByText("MP 8/12")).toBeInTheDocument();
+  });
 });

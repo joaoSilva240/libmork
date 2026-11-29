@@ -165,4 +165,48 @@ describe("MasterJukebox — Filtro e gestão por cena", () => {
     expect(screen.getByText("Faixa Geral")).toBeInTheDocument();
     expect(screen.getByText("Faixa Furtividade")).toBeInTheDocument();
   });
+
+  it("8. carrossel horizontal infinito gira as tags circularmente e mantém filtro ativo ao clicar", () => {
+    render(<MasterJukebox campaignId="c1" userId="u1" userName="Mestre" activeScene={null} />);
+
+    const carousel = screen.getByTestId("jukebox-scene-carousel");
+    const getChipIds = () =>
+      Array.from(carousel.querySelectorAll("[data-testid^='jukebox-scene-chip-']")).map((el) =>
+        el.getAttribute("data-testid"),
+      );
+
+    const initialOrder = getChipIds();
+    expect(initialOrder[0]).toBe("jukebox-scene-chip-all");
+    expect(initialOrder.length).toBeGreaterThan(2);
+
+    const nextBtn = screen.getByRole("button", { name: "Próximas tags" });
+    const prevBtn = screen.getByRole("button", { name: "Tags anteriores" });
+
+    // Avança 1 posição: o primeiro chip vai para o final
+    fireEvent.click(nextBtn);
+    const afterNext = getChipIds();
+    expect(afterNext[0]).toBe(initialOrder[1]);
+    expect(afterNext[afterNext.length - 1]).toBe(initialOrder[0]);
+
+    // Volta 1 posição: retorna exatamente à ordem inicial
+    fireEvent.click(prevBtn);
+    expect(getChipIds()).toEqual(initialOrder);
+
+    // Volta a partir do início: o último chip envolve circularmente para a 1ª posição
+    fireEvent.click(prevBtn);
+    const wrappedBack = getChipIds();
+    expect(wrappedBack[0]).toBe(initialOrder[initialOrder.length - 1]);
+
+    // Avança N vezes para completar a volta completa (wrap infinito)
+    for (let i = 0; i < initialOrder.length; i++) {
+      fireEvent.click(nextBtn);
+    }
+    expect(getChipIds()).toEqual(wrappedBack);
+
+    // Clicar em uma tag rotacionada (ex: Gerais) continua filtrando normalmente
+    fireEvent.click(screen.getByTestId("jukebox-scene-chip-geral"));
+    expect(screen.getByText("Faixa Geral")).toBeInTheDocument();
+    expect(screen.queryByText("Faixa Combate")).not.toBeInTheDocument();
+    expect(screen.queryByText("Faixa Furtividade")).not.toBeInTheDocument();
+  });
 });
