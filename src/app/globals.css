@@ -581,6 +581,214 @@ h6 {
   }
 }
 
+/* ============================================================================
+   Pip-Boy 3000 — dock de navegação inferior (mesmo padrão do BottomNav,
+   porém com identidade verde-fósforo do Fallout). Independente do modo de
+   tema: o Pip-Boy é sempre escuro/verde, mesmo quando o app está em modo claro.
+   ============================================================================ */
+@utility pipboy-glass-dock {
+  --accent-primary: #34d399;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, #0c1f16 90%, transparent),
+    color-mix(in srgb, #06110c 84%, transparent)
+  );
+  border: 1px solid color-mix(in srgb, #34d399 38%, transparent);
+  border-top-color: color-mix(in srgb, #6ee7b7 45%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #6ee7b7 22%, transparent),
+    0 18px 40px rgba(0, 0, 0, 0.5),
+    0 0 24px rgba(16, 185, 129, 0.18);
+  backdrop-filter: blur(40px) saturate(1.3);
+  -webkit-backdrop-filter: blur(40px) saturate(1.3);
+}
+
+@utility pipboy-glass-pill {
+  background: color-mix(in srgb, #10b981 26%, transparent);
+  border: 1px solid color-mix(in srgb, #34d399 55%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(110, 231, 183, 0.25),
+    0 0 18px rgba(16, 185, 129, 0.35);
+}
+
+@utility pipboy-glass-tab-active {
+  color: #a7f3d0;
+  text-shadow: 0 0 8px rgba(52, 211, 153, 0.55);
+}
+
+@utility pipboy-glass-tab-inactive {
+  color: #3f9d78;
+  &:hover {
+    color: #6ee7b7;
+  }
+}
+
+@utility pipboy-glass-interactive {
+  transition:
+    transform calc(220ms * var(--motion-factor, 1)) cubic-bezier(0.34, 1.56, 0.64, 1),
+    color calc(180ms * var(--motion-factor, 1)) ease,
+    background-color calc(180ms * var(--motion-factor, 1)) ease;
+  &:active {
+    transform: scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pipboy-glass-interactive {
+    transition: none;
+  }
+
+  .pipboy-glass-interactive:active {
+    transform: none;
+  }
+}
+
+/* Scrollbar do dock Pip-Boy em telas estreitas, no idioma visual do sistema */
+@utility pipboy-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #10b981 #06110c;
+  &::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  &::-webkit-scrollbar-track {
+    background: #06110c;
+    border-radius: 9999px;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: #10b981;
+    border-radius: 9999px;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background: #34d399;
+  }
+}
+
+/* Botão flutuante circular de rolagem (FAB) — cabeça do Vault Boy sobre vidro
+   verde-fósforo, com anel luminoso e pulsação suave do CRT. */
+@utility pipboy-roll-fab {
+  background: radial-gradient(
+    circle at 50% 35%,
+    color-mix(in srgb, #10b981 30%, transparent),
+    color-mix(in srgb, #06110c 92%, transparent) 70%
+  );
+  border: 2px solid color-mix(in srgb, #34d399 70%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(110, 231, 183, 0.35),
+    0 10px 24px rgba(0, 0, 0, 0.55),
+    0 0 22px rgba(16, 185, 129, 0.45);
+  backdrop-filter: blur(24px) saturate(1.3);
+  -webkit-backdrop-filter: blur(24px) saturate(1.3);
+  animation: pipboy-fab-pulse calc(2600ms * var(--motion-factor, 1)) ease-in-out infinite;
+  &:hover {
+    border-color: #6ee7b7;
+    box-shadow:
+      inset 0 1px 0 rgba(110, 231, 183, 0.45),
+      0 12px 28px rgba(0, 0, 0, 0.6),
+      0 0 32px rgba(52, 211, 153, 0.7);
+  }
+}
+
+@keyframes pipboy-fab-pulse {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 1px 0 rgba(110, 231, 183, 0.35),
+      0 10px 24px rgba(0, 0, 0, 0.55),
+      0 0 18px rgba(16, 185, 129, 0.35);
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 0 rgba(110, 231, 183, 0.35),
+      0 10px 24px rgba(0, 0, 0, 0.55),
+      0 0 30px rgba(52, 211, 153, 0.65);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pipboy-roll-fab {
+    animation: none;
+  }
+}
+
+/* Sliders temáticos do Pip-Boy (rolador 2d20): trilho de fósforo verde com
+   preenchimento progressivo via --pipboy-fill, thumb luminoso e foco visível. */
+.pipboy-range {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 8px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    #34d399 0%,
+    #10b981 var(--pipboy-fill, 50%),
+    color-mix(in srgb, #10b981 14%, transparent) var(--pipboy-fill, 50%),
+    color-mix(in srgb, #10b981 14%, transparent) 100%
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, #10b981 45%, transparent),
+    inset 0 1px 2px rgba(0, 0, 0, 0.6),
+    0 0 10px rgba(16, 185, 129, 0.25);
+  outline: none;
+  cursor: pointer;
+}
+.pipboy-range::-webkit-slider-runnable-track {
+  height: 8px;
+  background: transparent;
+  border-radius: 9999px;
+}
+.pipboy-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 50% 35%, #6ee7b7, #10b981 70%);
+  border: 2px solid #06110c;
+  box-shadow:
+    0 0 0 2px #34d399,
+    0 0 12px rgba(52, 211, 153, 0.8);
+  cursor: grab;
+  transition: transform calc(120ms * var(--motion-factor, 1)) var(--motion-ease, ease);
+}
+.pipboy-range::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+.pipboy-range:active::-webkit-slider-thumb {
+  cursor: grabbing;
+  transform: scale(1.2);
+}
+.pipboy-range::-moz-range-track {
+  height: 8px;
+  background: transparent;
+  border-radius: 9999px;
+}
+.pipboy-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 50% 35%, #6ee7b7, #10b981 70%);
+  border: 2px solid #06110c;
+  box-shadow:
+    0 0 0 2px #34d399,
+    0 0 12px rgba(52, 211, 153, 0.8);
+  cursor: grab;
+}
+.pipboy-range:focus-visible {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, #10b981 45%, transparent),
+    0 0 0 2px #06110c,
+    0 0 0 4px #34d399;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pipboy-range::-webkit-slider-thumb {
+    transition: none;
+  }
+}
+
 /* Escala e Arredondamento Dinâmico de UI */
 svg.lucide,
 .lucide,

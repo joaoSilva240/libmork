@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq, and } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { characters, characterCampaigns } from "@/lib/db/schema";
+import { characters, characterCampaigns, falloutCharacters } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
 import { getCampaignAsMaster, isNpcInCampaign } from "@/lib/auth/campaign-access";
 import { updateActorSchema } from "@/lib/validators/session";
@@ -59,6 +59,22 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       .limit(1);
 
     if (participantCharacter) {
+      const result = await applyNpcUpdate(campaignId, actorId, session.user.id, parsed.data);
+      return NextResponse.json(result, { status: "error" in result ? 404 : 200 });
+    }
+
+    const [falloutParticipant] = await db
+      .select({ id: falloutCharacters.id })
+      .from(falloutCharacters)
+      .where(
+        and(
+          eq(falloutCharacters.campaignId, campaignId),
+          eq(falloutCharacters.ownerId, session.user.id),
+        ),
+      )
+      .limit(1);
+
+    if (falloutParticipant) {
       const result = await applyNpcUpdate(campaignId, actorId, session.user.id, parsed.data);
       return NextResponse.json(result, { status: "error" in result ? 404 : 200 });
     }
