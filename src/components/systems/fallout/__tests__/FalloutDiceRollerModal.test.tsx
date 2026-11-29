@@ -150,6 +150,7 @@ describe("FalloutDiceRollerModal — DC, Alvo e Munição", () => {
 
   it("rolar DC deduz municao e deduz vida do alvo NPC selecionado", () => {
     vi.spyOn(rules, "rollCombatDice").mockReturnValue({
+      diceCount: 4,
       dice: [
         { dieValue: 2, damage: 2, effect: false },
         { dieValue: 5, damage: 1, effect: true },
