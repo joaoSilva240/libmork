@@ -349,6 +349,16 @@ describe("applyModToWeapon / removeModFromWeapon", () => {
     const result = applyModToWeapon(weapon, bigMod);
     expect(result.fireRate).toBe(0);
   });
+
+  it("lida com arma legada sem installedMods ou installedModsData", () => {
+    const { installedMods: _m, installedModsData: _md, ...legacyWeapon } = weapon;
+    const modded = applyModToWeapon(legacyWeapon, mod);
+    expect(modded.installedMods).toEqual(["m1"]);
+    expect(modded.installedModsData).toEqual({ m1: mod.modEffects });
+    const removed = removeModFromWeapon(legacyWeapon, mod);
+    expect(removed.installedMods).toEqual([]);
+    expect(removed.installedModsData).toEqual({});
+  });
 });
 
 describe("resolveStartingItems", () => {

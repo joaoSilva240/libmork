@@ -418,23 +418,24 @@ export function applyModToWeapon(weapon: FalloutWeaponItem, mod: FalloutModItem)
     fireRate: Math.max(0, weapon.fireRate + (fx.fireRateBonus ?? 0)),
     weight: weapon.weight + (fx.weightDelta ?? 0),
     qualities: [...new Set([...weapon.qualities.filter((q) => !qualitiesRemove.has(q)), ...qualitiesAdd])],
-    installedMods: [...weapon.installedMods, mod.id],
-    installedModsData: { ...weapon.installedModsData, [mod.id]: mod.modEffects },
+    installedMods: [...(weapon.installedMods ?? []), mod.id],
+    installedModsData: { ...(weapon.installedModsData ?? {}), [mod.id]: mod.modEffects },
   };
 }
 
 export function removeModFromWeapon(weapon: FalloutWeaponItem, mod: FalloutModItem): FalloutWeaponItem {
-  const fx = weapon.installedModsData[mod.id] ?? mod.modEffects;
+  const installedModsData = weapon.installedModsData ?? {};
+  const fx = installedModsData[mod.id] ?? mod.modEffects;
   const qualitiesAdd = new Set(fx.qualitiesAdd ?? []);
   const qualitiesRemove = fx.qualitiesRemove ?? [];
-  const { [mod.id]: _, ...remainingData } = weapon.installedModsData;
+  const { [mod.id]: _, ...remainingData } = installedModsData;
   return {
     ...weapon,
     damageDiceRating: weapon.damageDiceRating - (fx.damageBonus ?? 0),
     fireRate: Math.max(0, weapon.fireRate - (fx.fireRateBonus ?? 0)),
     weight: weapon.weight - (fx.weightDelta ?? 0),
     qualities: [...weapon.qualities.filter((q) => !qualitiesAdd.has(q)), ...qualitiesRemove],
-    installedMods: weapon.installedMods.filter((id) => id !== mod.id),
+    installedMods: (weapon.installedMods ?? []).filter((id) => id !== mod.id),
     installedModsData: remainingData,
   };
 }

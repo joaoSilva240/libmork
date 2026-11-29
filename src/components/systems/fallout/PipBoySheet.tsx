@@ -183,6 +183,8 @@ export function PipBoySheet({
   const [isRollerOpen, setIsRollerOpen] = useState(false);
   const [rollerInitialAttr, setRollerInitialAttr] = useState<FalloutAttribute>("agi");
   const [rollerInitialSkill, setRollerInitialSkill] = useState<FalloutSkillName>("small_guns");
+  const [rollerInitialMode, setRollerInitialMode] = useState<"test2d20" | "combatDice">("test2d20");
+  const [rollerInitialWeapon, setRollerInitialWeapon] = useState<FalloutWeaponItem | null>(null);
   const [expandedPerk, setExpandedPerk] = useState<string | null>(null);
   const [isPerkPickerOpen, setIsPerkPickerOpen] = useState(false);
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
@@ -296,6 +298,8 @@ export function PipBoySheet({
     const defaultAttr = FALLOUT_SKILL_CONFIGS[skill].defaultAttribute;
     setRollerInitialAttr(defaultAttr);
     setRollerInitialSkill(skill);
+    setRollerInitialMode("test2d20");
+    setRollerInitialWeapon(null);
     setIsRollerOpen(true);
   };
 
@@ -310,10 +314,34 @@ export function PipBoySheet({
   };
 
   const handleShootWeapon = (weapon: FalloutWeaponItem) => {
-    const cfg = FALLOUT_SKILL_CONFIGS[weapon.skill];
+    const skill = weapon.skill && weapon.skill in FALLOUT_SKILL_CONFIGS ? weapon.skill : "small_guns";
+    const cfg = FALLOUT_SKILL_CONFIGS[skill];
     setRollerInitialAttr(cfg.defaultAttribute);
-    setRollerInitialSkill(weapon.skill);
+    setRollerInitialSkill(skill);
+    setRollerInitialMode("combatDice");
+    setRollerInitialWeapon(weapon);
     setIsRollerOpen(true);
+  };
+
+  const handleConsumeAmmo = (ammoItemId: string, amount: number) => {
+    if (readOnly || !onUpdateCharacter || amount <= 0) return;
+    const items = character.items.map((item) => {
+      if (item.id !== ammoItemId || item.type !== "ammo") return item;
+      const currentShots = item.shotsCurrent ?? item.quantity ?? 0;
+      const nextShots = Math.max(0, currentShots - amount);
+      const nextQuantity =
+        (item.shotsMax ?? 1) <= 1
+          ? Math.max(0, (item.quantity ?? 1) - amount)
+          : nextShots <= 0
+            ? Math.max(0, (item.quantity ?? 1) - 1)
+            : item.quantity;
+      return {
+        ...item,
+        shotsCurrent: nextShots,
+        quantity: nextQuantity,
+      };
+    });
+    onUpdateCharacter({ items });
   };
 
   const handleInstallMod = (weaponId: string, modId: string) => {
@@ -336,7 +364,7 @@ export function PipBoySheet({
     const weapon = character.items.find((i) => i.id === weaponId && i.type === "weapon") as FalloutWeaponItem | undefined;
     if (!weapon) return;
     const modEntry = character.items.find((i) => i.id === modId && i.type === "mod") as FalloutModItem | undefined;
-    const mod: FalloutModItem = modEntry ?? { id: modId, name: modId, type: "mod", quantity: 1, weight: 0, costCaps: 0, stashed: false, modTarget: "weapon", modEffects: weapon.installedModsData[modId] ?? {} };
+    const mod: FalloutModItem = modEntry ?? { id: modId, name: modId, type: "mod", quantity: 1, weight: 0, costCaps: 0, stashed: false, modTarget: "weapon", modEffects: weapon.installedModsData?.[modId] ?? {} };
     const updatedWeapon = removeModFromWeapon(weapon, mod);
     const items: FalloutItem[] = character.items.map((i) => (i.id === weaponId ? updatedWeapon : i));
     if (!modEntry) items.push({ ...mod, quantity: 1, stashed: false });
@@ -754,10 +782,10 @@ export function PipBoySheet({
                           )}
                           {canEdit && item.type === "weapon" && item.equipped && (
                             <div className="space-y-1.5">
-                              {item.installedMods.length > 0 && (
+                              {(item.installedMods ?? []).length > 0 && (
                                 <div className="space-y-1">
                                   <span className="text-[10px] font-bold uppercase text-emerald-300">Mods Instalados</span>
-                                  {item.installedMods.map((modId) => {
+                                  {(item.installedMods ?? []).map((modId) => {
                                     const modItem = character.items.find((i) => i.id === modId);
                                     const modName = modItem?.name ?? modId;
                                     return (
@@ -779,7 +807,7 @@ export function PipBoySheet({
                               {modPickerWeaponId === item.id ? (
                                 <div className="space-y-1">
                                   {character.items
-                                    .filter((i) => i.type === "mod" && i.modTarget === "weapon" && !i.stashed && !item.installedMods.includes(i.id))
+                                    .filter((i) => i.type === "mod" && i.modTarget === "weapon" && !i.stashed && !(item.installedMods ?? []).includes(i.id))
                                     .map((mod) => (
                                       <button
                                         key={mod.id}
@@ -977,7 +1005,13 @@ export function PipBoySheet({
       )}
 
       {/* Botão flutuante circular de rolagem (dado d20) acima do dock */}
-      <PipBoyRollFab onClick={() => setIsRollerOpen(true)} />
+      <PipBoyRollFab
+        onClick={() => {
+          setRollerInitialMode("test2d20");
+          setRollerInitialWeapon(null);
+          setIsRollerOpen(true);
+        }}
+      />
 
       <FalloutDiceRollerModal
         isOpen={isRollerOpen}
@@ -986,6 +1020,9 @@ export function PipBoySheet({
         campaignId={character.campaignId}
         initialAttribute={rollerInitialAttr}
         initialSkill={rollerInitialSkill}
+        initialMode={rollerInitialMode}
+        initialWeapon={rollerInitialWeapon}
+        onConsumeAmmo={canEdit ? handleConsumeAmmo : undefined}
       />
 
       <PipBoyPerkPickerModal

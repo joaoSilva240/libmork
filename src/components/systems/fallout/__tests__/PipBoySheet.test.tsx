@@ -820,6 +820,29 @@ describe("PipBoySheet INV — acoes de arma", () => {
     fireEvent.click(screen.getByTestId("item-row-w-1").querySelector("button")!);
     expect(screen.queryByRole("button", { name: /Atirar/ })).toBeNull();
   });
+
+  it("clicar Atirar em arma legada sem skill usa small_guns e abre o roller sem erros", () => {
+    const char = buildCharWithWeapon({ equipped: true });
+    delete char.items[0].skill;
+    render(<PipBoySheet character={char} onUpdateCharacter={vi.fn()} />);
+    fireEvent.click(screen.getByRole("tab", { name: "INV" }));
+    fireEvent.click(screen.getByTestId("item-row-w-1").querySelector("button")!);
+    fireEvent.click(screen.getByRole("button", { name: /Atirar/ }));
+    expect(screen.getByRole("dialog", { name: "Terminal de Rolagem Pip-Boy 2d20" })).toBeInTheDocument();
+  });
+
+  it("clicar Atirar abre a aba Dados de Combate (DC) com arma, DC e custo de municao pre-preenchidos", () => {
+    const char = buildCharWithWeapon({ equipped: true, damageDiceRating: 5, ammoPerShot: 2 });
+    render(<PipBoySheet character={char} onUpdateCharacter={vi.fn()} />);
+    fireEvent.click(screen.getByRole("tab", { name: "INV" }));
+    fireEvent.click(screen.getByTestId("item-row-w-1").querySelector("button")!);
+    fireEvent.click(screen.getByRole("button", { name: /Atirar/ }));
+
+    const dialog = screen.getByRole("dialog", { name: "Terminal de Rolagem Pip-Boy 2d20" });
+    expect(within(dialog).getByLabelText("Arma / Ataque")).toHaveValue("w-1");
+    expect(within(dialog).getByLabelText("Quantidade de Dados (DC)")).toHaveValue(5);
+    expect(within(dialog).getByLabelText("Custo de Munição")).toHaveValue(2);
+  });
 });
 
 describe("PipBoySheet INV — mods", () => {
@@ -871,6 +894,18 @@ describe("PipBoySheet INV — mods", () => {
     expect(weapon.damageDiceRating).toBe(4);
     expect(weapon.installedMods).toEqual([]);
     expect(patch.items.find((i: any) => i.id === "m-1")).toBeTruthy();
+  });
+
+  it("arma equipada legada sem installedMods ou installedModsData renderiza sem erros e permite abrir seletor de mod", () => {
+    const char = buildCharWithMod();
+    const { installedMods: _m, installedModsData: _md, ...legacyWeapon } = char.items[0];
+    char.items = [legacyWeapon, char.items[1]];
+    render(<PipBoySheet character={char} onUpdateCharacter={vi.fn()} />);
+    fireEvent.click(screen.getByRole("tab", { name: "INV" }));
+    fireEvent.click(screen.getByTestId("item-row-w-1").querySelector("button")!);
+    expect(screen.getByRole("button", { name: "Instalar Mod" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Instalar Mod" }));
+    expect(screen.getByRole("button", { name: "Instalar Long Barrel" })).toBeInTheDocument();
   });
 });
 
