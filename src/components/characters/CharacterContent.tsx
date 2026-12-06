@@ -25,13 +25,13 @@ import {
   applyResolvedDamage,
   getExpression,
   doubleDamageDice,
+  getGameSystemForRulesEngine,
   hydrateCombatantMana,
   normalizeSkillExpression,
   normalizeFormulaWithAttributes,
   rollExpression,
   spendCombatActions,
   spendSpell,
-  getSpellActionCost,
   hasEnoughMana,
 } from "@/lib/engine";
 
@@ -308,6 +308,8 @@ type CharacterContentProps = {
   characterLevel?: number;
   characterActiveHeritages?: string[];
   onCharacterUpdate?: (updated: Partial<Character>) => void;
+  /** Motor de regras da campanha (`campaigns.rules_engine`); define o sistema usado nos cálculos. */
+  rulesEngine?: string | null;
 };
 
 type ClassBenefitItem = {
@@ -459,8 +461,10 @@ export function CharacterContent({
   characterLevel,
   characterActiveHeritages,
   onCharacterUpdate,
+  rulesEngine,
 }: CharacterContentProps) {
   const queryClient = useQueryClient();
+  const system = getGameSystemForRulesEngine(rulesEngine);
   const isGalleryMode = Boolean(
     allowedTypes?.includes("items") && allowedTypes?.includes("spells"),
   );
@@ -1038,6 +1042,7 @@ export function CharacterContent({
             selectedActionItem.circle,
             selectedActionItem.manaCost ?? 0,
             selectedActionItem.actionCostOverride,
+            rulesEngine,
           )
         : spendCombatActions(hydratedCombatState, attacker.id, 1);
     if (!spent.success) {
@@ -1142,6 +1147,7 @@ export function CharacterContent({
           attack.total,
           currentTarget.defenseReaction ?? "dodge",
           selectedActionItem.isPhysical,
+          rulesEngine,
         );
         onCombatStateChange?.(resolved.session);
         const updatedTarget = resolved.session.combatants.find((c) => c.id === currentTarget.id);
@@ -1172,6 +1178,7 @@ export function CharacterContent({
           targetName: currentTarget.name,
           rawDamage: Math.max(0, damage.total),
           attackRoll: attack.total,
+          naturalRoll: (attack.rolledDice ?? []).find((die) => die.sides === 20)?.value,
           isPhysical: selectedActionItem.isPhysical,
           actionName: selectedActionItem.name,
         });
@@ -1283,7 +1290,7 @@ export function CharacterContent({
                       3,
                       Math.max(
                         1,
-                        getSpellActionCost(
+                        system.getSpellActionCost(
                           Number(row.content.circle) || 1,
                           row.content.actionCostOverride != null
                             ? Number(row.content.actionCostOverride)
@@ -1866,7 +1873,7 @@ export function CharacterContent({
                     3,
                     Math.max(
                       1,
-                      getSpellActionCost(
+                      system.getSpellActionCost(
                         Number(row.content.circle) || 1,
                         row.content.actionCostOverride != null
                           ? Number(row.content.actionCostOverride)

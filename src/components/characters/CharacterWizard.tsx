@@ -16,6 +16,8 @@ import { Toast } from "@/components/ui/Toast";
 import { generateUUID } from "@/lib/utils/uuid";
 import { HeartAwakeningModal } from "@/components/characters/HeartAwakeningModal";
 import type { HeartAwakeningResult } from "@/components/characters/HeartAwakeningModal";
+import { CharacterPromptCreator } from "@/components/characters/CharacterPromptCreator";
+import type { PromptCharacter } from "@/components/characters/CharacterPromptCreator";
 import {
   useClassesQuery,
   useContentByTypeQuery,
@@ -300,6 +302,7 @@ export function CharacterWizard() {
   const searchParams = useSearchParams();
   const campaignId = searchParams.get("campaignId");
 
+  const [creationMode, setCreationMode] = useState<"choice" | "wizard" | "prompt">("choice");
   const [currentStep, setCurrentStep] = useState(0);
   const [wizardData, setWizardData] = useState<WizardData>(() => getInitialWizardData(campaignId));
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -548,6 +551,56 @@ export function CharacterWizard() {
       <div className="flex min-h-[300px] items-center justify-center">
         <Spinner size="lg" />
       </div>
+    );
+  }
+
+  if (creationMode === "choice") {
+    return (
+      <div className="mx-auto w-full max-w-5xl px-4 py-10">
+        <div className="mb-8 text-center">
+          <h2 className="text-3xl font-bold text-white">Criar personagem Libmork</h2>
+          <p className="mt-2 text-gray-400">Escolha como deseja começar sua ficha.</p>
+        </div>
+        <div className="grid gap-5 md:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setCreationMode("prompt")}
+            className="rounded-2xl border border-purple-700/60 bg-purple-950/30 p-7 text-left transition hover:border-purple-400 hover:bg-purple-950/60"
+          >
+            <span className="text-3xl" aria-hidden="true">✨</span>
+            <span className="mt-4 block text-xl font-bold text-white">Criar com IA</span>
+            <span className="mt-2 block text-sm leading-relaxed text-gray-300">Descreva a ideia do personagem e receba uma ficha completa para revisar.</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCreationMode("wizard")}
+            className="rounded-2xl border border-gray-700 bg-gray-900/70 p-7 text-left transition hover:border-gray-400 hover:bg-gray-900"
+          >
+            <span className="text-3xl" aria-hidden="true">📜</span>
+            <span className="mt-4 block text-xl font-bold text-white">Criação guiada</span>
+            <span className="mt-2 block text-sm leading-relaxed text-gray-300">Monte cada parte da ficha manualmente nos sete passos do wizard tradicional.</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (creationMode === "prompt") {
+    return (
+      <CharacterPromptCreator
+        campaignId={campaignId}
+        onBack={() => setCreationMode("choice")}
+        onAdjust={(character: PromptCharacter) => {
+          setWizardData({
+            ...getInitialWizardData(campaignId),
+            ...character,
+            imageUrl: null,
+            campaignId,
+          });
+          setCurrentStep(0);
+          setCreationMode("wizard");
+        }}
+      />
     );
   }
 

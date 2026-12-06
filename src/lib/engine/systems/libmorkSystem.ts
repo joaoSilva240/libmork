@@ -9,6 +9,7 @@ import type {
   AttackResolutionResult,
   TestResolutionResult,
   PhoenixRebirthResult,
+  DefenseValueOptions,
 } from "../types";
 import { getModifier, getDerivedStats, getBlockValue, getTrainedSkillSlots } from "../attributes";
 import {
@@ -37,7 +38,8 @@ export class LibmorkSystem implements GameSystem {
     return getDerivedStats(attributes, level);
   }
 
-  getDefenseValue(destreza: number): number {
+  /** Defesa estática Libmork: 10 + modificador de Destreza (ignora nível e opções de CA). */
+  getDefenseValue(destreza: number, _level?: number, _options?: DefenseValueOptions): number {
     return getDefenseValue(destreza);
   }
 

@@ -13,6 +13,13 @@ import { rollD20WithModifier } from "@/lib/engine/dice";
 import { ShareLink } from "@/components/characters/ShareLink";
 import { ImageUpload } from "@/components/characters/ImageUpload";
 import { CharacterContent } from "@/components/characters/CharacterContent";
+import { Pf2eSheetDefense } from "@/components/characters/Pf2eSheetDefense";
+import { Pf2eSheetSkills } from "@/components/characters/Pf2eSheetSkills";
+import {
+  Pf2eSheetWeapons,
+  type Pf2eAttackRollPayload,
+  type Pf2eWeaponRow,
+} from "@/components/characters/Pf2eSheetWeapons";
 import { NfcManager } from "@/components/characters/NfcManager";
 import { RestPopover } from "@/components/characters/RestPopover";
 import { calculateRest, REST_OPTIONS, type RestType } from "@/lib/engine/rest";
@@ -133,6 +140,7 @@ export function CharacterDetail() {
   const [manualInitiative, setManualInitiative] = useState("");
   const [defenseRequestPayload, setDefenseRequestPayload] =
     useState<DefenseReactionRequestPayload | null>(null);
+  const [campaignRulesEngine, setCampaignRulesEngine] = useState<string | null>(null);
 
   // Pontos de Sombra (RF-045, D-26)
   const [showShadowModal, setShowShadowModal] = useState(false);
@@ -304,6 +312,7 @@ export function CharacterDetail() {
             dice3dPlayersEnabled: data.data.dice3dPlayersEnabled ?? true,
             dice3dMasterEnabled: data.data.dice3dMasterEnabled ?? true,
           });
+          setCampaignRulesEngine(data.data.rulesEngine ?? null);
         }
       })
       .catch(() => {});
@@ -914,6 +923,34 @@ export function CharacterDetail() {
     }, DICE_ROLL_LOADING_DELAY);
   };
 
+  const handlePf2eWeaponRoll = (payload: Pf2eAttackRollPayload) => {
+    if (!character) return;
+
+    const sign = payload.bonus >= 0 ? "+" : "-";
+    const formula = `1d20 ${sign} ${Math.abs(payload.bonus)}`;
+    const detail = `Dado [${payload.die}] ${sign} ${Math.abs(payload.bonus)} = ${payload.total}`;
+
+    showDice3D(d20s(payload.die));
+    setActiveRollResult({
+      title: `${payload.weaponName} — ${payload.attackIndex + 1}º ataque`,
+      formula,
+      result: payload.total,
+      detail,
+    });
+
+    rollDice({
+      campaignId: character.campaignId ?? "",
+      actorId: character.id,
+      actorName: character.name,
+      rollType: `Ataque: ${payload.weaponName}`,
+      formula,
+      result: payload.total,
+      diceDetail: detail,
+      senderRole: "player",
+      rolledDice: d20s(payload.die),
+    });
+  };
+
   const handleDismissSkillsToast = () => {
     setShowSkillsToast(false);
     if (typeof window !== "undefined" && character?.id) {
@@ -966,6 +1003,8 @@ export function CharacterDetail() {
     100,
     Math.max(0, (character.hitPointsCurrent / Math.max(character.hitPointsMax, 1)) * 100),
   );
+  const isPf2eCampaign = campaignRulesEngine === "pf2e";
+  const inventoryRows: Pf2eWeaponRow[] = Array.isArray(inventoryItems) ? inventoryItems : [];
 
   return (
     <div className="relative mx-auto min-h-screen max-w-md bg-gray-950 text-gray-100 pb-[calc(6rem+env(safe-area-inset-bottom))] shadow-2xl font-sans">
@@ -1201,6 +1240,15 @@ export function CharacterDetail() {
           </div>
         </div>
 
+        {/* Topo da ficha PF2e: CA, Percepção e Salvaguardas */}
+        {isPf2eCampaign && (
+          <Pf2eSheetDefense
+            rulesEngine={campaignRulesEngine}
+            attributes={character.attributes}
+            level={character.level}
+          />
+        )}
+
         {/* TAB 1: STATUS */}
         {activeTab === "status" && (
           <div className="space-y-4 animate-in fade-in duration-200 flex-1 flex flex-col">
@@ -1254,6 +1302,16 @@ export function CharacterDetail() {
                 })}
               </div>
             </div>
+
+            {/* Armas com os 3 ataques e penalidade de ataque múltiplo (MAP) */}
+            {isPf2eCampaign && (
+              <Pf2eSheetWeapons
+                rows={inventoryRows}
+                level={character.level}
+                attributes={character.attributes}
+                onRollAttack={handlePf2eWeaponRoll}
+              />
+            )}
           </div>
         )}
 
@@ -1290,6 +1348,11 @@ export function CharacterDetail() {
               </div>
             )}
 
+            {/* Perícias com proficiência TEML (Pathfinder 2e) */}
+            {isPf2eCampaign && (
+              <Pf2eSheetSkills characterId={character.id} level={character.level} />
+            )}
+
             {/* Gerenciador completo de Perícias */}
             <CharacterContent
               characterId={character.id}
@@ -1313,6 +1376,7 @@ export function CharacterDetail() {
               combatants={combatState?.combatants ?? []}
               defaultType="skills"
               allowedTypes={["skills"]}
+              rulesEngine={campaignRulesEngine}
               isTurnLocked={isTurnLocked}
               onStartRolling={() => setIsRollingDice(true)}
               onEndRolling={() => setIsRollingDice(false)}
@@ -1383,6 +1447,7 @@ export function CharacterDetail() {
               combatants={combatState?.combatants ?? []}
               defaultType="items"
               allowedTypes={["items", "spells", "conditions"]}
+              rulesEngine={campaignRulesEngine}
               isTurnLocked={isTurnLocked}
               onStartRolling={() => setIsRollingDice(true)}
               onEndRolling={() => setIsRollingDice(false)}
@@ -1611,6 +1676,7 @@ export function CharacterDetail() {
           targetVigor={character.attributes.vigor}
           targetDestreza={character.attributes.destreza}
           targetLevel={character.level}
+          rulesEngine={campaignRulesEngine}
           onRespond={handleRespondDefense}
           onClose={() => setDefenseRequestPayload(null)}
         />
@@ -1623,6 +1689,7 @@ export function CharacterDetail() {
           level={character.level}
           vigor={character.attributes.vigor}
           inteligencia={character.attributes.inteligencia}
+          rulesEngine={campaignRulesEngine}
           onRollDeathSave={(_success, _die, _dc, details) => {
             rollDice({
               campaignId: character.campaignId ?? "",

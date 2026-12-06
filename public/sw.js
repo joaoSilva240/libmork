@@ -34,3 +34,38 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
 });
+
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { title: "Libmork", body: event.data?.text() ?? "" };
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title || "Libmork", {
+      body: payload.body || "Você tem uma atualização de sessão.",
+      icon: "/DD-Logo.png",
+      badge: "/DD-Logo.png",
+      tag: payload.tag || "libmork-session",
+      data: { url: payload.url || "/player?tab=sessions" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(
+    event.notification.data?.url || "/player?tab=campaigns&view=sessoes",
+    self.location.origin,
+  );
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      const existing = clients.find((client) => new URL(client.url).origin === target.origin);
+      if (existing) {
+        return existing.navigate(target.href).then(() => existing.focus());
+      }
+      return self.clients.openWindow(target.href);
+    }),
+  );
+});
