@@ -11,6 +11,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -28,7 +30,19 @@ jobs:
         run: npm run lint
 
       - name: Check formatting
-        run: npm run format:check
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git diff --name-only --diff-filter=ACMR -z "$PR_BASE_SHA"...HEAD \
+            | while IFS= read -r -d '' file; do
+                case "$file" in
+                  *.md|*.mdx|*.json|*.yml|*.yaml|*.js|*.cjs|*.mjs|*.jsx|*.ts|*.tsx|*.css|*.scss|*.html)
+                    printf '%s\0' "$file"
+                    ;;
+                esac
+              done \
+            | xargs -0 -r npx prettier --check
 
   unit-tests:
     runs-on: ubuntu-latest

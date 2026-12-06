@@ -1,4 +1,4 @@
-import webpush from "web-push";
+import { sendNotification, setVapidDetails } from "web-push";
 import { and, eq, isNull, lte, inArray, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
@@ -25,11 +25,7 @@ function configureVapid() {
   const publicKey = process.env.VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (!publicKey || !privateKey) return false;
-  webpush.setVapidDetails(
-    process.env.VAPID_SUBJECT ?? "mailto:admin@libmork.com",
-    publicKey,
-    privateKey,
-  );
+  setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:admin@libmork.com", publicKey, privateKey);
   return true;
 }
 
@@ -43,7 +39,7 @@ async function sendToUsers(userIds: string[], payload: PushPayload) {
   await Promise.all(
     subscriptions.map(async (subscription) => {
       try {
-        await webpush.sendNotification(
+        await sendNotification(
           {
             endpoint: subscription.endpoint,
             keys: { p256dh: subscription.p256dh, auth: subscription.auth },

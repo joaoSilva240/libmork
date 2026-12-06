@@ -23,31 +23,34 @@ export function SessionInviteFeed({ onApplied, initialSessionId }: SessionInvite
   const [selected, setSelected] = useState<SessionSummary | null>(null);
   const [applying, setApplying] = useState<SessionSummary | null>(null);
 
-  const load = useCallback(async (targetPage: number, append: boolean) => {
-    if (append) setLoadingMore(true);
-    else setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/sessions?page=${targetPage}`, { credentials: "include" });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setError(data.error ?? "Erro ao carregar convites");
-        return;
+  const load = useCallback(
+    async (targetPage: number, append: boolean) => {
+      if (append) setLoadingMore(true);
+      else setLoading(true);
+      setError(null);
+      try {
+        const res = await fetch(`/api/sessions?page=${targetPage}`, { credentials: "include" });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          setError(data.error ?? "Erro ao carregar convites");
+          return;
+        }
+        const payload = data.data as { items: SessionSummary[]; page: number; hasMore: boolean };
+        setItems((prev) => (append ? [...prev, ...payload.items] : payload.items));
+        if (!append && initialSessionId) {
+          setSelected(payload.items.find((item) => item.id === initialSessionId) ?? null);
+        }
+        setPage(payload.page);
+        setHasMore(payload.hasMore);
+      } catch {
+        setError("Erro ao carregar convites");
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
       }
-      const payload = data.data as { items: SessionSummary[]; page: number; hasMore: boolean };
-      setItems((prev) => (append ? [...prev, ...payload.items] : payload.items));
-      if (!append && initialSessionId) {
-        setSelected(payload.items.find((item) => item.id === initialSessionId) ?? null);
-      }
-      setPage(payload.page);
-      setHasMore(payload.hasMore);
-    } catch {
-      setError("Erro ao carregar convites");
-    } finally {
-      setLoading(false);
-      setLoadingMore(false);
-    }
-  }, [initialSessionId]);
+    },
+    [initialSessionId],
+  );
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
