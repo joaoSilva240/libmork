@@ -66,7 +66,12 @@ export function getNinerouterConfig(): NinerouterConfig {
 export async function queryNinerouter(
   systemPrompt: string,
   userPrompt: string,
-  options?: { responseFormatJson?: boolean },
+  options?: {
+    responseFormatJson?: boolean;
+    timeoutMs?: number;
+    fallbackTimeoutMs?: number;
+    maxTokens?: number;
+  },
 ): Promise<string> {
   const cfg = getNinerouterConfig();
   const headers: Record<string, string> = {
@@ -88,6 +93,9 @@ export async function queryNinerouter(
   if (options?.responseFormatJson) {
     bodyObj.response_format = { type: "json_object" };
   }
+  if (options?.maxTokens) {
+    bodyObj.max_tokens = options.maxTokens;
+  }
 
   const { response } = await fetchNinerouterWithFallback(
     "/chat/completions",
@@ -96,7 +104,8 @@ export async function queryNinerouter(
       headers,
       body: JSON.stringify(bodyObj),
     },
-    NINE_TIMEOUT_MS,
+    options?.timeoutMs ?? NINE_TIMEOUT_MS,
+    options?.fallbackTimeoutMs ?? options?.timeoutMs ?? NINE_TIMEOUT_MS,
   );
 
   if (!response.ok) {
@@ -267,6 +276,7 @@ export async function fetchNinerouterWithFallback(
   path: string, // e.g. "/chat/completions" or "/models"
   init: RequestInit,
   timeoutMs: number,
+  fallbackTimeoutMs: number = timeoutMs,
 ): Promise<{
   response: Response;
   usedFallback: boolean;
@@ -279,24 +289,24 @@ export async function fetchNinerouterWithFallback(
   const altBase = getAlternativeUrl(primaryUrl);
   const altFull = altBase ? `${altBase.replace(/\/$/, "")}${path}` : null;
 
-  const tryFetch = async (fullUrl: string) => {
+  const tryFetch = async (fullUrl: string, requestTimeoutMs: number) => {
     // Use AbortSignal.timeout when available (cleaner)
     let signal: AbortSignal | undefined;
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const maybeTimeout = (AbortSignal as any).timeout?.bind(AbortSignal);
-      if (maybeTimeout) signal = maybeTimeout(timeoutMs) as AbortSignal;
+      if (maybeTimeout) signal = maybeTimeout(requestTimeoutMs) as AbortSignal;
     } catch {
       // ignore
     }
     if (!signal) {
-      return fetchWithTimeout(fullUrl, init, timeoutMs);
+      return fetchWithTimeout(fullUrl, init, requestTimeoutMs);
     }
     return fetch(fullUrl, { ...init, signal });
   };
 
   try {
-    const res = await tryFetch(primaryFull);
+    const res = await tryFetch(primaryFull, timeoutMs);
     return {
       response: res,
       usedFallback: false,
@@ -317,7 +327,7 @@ export async function fetchNinerouterWithFallback(
         "ninerouter fallback host.docker.internal — primary failed, trying alternative",
       );
       try {
-        const res2 = await tryFetch(altFull);
+        const res2 = await tryFetch(altFull, fallbackTimeoutMs);
         return {
           response: res2,
           usedFallback: true,
