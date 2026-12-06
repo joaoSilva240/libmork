@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
-import { Music, Image, MapPin, Users, UserCheck, ScrollText } from "lucide-react";
+import { Music, Image } from "lucide-react";
+import { LmCharactersIcon, LmNotesIcon, LmPlayersIcon, LmScenesIcon } from "@/components/icons";
 import {
   DEFAULT_SHIELD_LEFT_ORDER,
   DEFAULT_SHIELD_RIGHT_ORDER,
@@ -27,14 +28,14 @@ type PreviewModuleMeta = {
 };
 
 const MODULE_META: Record<ShieldModuleId, PreviewModuleMeta> = {
-  mediaPanel: { label: "Mídia (Mundos/Assets/Jukebox)", icon: MapPin },
-  actorsPanel: { label: "Participantes (Personagens/Jogadores)", icon: Users },
-  worlds: { label: "Mundos", icon: MapPin },
+  mediaPanel: { label: "Mídia (Mundos/Assets/Jukebox)", icon: LmScenesIcon },
+  actorsPanel: { label: "Participantes (Personagens/Jogadores)", icon: LmPlayersIcon },
+  worlds: { label: "Mundos", icon: LmScenesIcon },
   assets: { label: "Assets", icon: Image },
   jukebox: { label: "Jukebox", icon: Music, accent: true },
-  charactersNpcs: { label: "Personagens", icon: Users },
-  players: { label: "Jogadores", icon: UserCheck },
-  sessionLog: { label: "Logs", icon: ScrollText, accent: true },
+  charactersNpcs: { label: "Personagens", icon: LmCharactersIcon },
+  players: { label: "Jogadores", icon: LmPlayersIcon },
+  sessionLog: { label: "Logs", icon: LmNotesIcon, accent: true },
 };
 
 /** A decorative, live representation of the Master's Screen layout. */

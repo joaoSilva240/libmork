@@ -1,6 +1,7 @@
 "use client";
 
-import { Image, MapPin, Music, Radiation } from "lucide-react";
+import { Image, Music, Radiation } from "lucide-react";
+import { LmScenesIcon } from "@/components/icons";
 import { MasterJukebox } from "@/components/campaigns/MasterJukebox";
 import { MasterAssetsPanel } from "@/components/campaigns/MasterAssetsPanel";
 import { MasterWorldsPanel } from "./MasterWorldsPanel";
@@ -71,7 +72,7 @@ export function MasterMediaPanel({
     {
       id: "worlds",
       label: isMissing ? "Cenas / Locais de Investigação" : "Mundos & Cenas de Investigação",
-      icon: MapPin,
+      icon: LmScenesIcon,
       visible: showMap,
       content: (
         <MasterWorldsPanel

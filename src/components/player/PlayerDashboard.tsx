@@ -15,13 +15,9 @@ import { LogoutButton } from "@/components/auth/LogoutButton";
 import { Spinner, Button } from "@/components/ui";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { ToastContainer } from "@/components/ui/Toast";
-import {
-  CampaignsFilledIcon,
-  CharactersFilledIcon,
-  SettingsFilledIcon,
-  TreasuryIcon,
-} from "@/components/ui/Icons";
-import { MessageSquare, Dices, CalendarDays, Radiation, Palette, SlidersHorizontal } from "lucide-react";
+import { TreasuryIcon } from "@/components/ui/Icons";
+import { LmCharactersIcon, LmDiceIcon, LmSettingsIcon } from "@/components/icons";
+import { MessageSquare, CalendarDays, Radiation, Palette, SlidersHorizontal } from "lucide-react";
 import { PlayerCommunityHub } from "@/components/sessions/PlayerCommunityHub";
 import { SessionInviteFeed } from "@/components/sessions/SessionInviteFeed";
 import { Dice3DSettingsPanel } from "@/components/dice/Dice3DSettingsPanel";
@@ -912,7 +908,7 @@ export function PlayerDashboard() {
                     : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
                 }`}
               >
-                <Dices className="h-4 w-4" />
+                <LmDiceIcon className="h-4 w-4" />
                 Minhas Campanhas
               </button>
               <button
@@ -1193,12 +1189,12 @@ export function PlayerDashboard() {
               {
                 id: "characters",
                 label: "Meus Personagens",
-                icon: <CharactersFilledIcon className="h-6 w-6" />,
+                icon: <LmCharactersIcon className="h-6 w-6" />,
               },
               {
                 id: "campaigns",
                 label: "Campanhas",
-                icon: <CampaignsFilledIcon className="h-6 w-6" />,
+                icon: <LmDiceIcon className="h-6 w-6" />,
               },
               {
                 id: "community",
@@ -1213,7 +1209,7 @@ export function PlayerDashboard() {
               {
                 id: "settings",
                 label: "Configurações",
-                icon: <SettingsFilledIcon className="h-6 w-6" />,
+                icon: <LmSettingsIcon className="h-6 w-6" />,
               },
             ]}
           />
