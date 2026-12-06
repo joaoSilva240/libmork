@@ -3,11 +3,14 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Radiation } from "lucide-react";
+import { Radiation, Swords } from "lucide-react";
 import { CharacterWizard } from "@/components/characters/CharacterWizard";
 import { MissingHabitantCreateForm } from "@/components/systems/missing/MissingHabitantCreateForm";
 import { FalloutCharacterWizard } from "@/components/systems/fallout";
+import { Pf2eCharacterWizard } from "@/components/systems/pf2e";
 import { Spinner } from "@/components/ui";
+
+type SelectableSystem = "libmork" | "missing_zero" | "fallout_2d20" | "pf2e";
 
 function NewCharacterContent() {
   const router = useRouter();
@@ -20,12 +23,12 @@ function NewCharacterContent() {
       ? "missing_zero"
       : systemParam === "fallout" || systemParam === "fallout_2d20"
         ? "fallout_2d20"
-        : "libmork"
+        : systemParam === "pf2e" || systemParam === "pathfinder"
+          ? "pf2e"
+          : "libmork"
     : null;
 
-  const [selectedSystem, setSelectedSystem] = useState<
-    "libmork" | "missing_zero" | "fallout_2d20" | null
-  >(initialSystem);
+  const [selectedSystem, setSelectedSystem] = useState<SelectableSystem | null>(initialSystem);
 
   if (selectedSystem === "libmork") {
     return <CharacterWizard />;
@@ -52,8 +55,20 @@ function NewCharacterContent() {
     );
   }
 
+  if (selectedSystem === "pf2e") {
+    return (
+      <div className="mx-auto w-full max-w-5xl py-6 px-4">
+        <Pf2eCharacterWizard
+          campaignId={campaignId}
+          onSuccess={() => router.push("/player")}
+          onCancel={!systemParam ? () => setSelectedSystem(null) : undefined}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="mx-auto w-full max-w-4xl py-6 px-4">
+    <div className="mx-auto w-full max-w-6xl py-6 px-4">
       <div className="mb-8 text-center">
         <div className="flex items-center justify-center gap-2 mb-3">
           <Link
@@ -71,7 +86,7 @@ function NewCharacterContent() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
         {/* Card A: Libmork Clássico (d20) */}
         <div
           onClick={() => setSelectedSystem("libmork")}
@@ -155,6 +170,34 @@ function NewCharacterContent() {
             <span className="text-xs text-[#b8d4f2] font-medium">RobCo Pip-Boy // 2d20</span>
             <span className="text-xs font-bold text-[#ffc200] group-hover:translate-x-1 transition-transform">
               Criar Sobrevivente →
+            </span>
+          </div>
+        </div>
+
+        {/* Card D: Pathfinder 2e (Fantasia Heroica) */}
+        <div
+          onClick={() => setSelectedSystem("pf2e")}
+          className="group relative cursor-pointer overflow-hidden rounded-2xl border border-gray-800 bg-gray-900/70 p-6 transition-all hover:border-purple-500 hover:bg-gray-900 hover:shadow-[0_0_25px_rgba(147,51,234,0.2)] flex flex-col justify-between"
+        >
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <span className="rounded-full bg-purple-950/80 border border-purple-800/60 px-3 py-1 text-xs font-bold text-purple-300">
+                Fantasia Heroica
+              </span>
+              <Swords size={22} className="text-purple-400" />
+            </div>
+            <h2 className="text-xl font-bold text-white group-hover:text-purple-300 transition-colors">
+              Pathfinder 2e
+            </h2>
+            <p className="mt-2 text-xs text-gray-400 leading-relaxed">
+              Criação guiada em 4 passos: ancestralidade e herança, antecedente, classe e os 4
+              aumentos livres de nível 1, com atributos canônicos e ranks de proficiência TEML.
+            </p>
+          </div>
+          <div className="mt-6 flex items-center justify-between border-t border-gray-800/80 pt-4">
+            <span className="text-xs text-gray-500 font-medium">Ancestralidade // d20 TEML</span>
+            <span className="text-xs font-bold text-purple-400 group-hover:translate-x-1 transition-transform">
+              Criar Personagem →
             </span>
           </div>
         </div>

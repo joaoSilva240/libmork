@@ -26,6 +26,15 @@ vi.mock("@/components/systems/missing/MissingHabitantCreateForm", () => ({
   ),
 }));
 
+vi.mock("@/components/systems/pf2e", () => ({
+  Pf2eCharacterWizard: ({ onCancel }: { onCancel?: () => void }) => (
+    <div data-testid="pf2e-character-wizard">
+      <span>PF2e Wizard Component</span>
+      {onCancel && <button onClick={onCancel}>Trocar de Sistema</button>}
+    </div>
+  ),
+}));
+
 describe("NewCharacterPage Component", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -38,8 +47,10 @@ describe("NewCharacterPage Component", () => {
     expect(screen.getByText("A qual sistema este personagem pertence?")).toBeInTheDocument();
     expect(screen.getByText("Libmork Clássico (d20)")).toBeInTheDocument();
     expect(screen.getByText("MISSING — Edição ZERO (Horror Analógico)")).toBeInTheDocument();
+    expect(screen.getByText("Pathfinder 2e")).toBeInTheDocument();
     expect(screen.queryByTestId("character-wizard")).not.toBeInTheDocument();
     expect(screen.queryByTestId("missing-habitant-form")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("pf2e-character-wizard")).not.toBeInTheDocument();
   });
 
   it("renderiza CharacterWizard ao clicar no Card A (Libmork Clássico)", () => {
@@ -76,5 +87,50 @@ describe("NewCharacterPage Component", () => {
 
     expect(screen.getByTestId("character-wizard")).toBeInTheDocument();
     expect(screen.queryByText("A qual sistema este personagem pertence?")).not.toBeInTheDocument();
+  });
+
+  it("renderiza Pf2eCharacterWizard ao clicar no Card do Pathfinder 2e", () => {
+    render(<NewCharacterPage />);
+
+    fireEvent.click(screen.getByText("Pathfinder 2e"));
+
+    expect(screen.getByTestId("pf2e-character-wizard")).toBeInTheDocument();
+    expect(screen.queryByText("A qual sistema este personagem pertence?")).not.toBeInTheDocument();
+  });
+
+  it("volta para a seleção ao cancelar o wizard PF2e quando não há ?system= na URL", () => {
+    render(<NewCharacterPage />);
+
+    fireEvent.click(screen.getByText("Pathfinder 2e"));
+    fireEvent.click(screen.getByText("Trocar de Sistema"));
+
+    expect(screen.getByText("A qual sistema este personagem pertence?")).toBeInTheDocument();
+    expect(screen.queryByTestId("pf2e-character-wizard")).not.toBeInTheDocument();
+  });
+
+  it("renderiza diretamente o Pf2eCharacterWizard se ?system=pf2e estiver na URL", () => {
+    mockSearchParams = new URLSearchParams("system=pf2e");
+
+    render(<NewCharacterPage />);
+
+    expect(screen.getByTestId("pf2e-character-wizard")).toBeInTheDocument();
+    expect(screen.queryByText("A qual sistema este personagem pertence?")).not.toBeInTheDocument();
+  });
+
+  it("renderiza diretamente o Pf2eCharacterWizard se ?system=pathfinder estiver na URL", () => {
+    mockSearchParams = new URLSearchParams("system=pathfinder");
+
+    render(<NewCharacterPage />);
+
+    expect(screen.getByTestId("pf2e-character-wizard")).toBeInTheDocument();
+    expect(screen.queryByText("A qual sistema este personagem pertence?")).not.toBeInTheDocument();
+  });
+
+  it("não oferece cancelamento quando ?system=pf2e está na URL", () => {
+    mockSearchParams = new URLSearchParams("system=pf2e");
+
+    render(<NewCharacterPage />);
+
+    expect(screen.queryByText("Trocar de Sistema")).not.toBeInTheDocument();
   });
 });

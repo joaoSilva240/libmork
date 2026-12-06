@@ -9,11 +9,14 @@ import {
   HeartCrack,
   HeartPulse,
   Shield,
+  Sparkles,
   Target,
   User,
+  XCircle,
   Zap,
 } from "lucide-react";
 import type { CampaignLog } from "@/types";
+import type { Pf2eDegreeOfSuccess } from "@/lib/utils/constants";
 import { Spinner, ConditionIcon } from "@/components/ui";
 import { useSocket, type RollDataPayload } from "@/context/SocketContext";
 import type { D20DieState } from "@/lib/systems/fallout/assets";
@@ -239,6 +242,52 @@ function FalloutDiceStrip({
 
 const outcomeChip =
   "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold tracking-wide";
+
+/** Rótulos e tons (tokens de tema) dos 4 graus de sucesso do Pathfinder 2e. */
+const DEGREE_META: Record<
+  Pf2eDegreeOfSuccess,
+  { label: string; Icon: typeof CheckCircle2; tone: string }
+> = {
+  critical_success: {
+    label: "Sucesso Crítico",
+    Icon: Sparkles,
+    tone: "border-accent bg-accent/20 text-accent-hover",
+  },
+  success: {
+    label: "Sucesso",
+    Icon: CheckCircle2,
+    tone: "border-secondary-border bg-dominant-container text-secondary-pure",
+  },
+  failure: {
+    label: "Falha",
+    Icon: AlertTriangle,
+    tone: "border-secondary-border bg-dominant-container text-secondary-muted",
+  },
+  critical_failure: {
+    label: "Falha Crítica",
+    Icon: XCircle,
+    tone: "border-secondary-border bg-dominant-deep text-secondary-muted",
+  },
+};
+
+function degreeOf(value: unknown): Pf2eDegreeOfSuccess | null {
+  return typeof value === "string" && value in DEGREE_META ? (value as Pf2eDegreeOfSuccess) : null;
+}
+
+/** Grau de sucesso da rolagem; ausente nos sistemas que não operam com graus. */
+function DegreeBadge({ degree }: { degree: unknown }) {
+  const key = degreeOf(degree);
+  if (!key) return null;
+
+  const { label, Icon, tone } = DEGREE_META[key];
+
+  return (
+    <span className={`${outcomeChip} ${tone}`} data-testid="roll-degree" title={label}>
+      <Icon className="h-3 w-3 shrink-0" />
+      {label}
+    </span>
+  );
+}
 
 /** Desfecho do teste como o rolador do jogador o mostra: sucesso/falha, crítico e local. */
 function RollOutcomeChips({ roll }: { roll: RollDataPayload }) {
@@ -565,6 +614,7 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
                 </span>
               </div>
               <RollOutcomeChips roll={roll} />
+              <DegreeBadge degree={(roll as RollDataPayload & { degree?: unknown }).degree} />
             </div>
 
             {roll.diceDetail && (
@@ -670,6 +720,7 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
                     </div>
                   )}
                 </div>
+                <DegreeBadge degree={payload.degree} />
               </div>
             )}
           </div>

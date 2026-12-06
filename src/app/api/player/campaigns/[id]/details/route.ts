@@ -27,6 +27,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
         activeAssetId: campaigns.activeAssetId,
         dice3dPlayersEnabled: campaigns.dice3dPlayersEnabled,
         dice3dMasterEnabled: campaigns.dice3dMasterEnabled,
+        rulesEngine: campaigns.rulesEngine,
       })
       .from(campaignInvites)
       .innerJoin(campaigns, eq(campaignInvites.campaignId, campaigns.id))
@@ -42,10 +43,12 @@ export async function GET(_request: Request, { params }: RouteContext) {
     let activeAssetId: string | null = null;
     let dice3dPlayersEnabled = true;
     let dice3dMasterEnabled = true;
+    let rulesEngine: string | null = null;
     if (membership) {
       activeAssetId = membership.activeAssetId ?? null;
       dice3dPlayersEnabled = membership.dice3dPlayersEnabled;
       dice3dMasterEnabled = membership.dice3dMasterEnabled;
+      rulesEngine = membership.rulesEngine ?? null;
     } else {
       const [campaignAsMaster] = await db
         .select({
@@ -53,6 +56,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
           activeAssetId: campaigns.activeAssetId,
           dice3dPlayersEnabled: campaigns.dice3dPlayersEnabled,
           dice3dMasterEnabled: campaigns.dice3dMasterEnabled,
+          rulesEngine: campaigns.rulesEngine,
         })
         .from(campaigns)
         .where(and(eq(campaigns.id, id), eq(campaigns.masterId, session.user.id)))
@@ -67,6 +71,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
       activeAssetId = campaignAsMaster.activeAssetId ?? null;
       dice3dPlayersEnabled = campaignAsMaster.dice3dPlayersEnabled;
       dice3dMasterEnabled = campaignAsMaster.dice3dMasterEnabled;
+      rulesEngine = campaignAsMaster.rulesEngine ?? null;
     }
 
     let activeAsset: typeof campaignAssets.$inferSelect | null = null;
@@ -123,6 +128,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
         activeAsset,
         dice3dPlayersEnabled,
         dice3dMasterEnabled,
+        rulesEngine,
         worlds: campaignWorlds,
         establishments: campaignEstablishments.map((item) => ({
           ...item,

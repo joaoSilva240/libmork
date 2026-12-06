@@ -2,13 +2,14 @@
 
 import React, { useState } from "react";
 import type { DefenseReactionRequestPayload } from "@/context/SocketContext";
-import { getGameSystem } from "@/lib/engine";
+import { getGameSystemForRulesEngine } from "@/lib/engine";
 
 interface DefenseReactionModalProps {
   requestPayload: DefenseReactionRequestPayload;
   targetVigor: number;
   targetDestreza: number;
   targetLevel: number;
+  rulesEngine?: string | null;
   onRespond: (reaction: "dodge" | "block", resultDetails: string, damageTaken: number) => void;
   onClose: () => void;
 }
@@ -31,14 +32,15 @@ export function DefenseReactionModal({
   targetVigor,
   targetDestreza,
   targetLevel,
+  rulesEngine,
   onRespond,
   onClose,
 }: DefenseReactionModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [result, setResult] = useState<ReactionResult | null>(null);
-  const system = getGameSystem("libmork");
+  const system = getGameSystemForRulesEngine(rulesEngine);
 
-  const defenseStatic = system.getDefenseValue(targetDestreza);
+  const defenseStatic = system.getDefenseValue(targetDestreza, targetLevel);
   const blockValue = system.getBlockValue(targetVigor, targetLevel);
 
   const handleSelectReaction = (reaction: ReactionChoice) => {
@@ -48,10 +50,12 @@ export function DefenseReactionModal({
       rawDamage: requestPayload.rawDamage,
       reaction,
       attackRoll: requestPayload.attackRoll,
+      naturalRoll: requestPayload.naturalRoll,
       defenseValue: defenseStatic,
       vigor: targetVigor,
       level: targetLevel,
       isPhysical: requestPayload.isPhysical,
+      shieldHardness: blockValue,
     });
 
     setIsSubmitting(false);

@@ -2,6 +2,7 @@ import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import { DefenseReactionModal } from "../DefenseReactionModal";
+import { pf2eSystem } from "@/lib/engine";
 import type { DefenseReactionRequestPayload } from "@/context/SocketContext";
 
 const payload: DefenseReactionRequestPayload = {
@@ -65,5 +66,90 @@ describe("DefenseReactionModal — sigilo até a escolha (issue #90)", () => {
 
     fireEvent.click(screen.getByTestId("defense-confirm-result"));
     expect(baseProps.onRespond).toHaveBeenCalledWith("block", expect.any(String), taken);
+  });
+});
+
+describe("DefenseReactionModal — sistema de regras da campanha", () => {
+  it("usa a defesa do Pathfinder 2e quando a campanha roda em pf2e", () => {
+    render(<DefenseReactionModal {...baseProps} rulesEngine="pf2e" />);
+
+    // PF2e: 10 + mod Destreza (12 -> +1) + proficiência Treinado nível 1 (+3) = 14
+    expect(screen.getByTestId("defense-choose-dodge")).toHaveTextContent("Defesa: 14");
+  });
+
+  it("mantém a defesa do Libmork quando a campanha não informa o motor", () => {
+    render(<DefenseReactionModal {...baseProps} />);
+
+    // Libmork: 10 + mod Destreza (12 -> +1) = 11
+    expect(screen.getByTestId("defense-choose-dodge")).toHaveTextContent("Defesa: 11");
+  });
+
+  it("considera o nível do alvo na CA do Pathfinder 2e", () => {
+    render(<DefenseReactionModal {...baseProps} rulesEngine="pf2e" targetLevel={5} />);
+
+    // PF2e: 10 + mod Destreza (12 -> +1) + proficiência Treinado nível 5 (+7) = 18
+    expect(screen.getByTestId("defense-choose-dodge")).toHaveTextContent("Defesa: 18");
+  });
+
+  it("envia a dureza do escudo (getBlockValue) na resolução do ataque", () => {
+    const spy = vi.spyOn(pf2eSystem, "resolveAttack");
+    render(<DefenseReactionModal {...baseProps} rulesEngine="pf2e" />);
+
+    fireEvent.click(screen.getByTestId("defense-choose-block"));
+
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        shieldHardness: pf2eSystem.getBlockValue(baseProps.targetVigor, baseProps.targetLevel),
+      }),
+    );
+    spy.mockRestore();
+  });
+});
+
+describe("DefenseReactionModal — dado natural do ataque (PF2e)", () => {
+  // Destreza 20 (mod +5) e nível 1: CA = 10 + 5 + 3 = 18
+  const pf2eProps = {
+    ...baseProps,
+    rulesEngine: "pf2e",
+    targetDestreza: 20,
+    targetLevel: 1,
+  };
+
+  it("natural 20 eleva o acerto para sucesso crítico e dobra o dano", () => {
+    render(
+      <DefenseReactionModal
+        {...pf2eProps}
+        requestPayload={{ ...payload, attackRoll: 20, naturalRoll: 20 }}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId("defense-choose-dodge"));
+
+    expect(screen.getByTestId("defense-damage-taken")).toHaveTextContent("22");
+    expect(screen.getByTestId("defense-result-details")).toHaveTextContent("CRÍTICO");
+  });
+
+  it("natural 1 rebaixa o acerto para falha e não causa dano", () => {
+    render(
+      <DefenseReactionModal
+        {...pf2eProps}
+        requestPayload={{ ...payload, attackRoll: 20, naturalRoll: 1 }}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId("defense-choose-dodge"));
+
+    expect(screen.getByTestId("defense-damage-taken")).toHaveTextContent("0");
+  });
+
+  it("sem dado natural informado mantém a resolução pelo total", () => {
+    render(
+      <DefenseReactionModal {...pf2eProps} requestPayload={{ ...payload, attackRoll: 20 }} />,
+    );
+
+    fireEvent.click(screen.getByTestId("defense-choose-dodge"));
+
+    expect(screen.getByTestId("defense-damage-taken")).toHaveTextContent("11");
   });
 });

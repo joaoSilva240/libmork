@@ -19,8 +19,8 @@ import {
 } from "lucide-react";
 import { useSocket } from "@/context/SocketContext";
 import { FALLOUT_2D20_CONDITIONS } from "@/lib/systems/fallout/conditions";
-import { getModifier, getBlockValue } from "@/lib/engine/attributes";
-import { getDefenseValue } from "@/lib/engine/combat";
+import { getModifier } from "@/lib/engine/attributes";
+import { getGameSystemForRulesEngine } from "@/lib/engine/registry";
 import type { CombatSessionState, Combatant } from "@/lib/engine";
 import { TargetSelectionModal } from "@/components/combat/TargetSelectionModal";
 import { ConditionIcon } from "@/components/ui";
@@ -144,6 +144,8 @@ export function ActorOverlay({
 }: ActorOverlayProps) {
   const { updateActorStatus, rollDice, updateCombatState, requestDefenseReaction } = useSocket();
   const isFallout = rulesEngine === "fallout_2d20" || actor.system === "fallout_2d20";
+  // Sistema de regras da campanha: sem `rulesEngine` disponível, cai no Libmork.
+  const gameSystem = getGameSystemForRulesEngine(rulesEngine);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -656,6 +658,7 @@ export function ActorOverlay({
             selectedActionItem.circle,
             selectedActionItem.manaCost ?? 0,
             null,
+            rulesEngine,
           )
         : spendCombatActions(hydratedCombatState, attacker.id, 1);
 
@@ -787,6 +790,7 @@ export function ActorOverlay({
           attack.total,
           currentTarget.defenseReaction ?? "dodge",
           selectedActionItem.isPhysical,
+          rulesEngine,
         );
         updateCombatState(resolved.session);
 
@@ -828,6 +832,7 @@ export function ActorOverlay({
           targetName: currentTarget.name,
           rawDamage: Math.max(0, damage.total),
           attackRoll: attack.total,
+          naturalRoll: (attack.rolledDice ?? []).find((die) => die.sides === 20)?.value,
           isPhysical: selectedActionItem.isPhysical,
           actionName: selectedActionItem.name,
         });
@@ -1055,7 +1060,7 @@ export function ActorOverlay({
                   Defesa Estática (Esquiva)
                 </div>
                 <div className="text-sm font-extrabold text-amber-300 mt-0.5">
-                  {getDefenseValue(npcFullData?.attributes?.destreza ?? 10)}
+                  {gameSystem.getDefenseValue(npcFullData?.attributes?.destreza ?? 10, actor.level)}
                 </div>
               </div>
 
@@ -1064,7 +1069,7 @@ export function ActorOverlay({
                   Mitigação Bloqueio
                 </div>
                 <div className="text-sm font-extrabold text-blue-300 mt-0.5">
-                  {getBlockValue(npcFullData?.attributes?.vigor ?? 10, actor.level)}
+                  {gameSystem.getBlockValue(npcFullData?.attributes?.vigor ?? 10, actor.level)}
                 </div>
               </div>
 
