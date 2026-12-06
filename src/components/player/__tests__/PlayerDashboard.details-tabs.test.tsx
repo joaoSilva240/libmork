@@ -191,6 +191,7 @@ describe("PlayerDashboard - Campaign Details Tabs (Resumo e Mundo)", () => {
     // Navega para aba Campanhas
     const campanhasTab = await screen.findByRole("button", { name: "Campanhas" });
     fireEvent.click(campanhasTab);
+    fireEvent.click(screen.getByRole("tab", { name: "Minhas Campanhas" }));
 
     // Clica no card da campanha para abrir o modal
     const campaignCard = await screen.findByText("Crônicas de Eldoria");
@@ -310,6 +311,7 @@ describe("PlayerDashboard - Campaign Details Tabs (Resumo e Mundo)", () => {
 
     const campanhasTab = await screen.findByRole("button", { name: "Campanhas" });
     fireEvent.click(campanhasTab);
+    fireEvent.click(screen.getByRole("tab", { name: "Minhas Campanhas" }));
 
     const campaignCard = await screen.findByText("Crônicas de Eldoria");
     fireEvent.click(campaignCard);
@@ -331,6 +333,7 @@ describe("PlayerDashboard - Campaign Details Tabs (Resumo e Mundo)", () => {
 
     const campanhasTab = await screen.findByRole("button", { name: "Campanhas" });
     fireEvent.click(campanhasTab);
+    fireEvent.click(screen.getByRole("tab", { name: "Minhas Campanhas" }));
 
     const campaignCard = await screen.findByText("Crônicas de Eldoria");
     fireEvent.click(campaignCard);
@@ -349,6 +352,7 @@ describe("PlayerDashboard - Campaign Details Tabs (Resumo e Mundo)", () => {
 
     const campanhasTab = await screen.findByRole("button", { name: "Campanhas" });
     fireEvent.click(campanhasTab);
+    fireEvent.click(screen.getByRole("tab", { name: "Minhas Campanhas" }));
 
     const campaignCard = await screen.findByText("Crônicas de Eldoria");
     fireEvent.click(campaignCard);
@@ -386,6 +390,7 @@ describe("PlayerDashboard - Campaign Details Tabs (Resumo e Mundo)", () => {
 
     const campanhasTab = await screen.findByRole("button", { name: "Campanhas" });
     fireEvent.click(campanhasTab);
+    fireEvent.click(screen.getByRole("tab", { name: "Minhas Campanhas" }));
 
     const campaignCard = await screen.findByText("Crônicas de Eldoria");
     fireEvent.click(campaignCard);

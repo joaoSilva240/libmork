@@ -129,6 +129,7 @@ describe("PlayerDashboard - Import Character Modal", () => {
     // Switch to campaigns tab
     const campaignsTab = screen.getByRole("button", { name: "Campanhas" });
     fireEvent.click(campaignsTab);
+    fireEvent.click(screen.getByRole("tab", { name: "Minhas Campanhas" }));
 
     // Wait for campaigns tab content to load
     await waitFor(() => {
@@ -201,6 +202,7 @@ describe("PlayerDashboard - Import Character Modal", () => {
 
     const campaignsTab = screen.getByRole("button", { name: "Campanhas" });
     fireEvent.click(campaignsTab);
+    fireEvent.click(screen.getByRole("tab", { name: "Minhas Campanhas" }));
 
     await waitFor(() => {
       expect(screen.getByText("Middle Earth")).toBeInTheDocument();
@@ -311,6 +313,7 @@ describe("PlayerDashboard - Import Character Modal", () => {
 
     const campaignsTab = screen.getByRole("button", { name: "Campanhas" });
     fireEvent.click(campaignsTab);
+    fireEvent.click(screen.getByRole("tab", { name: "Minhas Campanhas" }));
 
     await waitFor(() => {
       expect(screen.getByText("Campaign Alpha")).toBeInTheDocument();
@@ -389,6 +392,7 @@ describe("PlayerDashboard - Import Character Modal", () => {
 
     const campaignsTab = screen.getByRole("button", { name: "Campanhas" });
     fireEvent.click(campaignsTab);
+    fireEvent.click(screen.getByRole("tab", { name: "Minhas Campanhas" }));
 
     await waitFor(() => {
       expect(screen.getByText("Duplicate Campaign")).toBeInTheDocument();
@@ -464,6 +468,7 @@ describe("PlayerDashboard - Import Character Modal", () => {
 
     const campaignsTab = screen.getByRole("button", { name: "Campanhas" });
     fireEvent.click(campaignsTab);
+    fireEvent.click(screen.getByRole("tab", { name: "Minhas Campanhas" }));
 
     await waitFor(() => {
       expect(screen.getByText("Full Campaign")).toBeInTheDocument();
@@ -545,6 +550,7 @@ describe("PlayerDashboard - Import Character Modal", () => {
     // Navegar para a aba de Campanhas
     const campaignsTab = screen.getByRole("button", { name: "Campanhas" });
     fireEvent.click(campaignsTab);
+    fireEvent.click(screen.getByRole("tab", { name: "Minhas Campanhas" }));
 
     await waitFor(() => {
       expect(screen.getByText("Epic Quest")).toBeInTheDocument();
@@ -626,6 +632,7 @@ describe("PlayerDashboard - Import Character Modal", () => {
 
     const campaignsTab = screen.getByRole("button", { name: "Campanhas" });
     fireEvent.click(campaignsTab);
+    fireEvent.click(screen.getByRole("tab", { name: "Minhas Campanhas" }));
 
     await waitFor(() => {
       expect(screen.getByText("Graveyard Campaign")).toBeInTheDocument();

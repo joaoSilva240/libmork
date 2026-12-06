@@ -113,6 +113,7 @@ describe("PlayerDashboard — sobreviventes na campanha Fallout", () => {
     render(<PlayerDashboard />);
 
     fireEvent.click(screen.getByRole("button", { name: "Campanhas" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Minhas Campanhas" }));
 
     fireEvent.click(
       await screen.findByRole("button", { name: /Ver detalhes da campanha Wasteland/i }),
