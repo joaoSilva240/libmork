@@ -70,8 +70,14 @@ export type DeathStatus = (typeof DEATH_STATUSES)[number];
 export const APPROVAL_STATUSES = ["draft", "pending", "approved", "rejected"] as const;
 export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
 
-/** Motores de regras disponíveis (D-02, MISSING — Edição ZERO, Pathfinder 2e) */
-export const RULES_ENGINES = ["d20_mod", "dual_d20_sum", "missing_zero", "pf2e"] as const;
+/** Motores de regras disponíveis (D-02, MISSING — Edição ZERO, Fallout 2d20, Pathfinder 2e) */
+export const RULES_ENGINES = [
+  "d20_mod",
+  "dual_d20_sum",
+  "missing_zero",
+  "fallout_2d20",
+  "pf2e",
+] as const;
 export type RulesEngine = (typeof RULES_ENGINES)[number];
 
 /** Ranks de proficiência do Pathfinder 2e (TEML) */

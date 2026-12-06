@@ -13,8 +13,16 @@ import {
   characterConditions,
   conditions,
   characterCampaigns,
+  falloutCharacters,
 } from "@/lib/db/schema";
 import { XP_PER_LEVEL, REFERENCE_MAX_LEVEL } from "@/lib/utils/constants";
+import { isRadiationImmune } from "@/lib/systems/fallout/rules";
+import type { FalloutOrigin } from "@/lib/systems/fallout/types";
+import {
+  getFalloutConditionById,
+  isFalloutConditionId,
+  toFalloutRosterConditions,
+} from "@/lib/systems/fallout/conditions";
 import { eq, inArray, and } from "drizzle-orm";
 
 type LogInput = {
@@ -321,6 +329,207 @@ export async function applyCharacterUpdate(
     .limit(1);
 
   return { data: refreshed, logs };
+}
+
+/**
+ * Aplica as mutações do mestre em um PERSONAGEM Fallout 2d20 da campanha e registra logs.
+ */
+export async function applyFalloutCharacterUpdate(
+  campaignId: string,
+  characterId: string,
+  userId: string,
+  input: ActorUpdateInput,
+) {
+  const [character] = await db
+    .select()
+    .from(falloutCharacters)
+    .where(
+      and(eq(falloutCharacters.id, characterId), eq(falloutCharacters.campaignId, campaignId)),
+    )
+    .limit(1);
+
+  if (!character) {
+    return { error: "Personagem não está nesta campanha" as const, status: 404 as const };
+  }
+
+  if (input.conditionsAdd?.some((id) => !isFalloutConditionId(id))) {
+    return { error: "Condição inválida para o sistema Fallout 2d20" as const, status: 400 as const };
+  }
+
+  const logs: unknown[] = [];
+  const setFields: Record<string, unknown> = {};
+  const effectiveMaxHp = isRadiationImmune(character.origin as FalloutOrigin)
+    ? character.hpMax
+    : Math.max(0, character.hpMax - character.radiation);
+
+  const next = {
+    hpCurrent: character.hpCurrent,
+    xp: character.xp,
+    level: character.level,
+  };
+
+  if (input.hpDelta !== undefined) {
+    const from = next.hpCurrent;
+    next.hpCurrent = Math.min(Math.max(next.hpCurrent + input.hpDelta, 0), effectiveMaxHp);
+    setFields.hpCurrent = next.hpCurrent;
+    logs.push(
+      await writeLog(campaignId, userId, {
+        actorType: "character",
+        actorId: characterId,
+        actorName: character.name,
+        actorImageUrl: null,
+        action: "hp_change",
+        description: `HP de ${character.name}: ${from} → ${next.hpCurrent} (${input.hpDelta >= 0 ? "+" : ""}${input.hpDelta})${input.reason ? ` — ${input.reason}` : ""}`,
+        payload: { from, to: next.hpCurrent, delta: input.hpDelta },
+      }),
+    );
+  }
+
+  if (input.hitPointsCurrent !== undefined) {
+    const from = next.hpCurrent;
+    next.hpCurrent = Math.min(Math.max(input.hitPointsCurrent, 0), effectiveMaxHp);
+    setFields.hpCurrent = next.hpCurrent;
+    logs.push(
+      await writeLog(campaignId, userId, {
+        actorType: "character",
+        actorId: characterId,
+        actorName: character.name,
+        actorImageUrl: null,
+        action: "hp_change",
+        description: `HP de ${character.name}: ${from} → ${next.hpCurrent}${input.reason ? ` — ${input.reason}` : ""}`,
+        payload: { from, to: next.hpCurrent },
+      }),
+    );
+  }
+
+  if (input.xpDelta !== undefined && input.xpDelta !== 0) {
+    next.xp = Math.max(0, next.xp + input.xpDelta);
+    setFields.xp = next.xp;
+    logs.push(
+      await writeLog(campaignId, userId, {
+        actorType: "character",
+        actorId: characterId,
+        actorName: character.name,
+        actorImageUrl: null,
+        action: "xp_gain",
+        description: `${character.name} ganhou ${input.xpDelta} XP (total ${next.xp} XP)${input.reason ? ` — ${input.reason}` : ""}`,
+        payload: { amount: input.xpDelta, xp: next.xp, level: next.level },
+      }),
+    );
+  }
+
+  if (input.level !== undefined) {
+    const from = next.level;
+    next.level = Math.max(1, input.level);
+    setFields.level = next.level;
+    logs.push(
+      await writeLog(campaignId, userId, {
+        actorType: "character",
+        actorId: characterId,
+        actorName: character.name,
+        actorImageUrl: null,
+        action: "level_change",
+        description: `Nível de ${character.name}: ${from} → ${next.level}`,
+        payload: { from, to: next.level },
+      }),
+    );
+  }
+
+  const currentConditions = Array.isArray((character as { conditions?: unknown }).conditions)
+    ? [...((character as { conditions: string[] }).conditions)]
+    : [];
+  let nextConditions = [...currentConditions];
+  let conditionsChanged = false;
+
+  if (input.conditionsAdd?.length) {
+    const seen = new Set(nextConditions);
+    const toAdd: string[] = [];
+    for (const condId of input.conditionsAdd) {
+      if (!seen.has(condId)) {
+        seen.add(condId);
+        nextConditions.push(condId);
+        toAdd.push(condId);
+      }
+    }
+    if (toAdd.length > 0) {
+      conditionsChanged = true;
+      for (const condId of toAdd) {
+        const condName = getFalloutConditionById(condId)?.name ?? condId;
+        logs.push(
+          await writeLog(campaignId, userId, {
+            actorType: "character",
+            actorId: characterId,
+            actorName: character.name,
+            actorImageUrl: null,
+            action: "condition_add",
+            description: `Condição "${condName}" aplicada em ${character.name}`,
+            payload: { conditionId: condId, conditionName: condName },
+          }),
+        );
+      }
+    }
+  }
+
+  if (input.conditionsRemove?.length) {
+    const removeSet = new Set(input.conditionsRemove);
+    const removedIds = nextConditions.filter((id) => removeSet.has(id));
+    if (removedIds.length > 0) {
+      nextConditions = nextConditions.filter((id) => !removeSet.has(id));
+      conditionsChanged = true;
+      for (const condId of removedIds) {
+        const condName = getFalloutConditionById(condId)?.name ?? condId;
+        logs.push(
+          await writeLog(campaignId, userId, {
+            actorType: "character",
+            actorId: characterId,
+            actorName: character.name,
+            actorImageUrl: null,
+            action: "condition_remove",
+            description: `Condição "${condName}" removida de ${character.name}`,
+            payload: { conditionId: condId, conditionName: condName },
+          }),
+        );
+      }
+    }
+  }
+
+  if (conditionsChanged) {
+    setFields.conditions = nextConditions;
+  }
+
+  if (Object.keys(setFields).length) {
+    setFields.updatedAt = new Date();
+    await db
+      .update(falloutCharacters)
+      .set(setFields)
+      .where(
+        and(eq(falloutCharacters.id, characterId), eq(falloutCharacters.campaignId, campaignId)),
+      );
+  }
+
+  const [refreshed] = await db
+    .select()
+    .from(falloutCharacters)
+    .where(eq(falloutCharacters.id, characterId))
+    .limit(1);
+
+  const finalRow = refreshed ?? character;
+  const finalConditions = Array.isArray((finalRow as { conditions?: unknown }).conditions)
+    ? ((finalRow as { conditions: string[] }).conditions)
+    : nextConditions;
+
+  return {
+    data: {
+      ...finalRow,
+      hitPointsCurrent: finalRow.hpCurrent,
+      hitPointsMax: finalRow.hpMax,
+      manaPointsCurrent: 0,
+      manaPointsMax: 0,
+      conditions: toFalloutRosterConditions(finalConditions),
+      system: "fallout_2d20",
+    },
+    logs,
+  };
 }
 
 /**

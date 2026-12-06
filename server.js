@@ -258,6 +258,12 @@ findAvailablePort(initialPort)
           io.to(`campaign:${payload.campaignId}`).emit("establishment-status-updated", payload);
         });
 
+        // Mudança de cena do escudo do mestre (Issue #86 — Fase 1)
+        socket.on("scene-changed", (payload) => {
+          if (!payload || !payload.campaignId) return;
+          io.to(`campaign:${payload.campaignId}`).emit("scene-changed", payload);
+        });
+
         socket.on("create-campaign-log", (payload) => {
           if (!payload || !payload.campaignId || !payload.log) return;
           io.to(`campaign:${payload.campaignId}`).emit("campaign-log-created", payload);
@@ -426,6 +432,22 @@ findAvailablePort(initialPort)
         socket.on("session:cancel", (payload) => {
           if (!payload || !payload.campaignId) return;
           io.to(`campaign:${payload.campaignId}`).emit("session:cancelled", payload);
+        });
+
+        // Fallout 2d20 — Realtime AP Pool e Rolagens
+        socket.on("fallout:ap-update", (payload) => {
+          if (!payload || !payload.campaignId) return;
+          io.to(`campaign:${payload.campaignId}`).emit("fallout:ap-updated", payload);
+        });
+
+        socket.on("fallout:roll-dice", (payload) => {
+          if (!payload || !payload.campaignId) return;
+          io.to(`campaign:${payload.campaignId}`).emit("fallout:dice-rolled", payload);
+        });
+
+        socket.on("fallout:radiation-update", (payload) => {
+          if (!payload || !payload.campaignId) return;
+          io.to(`campaign:${payload.campaignId}`).emit("fallout:radiation-updated", payload);
         });
 
         // Sair explicitamente de uma campanha

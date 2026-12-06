@@ -26,16 +26,17 @@ describe("ThemeConfigPanel (src/components/theme/ThemeConfigPanel.tsx)", () => {
 
     expect(screen.queryByText("Modo de Luminosidade")).not.toBeInTheDocument();
     expect(screen.queryByText(/Auditoria de Acessibilidade/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Temas/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Tipografia/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Temas & Tipografia/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Tipografia & Fontes/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Detalhes/i })).toBeInTheDocument();
     expect(screen.getByText(/Temas Calibrados AAA/i)).toBeInTheDocument();
+    expect(screen.getByText("Presets Tipográficos Oficiais")).toBeInTheDocument();
   });
 
   it("switches to light mode when clicking 'Claro'", () => {
     renderWithProvider();
 
-    const lightButton = screen.getByRole("button", { name: /☀️ Claro/ });
+    const lightButton = screen.getByRole("button", { name: /Claro/i });
     fireEvent.click(lightButton);
 
     expect(document.documentElement.getAttribute("data-theme-mode")).toBe("light");
@@ -51,11 +52,11 @@ describe("ThemeConfigPanel (src/components/theme/ThemeConfigPanel.tsx)", () => {
     renderWithProvider();
 
     // Primeiro ativa o modo claro
-    fireEvent.click(screen.getByRole("button", { name: /☀️ Claro/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Claro/i }));
     expect(document.documentElement.getAttribute("data-theme-mode")).toBe("light");
 
     // Agora volta para o modo escuro
-    fireEvent.click(screen.getByRole("button", { name: /🌙 Escuro/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Escuro/i }));
     expect(document.documentElement.getAttribute("data-theme-mode")).toBe("dark");
   });
 
@@ -71,29 +72,19 @@ describe("ThemeConfigPanel (src/components/theme/ThemeConfigPanel.tsx)", () => {
     expect(stored.name).toBe("crimson-dark");
   });
 
-  it("navigates to 'Cores do Sistema (60-30-10)' subtab and edits colors", () => {
+  it("does not render the custom 60-30-10 color customization block in the themes tab", () => {
     renderWithProvider();
 
-    const colorsTabButton = screen.getByRole("button", { name: /Cores do Sistema/i });
-    fireEvent.click(colorsTabButton);
-
-    expect(screen.getByText("Dominante (60%)")).toBeInTheDocument();
-    expect(screen.getByText("Secundário (30%)")).toBeInTheDocument();
-    expect(screen.getByText("Destaque (10%)")).toBeInTheDocument();
-
-    const hexInputs = screen.getAllByDisplayValue("#09090b");
-    fireEvent.change(hexInputs[0], { target: { value: "#050505" } });
-
-    const stored = JSON.parse(localStorage.getItem(THEME_STORAGE_KEY) || "{}");
-    expect(stored.name).toBe("custom");
-    expect(stored.colors.dominant.deep).toBe("#050505");
+    expect(
+      screen.queryByText(/Personalização das Cores do Sistema \(60-30-10\)/i),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Dominante (60%)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Secundário (30%)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Destaque (10%)")).not.toBeInTheDocument();
   });
 
-  it("navigates to 'Tipografia & Fontes' subtab and switches font presets and individual fonts", () => {
+  it("renders typography presets and individual font selects directly in the unified 'Temas & Tipografia' tab", () => {
     renderWithProvider();
-
-    const fontsTabButton = screen.getByRole("button", { name: /Tipografia & Fontes/i });
-    fireEvent.click(fontsTabButton);
 
     expect(screen.getByText("Presets Tipográficos Oficiais")).toBeInTheDocument();
     expect(screen.getByText("Seleção Manual de Fontes do Sistema")).toBeInTheDocument();
@@ -117,9 +108,6 @@ describe("ThemeConfigPanel (src/components/theme/ThemeConfigPanel.tsx)", () => {
   it("supports selecting D&D local fonts and Google Fonts TTRPG presets", () => {
     renderWithProvider();
 
-    const fontsTabButton = screen.getByRole("button", { name: /Tipografia & Fontes/i });
-    fireEvent.click(fontsTabButton);
-
     // Seleciona preset temático D&D oficial (Vecna + Optima)
     const vecnaPreset = screen.getByText("Guia Oficial de Aventuras (D&D)");
     expect(vecnaPreset).toBeInTheDocument();
@@ -142,9 +130,6 @@ describe("ThemeConfigPanel (src/components/theme/ThemeConfigPanel.tsx)", () => {
   it("renders typographic presets as a live font preview of the offered fonts", () => {
     renderWithProvider();
 
-    const fontsTabButton = screen.getByRole("button", { name: /Tipografia & Fontes/i });
-    fireEvent.click(fontsTabButton);
-
     // O título do preset D&D usa a fonte Vecna
     const vecnaTitle = screen.getByText("Guia Oficial de Aventuras (D&D)");
     expect(vecnaTitle).toHaveStyle({ fontFamily: AVAILABLE_FONTS.vecna.css });
@@ -158,6 +143,17 @@ describe("ThemeConfigPanel (src/components/theme/ThemeConfigPanel.tsx)", () => {
     expect(medievalTitle).toHaveStyle({ fontFamily: AVAILABLE_FONTS.medievalsharp.css });
   });
 
+  it("restricts headingOnly fonts like Overseer to the Heading select and excludes them from Body select", () => {
+    renderWithProvider();
+
+    const selects = screen.getAllByRole("combobox");
+    const headingSelect = selects[0];
+    const bodySelect = selects[1];
+
+    expect(headingSelect.querySelector('option[value="overseer"]')).not.toBeNull();
+    expect(bodySelect.querySelector('option[value="overseer"]')).toBeNull();
+  });
+
   it("renders theme cards as a live preview of the announced theme colors and styling", () => {
     renderWithProvider();
 
@@ -167,10 +163,27 @@ describe("ThemeConfigPanel (src/components/theme/ThemeConfigPanel.tsx)", () => {
     // Verifica que o card usa o background do tema (dominant deep de crimson-dark: #0f080a)
     expect(crimsonCard).toHaveStyle({ backgroundColor: "rgb(15, 8, 10)" });
 
-    // Botão de preview/tag dentro do card usa o accent primário do tema (#f43f5e = rgb(244, 63, 94))
-    const actionBadges = screen.getAllByText("Ação");
-    expect(actionBadges.length).toBeGreaterThan(0);
-    expect(actionBadges[1]).toHaveStyle({ backgroundColor: "rgb(244, 63, 94)" });
+    // Swatch de destaque dentro do card usa o accent primário do tema (#f43f5e = rgb(244, 63, 94))
+    expect(screen.getByTestId("theme-accent-swatch-crimson-dark")).toHaveStyle({
+      backgroundColor: "rgb(244, 63, 94)",
+    });
+  });
+
+  it("renders Especial Vault-Tec with its badge and activates vault-tec on click", () => {
+    renderWithProvider();
+
+    const vaultTecCard = screen.getByText("Especial Vault-Tec").closest("[role='radio']");
+    expect(vaultTecCard).not.toBeNull();
+    expect(vaultTecCard).toHaveStyle({ backgroundColor: "rgb(7, 34, 66)" });
+    expect(vaultTecCard).toHaveTextContent("Especial");
+    expect(screen.getByTestId("theme-accent-swatch-vault-tec")).toHaveStyle({
+      backgroundColor: "rgb(212, 155, 0)",
+    });
+
+    fireEvent.click(vaultTecCard!);
+    expect(document.documentElement.getAttribute("data-theme")).toBe("vault-tec");
+    const stored = JSON.parse(localStorage.getItem(THEME_STORAGE_KEY) || "{}");
+    expect(stored.name).toBe("vault-tec");
   });
 
   it("navigates to 'Detalhes da UI & Aparência' subtab and adjusts border radius, text scale, and icon scale", () => {

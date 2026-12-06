@@ -18,8 +18,8 @@ export const updateActorSchema = z
     manaPointsCurrent: z.number().int().min(0).optional(),
     xpDelta: z.number().int().optional(),
     level: z.number().int().min(1).optional(),
-    conditionsAdd: z.array(z.string().uuid()).optional(),
-    conditionsRemove: z.array(z.string().uuid()).optional(),
+    conditionsAdd: z.array(z.string().trim().min(1).max(100)).optional(),
+    conditionsRemove: z.array(z.string().trim().min(1).max(100)).optional(),
     reason: z.string().max(500).optional(),
   })
   .refine(

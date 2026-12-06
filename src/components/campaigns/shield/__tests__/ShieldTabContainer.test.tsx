@@ -41,6 +41,7 @@ describe("ShieldTabContainer (issue #89)", () => {
 
     expect(screen.getByRole("tablist")).toBeInTheDocument();
     expect(screen.getByTestId("shield-tab-worlds")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("shield-tab-worlds")).toHaveClass("shield-tab-btn");
     expect(screen.getByTestId("shield-tab-assets")).toHaveAttribute("aria-selected", "false");
   });
 

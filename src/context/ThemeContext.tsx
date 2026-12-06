@@ -114,7 +114,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         targetName = mode === "light" ? "high-contrast-light" : "high-contrast-dark";
       } else if (current.name.includes("amber") || current.name.includes("parchment")) {
         targetName = mode === "light" ? "parchment-light" : "amber-dark";
-      } else if (current.name.includes("sapphire") || current.name.includes("nordic")) {
+      } else if (
+        current.name.includes("sapphire") ||
+        current.name.includes("nordic") ||
+        current.name === "vault-tec"
+      ) {
         targetName = mode === "light" ? "nordic-light" : "sapphire-dark";
       }
 
@@ -182,7 +186,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const setFonts = useCallback((headingId: FontFamilyId, bodyId: FontFamilyId) => {
     const headingDef = AVAILABLE_FONTS[headingId];
     const bodyDef = AVAILABLE_FONTS[bodyId];
-    if (!headingDef || !bodyDef) return;
+    if (!headingDef || !bodyDef || bodyDef.headingOnly) return;
 
     setThemeState((current) => {
       const next: ThemeConfig = {

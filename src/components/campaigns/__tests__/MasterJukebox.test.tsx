@@ -53,6 +53,7 @@ describe("MasterJukebox", () => {
       toggleLoop: mockToggleLoop,
       createPlaylist: mockCreatePlaylist,
       ungroupPlaylist: mockUngroupPlaylist,
+      setTrackScene: vi.fn(),
       ...overrides,
     };
   }
@@ -67,11 +68,13 @@ describe("MasterJukebox", () => {
     expect(screen.getByText("🎵 Jukebox de Áudio")).toBeInTheDocument();
   });
 
-  it("mostra placeholder quando tracks = []", () => {
+  it("não exibe mensagem de lista vazia quando tracks = []", () => {
     render(<MasterJukebox campaignId="c1" userId="u1" userName="Mestre" />);
     expect(
-      screen.getByText("Nenhuma faixa de áudio adicionada. Cole uma URL do YouTube para começar."),
-    ).toBeInTheDocument();
+      screen.queryByText(
+        "Nenhuma faixa de áudio adicionada. Cole uma URL do YouTube para começar.",
+      ),
+    ).not.toBeInTheDocument();
   });
 
   it("renderiza input + botão 'Adicionar'", () => {

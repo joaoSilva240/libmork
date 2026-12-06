@@ -74,3 +74,8 @@
 .leaflet-control-attribution a {
   color: #9333ea;
 }
+
+/* Filtro dark aplicado exclusivamente aos tiles OSM no modo mapa global */
+.map-global-dark .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+}

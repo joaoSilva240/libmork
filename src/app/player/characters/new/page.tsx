@@ -1,13 +1,16 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { Radiation } from "lucide-react";
 import { CharacterWizard } from "@/components/characters/CharacterWizard";
 import { MissingHabitantCreateForm } from "@/components/systems/missing/MissingHabitantCreateForm";
+import { FalloutCharacterWizard } from "@/components/systems/fallout";
 import { Spinner } from "@/components/ui";
 
 function NewCharacterContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const systemParam = searchParams.get("system");
   const campaignId = searchParams.get("campaignId");
@@ -15,12 +18,14 @@ function NewCharacterContent() {
   const initialSystem = systemParam
     ? systemParam === "missing" || systemParam === "missing_zero"
       ? "missing_zero"
-      : "libmork"
+      : systemParam === "fallout" || systemParam === "fallout_2d20"
+        ? "fallout_2d20"
+        : "libmork"
     : null;
 
-  const [selectedSystem, setSelectedSystem] = useState<"libmork" | "missing_zero" | null>(
-    initialSystem,
-  );
+  const [selectedSystem, setSelectedSystem] = useState<
+    "libmork" | "missing_zero" | "fallout_2d20" | null
+  >(initialSystem);
 
   if (selectedSystem === "libmork") {
     return <CharacterWizard />;
@@ -32,6 +37,18 @@ function NewCharacterContent() {
         campaignId={campaignId}
         onCancel={!systemParam ? () => setSelectedSystem(null) : undefined}
       />
+    );
+  }
+
+  if (selectedSystem === "fallout_2d20") {
+    return (
+      <div className="mx-auto w-full max-w-5xl py-6 px-4">
+        <FalloutCharacterWizard
+          campaignId={campaignId}
+          onSuccess={() => router.push("/player")}
+          onCancel={!systemParam ? () => setSelectedSystem(null) : undefined}
+        />
+      </div>
     );
   }
 
@@ -54,7 +71,7 @@ function NewCharacterContent() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Card A: Libmork Clássico (d20) */}
         <div
           onClick={() => setSelectedSystem("libmork")}
@@ -107,6 +124,37 @@ function NewCharacterContent() {
             <span className="text-xs text-zinc-500 font-medium">Registro Pautado // 2d6</span>
             <span className="text-xs font-bold text-rose-400 group-hover:translate-x-1 transition-transform">
               Criar Habitante →
+            </span>
+          </div>
+        </div>
+
+        {/* Card C: Fallout 2d20 (Sobrevivência Pós-Apocalíptica) */}
+        <div
+          onClick={() => setSelectedSystem("fallout_2d20")}
+          className="group relative cursor-pointer overflow-hidden rounded-2xl border border-[#266db8] bg-[#072242] p-6 transition-all hover:border-[#ffc200] hover:bg-[#0c3260] hover:shadow-[0_0_25px_rgba(255,194,0,0.22)] flex flex-col justify-between"
+        >
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <span className="rounded-full bg-[#0c3260] border border-[#d49b00]/70 px-3 py-1 text-xs font-bold text-[#ffc200]">
+                Pós-Apocalíptico
+              </span>
+              <Radiation size={22} className="text-[#ffc200]" />
+            </div>
+            <h2
+              style={{ fontFamily: "var(--font-overseer), 'Overseer', sans-serif" }}
+              className="text-2xl tracking-wide font-bold text-[#ffc200] group-hover:text-[#efdd6f] transition-colors"
+            >
+              Fallout 2d20 (Pip-Boy)
+            </h2>
+            <p className="mt-2 text-xs text-[#b8d4f2] leading-relaxed font-sans">
+              Sistema oficial 2d20 da Modiphius. Distribua atributos S.P.E.C.I.A.L., escolha suas 3
+              Tag Skills, gerencie radiação, membros e Action Points no Pip-Boy 3000.
+            </p>
+          </div>
+          <div className="mt-6 flex items-center justify-between border-t border-[#1f5d9e] pt-4">
+            <span className="text-xs text-[#b8d4f2] font-medium">RobCo Pip-Boy // 2d20</span>
+            <span className="text-xs font-bold text-[#ffc200] group-hover:translate-x-1 transition-transform">
+              Criar Sobrevivente →
             </span>
           </div>
         </div>

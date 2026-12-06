@@ -21,6 +21,18 @@ vi.mock("../YouTubeAudioPlayer", () => ({
   )),
 }));
 
+// Mock do RadioStreamAudioPlayer
+vi.mock("../RadioStreamAudioPlayer", () => ({
+  RadioStreamAudioPlayer: vi.fn(({ streamUrl, playing, volume }: any) => (
+    <div
+      data-testid="radio-stream-player"
+      data-stream-url={streamUrl}
+      data-playing={String(playing)}
+      data-volume={String(volume)}
+    />
+  )),
+}));
+
 const { useJukebox } = await import("@/hooks/useJukebox");
 
 function createMockReturn(overrides: Partial<UseJukeboxReturn> = {}): UseJukeboxReturn {
@@ -40,6 +52,7 @@ function createMockReturn(overrides: Partial<UseJukeboxReturn> = {}): UseJukebox
     toggleLoop: vi.fn(),
     createPlaylist: vi.fn(),
     ungroupPlaylist: vi.fn(),
+    setTrackScene: vi.fn(),
     ...overrides,
   };
 }
@@ -167,5 +180,25 @@ describe("JukeboxAudioBridge", () => {
 
     const player1 = screen.getByTestId("youtube-player-video1");
     expect(player1).toHaveAttribute("data-volume", "50");
+  });
+
+  it("renderiza RadioStreamAudioPlayer quando estação Fallout.FM está ativa em playingTrackIds", () => {
+    vi.mocked(useJukebox).mockReturnValue(
+      createMockReturn({
+        playingTrackIds: new Set(["falloutfm:6"]),
+        playingTrackId: "falloutfm:6",
+      }),
+    );
+
+    render(<JukeboxAudioBridge campaignId="campaign-123" />);
+
+    const radioPlayer = screen.getByTestId("radio-stream-player");
+    expect(radioPlayer).toBeInTheDocument();
+    expect(radioPlayer).toHaveAttribute(
+      "data-stream-url",
+      "https://fallout.fm:8444/falloutfm6.ogg",
+    );
+    expect(radioPlayer).toHaveAttribute("data-playing", "true");
+    expect(radioPlayer).toHaveAttribute("data-volume", "50");
   });
 });

@@ -79,11 +79,7 @@ describe("ActorOverlay 3D Dice Emission (Issue #74)", () => {
       />,
     );
 
-    // Navega para aba de rolagem
-    const rollTab = screen.getByRole("button", { name: /🎲 Rolagem/i });
-    fireEvent.click(rollTab);
-
-    // Clica no botão de rolar dados
+    // Clica no botão de rolar dados diretamente na visualização unificada
     const rollButton = screen.getByRole("button", { name: /Rolar Dados \(Digital\)/i });
     fireEvent.click(rollButton);
 

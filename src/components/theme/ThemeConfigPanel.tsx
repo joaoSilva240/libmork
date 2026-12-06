@@ -5,6 +5,15 @@
 // =============================================================================
 
 import React, { useState } from "react";
+import {
+  Check,
+  Moon,
+  Palette,
+  RotateCcw,
+  SlidersHorizontal,
+  Sparkles,
+  Sun,
+} from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
 import {
   AVAILABLE_FONTS,
@@ -36,11 +45,9 @@ export function ThemeConfigPanel({
     mode,
     setThemeName,
     setThemeMode,
-    updateColor,
     setFontPreset,
     setFonts,
     updateUiDetails,
-    optimizeContrast,
     resetTheme,
   } = useTheme();
 
@@ -51,6 +58,7 @@ export function ThemeConfigPanel({
 
   const activeSubTab = externalSubTab ?? internalSubTab;
   const setActiveSubTab = onSubTabChange ?? setInternalSubTab;
+  const normalizedSubTab = activeSubTab === "ui_details" ? "ui_details" : "themes_colors";
 
   const filteredPresets = Object.values(themes)
     .filter((t) => t.name !== "custom")
@@ -62,56 +70,42 @@ export function ThemeConfigPanel({
       {/* NAVEGAÇÃO DE SUB-ABAS (LADO A LADO)                                      */}
       {/* ======================================================================= */}
       {!hideSubTabsBar && (
-        <div className="grid grid-cols-3 gap-2 border-b border-secondary-border pb-3">
+        <div className="grid grid-cols-2 gap-2 border-b border-secondary-border pb-3">
           <button
             type="button"
-            aria-label="Temas & Cores do Sistema (60-30-10)"
-            aria-pressed={activeSubTab === "themes_colors"}
+            aria-label="Temas & Tipografia"
+            aria-pressed={normalizedSubTab === "themes_colors"}
             onClick={() => setActiveSubTab("themes_colors")}
             className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
-              activeSubTab === "themes_colors"
+              normalizedSubTab === "themes_colors"
                 ? "bg-accent text-white shadow-sm ring-1 ring-accent"
                 : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
             }`}
           >
-            <span className="text-sm">🎨</span>
-            <span className="truncate">Temas</span>
-          </button>
-          <button
-            type="button"
-            aria-label="Tipografia & Fontes"
-            aria-pressed={activeSubTab === "fonts"}
-            onClick={() => setActiveSubTab("fonts")}
-            className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
-              activeSubTab === "fonts"
-                ? "bg-accent text-white shadow-sm ring-1 ring-accent"
-                : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
-            }`}
-          >
-            <span className="text-sm">✍️</span>
-            <span className="truncate">Tipografia</span>
+            <Palette size={14} className="shrink-0" />
+            <span className="truncate">Temas & Tipografia</span>
           </button>
           <button
             type="button"
             aria-label="Detalhes da UI & Aparência"
-            aria-pressed={activeSubTab === "ui_details"}
+            aria-pressed={normalizedSubTab === "ui_details"}
             onClick={() => setActiveSubTab("ui_details")}
             className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
-              activeSubTab === "ui_details"
+              normalizedSubTab === "ui_details"
                 ? "bg-accent text-white shadow-sm ring-1 ring-accent"
                 : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
             }`}
           >
-            <span className="text-sm">📐</span>
+            <SlidersHorizontal size={14} className="shrink-0" />
             <span className="truncate">Detalhes</span>
           </button>
         </div>
       )}
 
       {/* ======================================================================= */}
-      {/* SUB-ABA 1: TEMAS & CORES UNIFICADOS                                     */}
+      {/* SUB-ABA 1: TEMAS & TIPOGRAFIA UNIFICADOS                                */}
       {/* ======================================================================= */}
-      {activeSubTab === "themes_colors" && (
+      {normalizedSubTab === "themes_colors" && (
         <div className="space-y-8">
           {/* Seção 1: Temas Calibrados com Preview do Próprio Tema */}
           <div className="space-y-4">
@@ -121,8 +115,7 @@ export function ThemeConfigPanel({
                   Temas Calibrados AAA ({filteredPresets.length})
                 </h4>
                 <p className="text-xs text-secondary-muted">
-                  Cada card reflete fielmente as cores dominantes, superfícies e tipografia do tema
-                  correspondente.
+                  Paletas calibradas em contraste AAA com preview direto das cores.
                 </p>
               </div>
 
@@ -145,13 +138,14 @@ export function ThemeConfigPanel({
                       setFilterMode("dark");
                       if (mode !== "dark") setThemeMode("dark");
                     }}
-                    className={`px-2 py-0.5 rounded transition ${
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded transition ${
                       filterMode === "dark"
                         ? "bg-accent text-white font-bold"
                         : "text-secondary-muted hover:text-secondary-pure"
                     }`}
                   >
-                    🌙 Escuro
+                    <Moon size={12} />
+                    <span>Escuro</span>
                   </button>
                   <button
                     type="button"
@@ -159,28 +153,30 @@ export function ThemeConfigPanel({
                       setFilterMode("light");
                       if (mode !== "light") setThemeMode("light");
                     }}
-                    className={`px-2 py-0.5 rounded transition ${
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded transition ${
                       filterMode === "light"
                         ? "bg-accent text-white font-bold"
                         : "text-secondary-muted hover:text-secondary-pure"
                     }`}
                   >
-                    ☀️ Claro
+                    <Sun size={12} />
+                    <span>Claro</span>
                   </button>
                 </div>
 
                 <button
                   type="button"
                   onClick={resetTheme}
-                  className="rounded-lg border border-secondary-border bg-dominant-container px-2.5 py-1 text-xs font-semibold text-secondary-offwhite hover:bg-dominant-container/80 hover:text-secondary-pure transition"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-secondary-border bg-dominant-container px-2.5 py-1 text-xs font-semibold text-secondary-offwhite hover:bg-dominant-container/80 hover:text-secondary-pure transition"
                 >
-                  Restaurar Tema Padrão
+                  <RotateCcw size={12} />
+                  <span>Restaurar Tema Padrão</span>
                 </button>
               </div>
             </div>
 
             <div
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"
               role="radiogroup"
               aria-label="Temas do sistema"
             >
@@ -200,10 +196,10 @@ export function ThemeConfigPanel({
                         setThemeName(preset.name as ThemeName);
                       }
                     }}
-                    className={`cursor-pointer rounded-xl border p-4 transition-all select-none flex flex-col justify-between gap-3 shadow-md ${
+                    className={`cursor-pointer rounded-xl border p-3 transition-all select-none flex flex-col gap-2 shadow-sm ${
                       isSelected
                         ? "ring-2 ring-accent scale-[1.01]"
-                        : "hover:scale-[1.01] hover:shadow-lg opacity-95 hover:opacity-100"
+                        : "hover:scale-[1.01] hover:shadow-md opacity-95 hover:opacity-100"
                     }`}
                     style={{
                       backgroundColor: preset.colors.dominant.deep,
@@ -213,64 +209,28 @@ export function ThemeConfigPanel({
                       color: preset.colors.secondary.pure,
                     }}
                   >
-                    {/* Header do Card Preview */}
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className="text-[9px] px-2 py-0.5 rounded font-mono font-bold uppercase tracking-wider"
-                          style={{
-                            backgroundColor: preset.colors.dominant.container,
-                            color: preset.colors.secondary.offwhite,
-                            border: `1px solid ${preset.colors.dominant.border}`,
-                          }}
-                        >
-                          {preset.mode === "dark" ? "🌙 Escuro" : "☀️ Claro"}
-                        </span>
-                        <span
-                          className="text-[9px] px-1.5 py-0.5 rounded font-bold"
-                          style={{
-                            backgroundColor: preset.colors.accent.dark,
-                            color: "#ffffff",
-                          }}
-                        >
-                          AAA
-                        </span>
-                      </div>
-
-                      {isSelected ? (
-                        <span
-                          className="flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full"
-                          style={{
-                            backgroundColor: preset.colors.accent.glow,
-                            color: preset.colors.accent.vibrant,
-                            border: `1px solid ${preset.colors.accent.primary}`,
-                          }}
-                        >
-                          <span
-                            className="h-1.5 w-1.5 rounded-full animate-pulse"
-                            style={{ backgroundColor: preset.colors.accent.primary }}
+                    {/* Linha 1: Cabeçalho */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {preset.badge ? (
+                          <Sparkles
+                            size={12}
+                            className="shrink-0"
+                            style={{ color: preset.colors.accent.vibrant }}
                           />
-                          Ativo
-                        </span>
-                      ) : (
-                        <span
-                          className="text-[10px] opacity-75 hover:opacity-100"
-                          style={{ color: preset.colors.secondary.muted }}
-                        >
-                          Aplicar
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Superfície Elevada Interna com Tipografia Real do Tema */}
-                    <div
-                      className="rounded-lg p-3 border space-y-2.5 transition-all shadow-inner"
-                      style={{
-                        backgroundColor: preset.colors.secondary.card,
-                        borderColor: preset.colors.secondary.border,
-                      }}
-                    >
-                      <div className="flex items-center justify-between gap-2">
+                        ) : preset.mode === "dark" ? (
+                          <Moon
+                            size={12}
+                            className="shrink-0"
+                            style={{ color: preset.colors.secondary.muted }}
+                          />
+                        ) : (
+                          <Sun
+                            size={12}
+                            className="shrink-0"
+                            style={{ color: preset.colors.secondary.muted }}
+                          />
+                        )}
                         <span
                           className="text-sm font-bold truncate leading-tight"
                           style={{
@@ -280,74 +240,87 @@ export function ThemeConfigPanel({
                         >
                           {preset.label}
                         </span>
-
-                        <span
-                          className="text-[9px] font-bold px-2 py-0.5 rounded shadow-sm shrink-0"
-                          style={{
-                            backgroundColor: preset.colors.accent.primary,
-                            color: "#ffffff",
-                          }}
-                        >
-                          Ação
-                        </span>
+                        {preset.badge && (
+                          <span
+                            className="shrink-0 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
+                            style={{
+                              backgroundColor: preset.colors.accent.glow,
+                              color: preset.colors.accent.vibrant,
+                              border: `1px solid ${preset.colors.accent.primary}`,
+                            }}
+                          >
+                            {preset.badge}
+                          </span>
+                        )}
                       </div>
 
+                      {isSelected && (
+                        <span
+                          className="shrink-0 flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full"
+                          style={{
+                            backgroundColor: preset.colors.accent.glow,
+                            color: preset.colors.accent.vibrant,
+                            border: `1px solid ${preset.colors.accent.primary}`,
+                          }}
+                        >
+                          <Check size={11} /> Ativo
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Linha 2: Faixa compacta de superfície & paleta */}
+                    <div
+                      className="rounded-lg px-2.5 py-2 border flex items-center justify-between gap-2"
+                      style={{
+                        backgroundColor: preset.colors.secondary.card,
+                        borderColor: preset.colors.secondary.border,
+                      }}
+                    >
                       <p
-                        className="text-xs line-clamp-2 leading-relaxed"
+                        className="text-[11px] truncate"
                         style={{
                           color: preset.colors.secondary.muted,
                           fontFamily: preset.fonts.body,
                         }}
+                        title={preset.description}
                       >
                         {preset.description}
                       </p>
 
-                      {/* Swatches e Metadados do Tema */}
-                      <div
-                        className="flex items-center justify-between pt-2 border-t text-[10px]"
-                        style={{ borderColor: preset.colors.dominant.border }}
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className="h-3.5 w-3.5 rounded-full border shadow-sm"
-                            style={{
-                              backgroundColor: preset.colors.dominant.deep,
-                              borderColor: preset.colors.secondary.border,
-                            }}
-                            title="Fundo Dominante"
-                          />
-                          <span
-                            className="h-3.5 w-3.5 rounded-full border shadow-sm"
-                            style={{
-                              backgroundColor: preset.colors.secondary.card,
-                              borderColor: preset.colors.secondary.border,
-                            }}
-                            title="Superfície Card"
-                          />
-                          <span
-                            className="h-3.5 w-3.5 rounded-full border shadow-sm"
-                            style={{
-                              backgroundColor: preset.colors.accent.primary,
-                              borderColor: preset.colors.accent.vibrant,
-                            }}
-                            title="Destaque Interativo"
-                          />
-                          <span
-                            className="h-3.5 w-3.5 rounded-full border shadow-sm"
-                            style={{
-                              backgroundColor: preset.colors.secondary.pure,
-                              borderColor: preset.colors.secondary.border,
-                            }}
-                            title="Texto Primário"
-                          />
-                        </div>
-
+                      <div className="flex shrink-0 items-center gap-1">
                         <span
-                          className="font-mono text-[9px] font-medium"
-                          style={{ color: preset.colors.secondary.offwhite }}
-                        >
-                          WCAG AAA ✓
-                        </span>
+                          className="h-3 w-3 rounded-full border"
+                          style={{
+                            backgroundColor: preset.colors.dominant.deep,
+                            borderColor: preset.colors.secondary.border,
+                          }}
+                          title="Fundo Dominante"
+                        />
+                        <span
+                          className="h-3 w-3 rounded-full border"
+                          style={{
+                            backgroundColor: preset.colors.secondary.card,
+                            borderColor: preset.colors.secondary.border,
+                          }}
+                          title="Superfície Card"
+                        />
+                        <span
+                          data-testid={`theme-accent-swatch-${preset.name}`}
+                          className="h-3 w-3 rounded-full border"
+                          style={{
+                            backgroundColor: preset.colors.accent.primary,
+                            borderColor: preset.colors.accent.vibrant,
+                          }}
+                          title="Destaque Interativo"
+                        />
+                        <span
+                          className="h-3 w-3 rounded-full border"
+                          style={{
+                            backgroundColor: preset.colors.secondary.pure,
+                            borderColor: preset.colors.secondary.border,
+                          }}
+                          title="Texto Primário"
+                        />
                       </div>
                     </div>
                   </div>
@@ -356,258 +329,9 @@ export function ThemeConfigPanel({
             </div>
           </div>
 
-          {/* Seção 2: Personalização Fina de Cores (60-30-10) */}
-          <div className="rounded-xl border border-secondary-border bg-secondary-card p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-secondary-border pb-3">
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-accent-hover">
-                  Personalização das Cores do Sistema (60-30-10)
-                </h4>
-                <p className="text-xs text-secondary-muted">
-                  Ajuste fino dos valores hexadecimais com calibração automática de superfície e
-                  contraste WCAG AAA.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={optimizeContrast}
-                className="rounded-lg border border-accent bg-accent/20 px-3 py-1.5 text-xs font-bold text-accent-hover hover:bg-accent/30 transition self-start sm:self-auto"
-              >
-                ⚡ Calibrar Automaticamente para AAA
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Bloco Dominante (60%) */}
-              <div className="rounded-xl border border-secondary-border bg-dominant-deep/60 p-4 space-y-3">
-                <div className="flex items-center justify-between border-b border-secondary-border pb-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-accent-hover">
-                    Dominante (60%)
-                  </h4>
-                  <span className="text-[10px] text-secondary-muted">Fundo e Base</span>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-semibold text-secondary-offwhite">
-                    Fundo Profundo (deep)
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="color"
-                      value={theme.colors.dominant.deep}
-                      onChange={(e) => updateColor("dominant", "deep", e.target.value)}
-                      className="h-8 w-12 rounded cursor-pointer border border-secondary-border bg-transparent"
-                      title="Seletor de cor profunda"
-                    />
-                    <input
-                      type="text"
-                      value={theme.colors.dominant.deep}
-                      onChange={(e) => updateColor("dominant", "deep", e.target.value)}
-                      className="w-full rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1 text-xs text-secondary-pure font-mono"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-semibold text-secondary-offwhite">
-                    Superfície Escura (dark)
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="color"
-                      value={theme.colors.dominant.dark}
-                      onChange={(e) => updateColor("dominant", "dark", e.target.value)}
-                      className="h-8 w-12 rounded cursor-pointer border border-secondary-border bg-transparent"
-                      title="Seletor de cor escura"
-                    />
-                    <input
-                      type="text"
-                      value={theme.colors.dominant.dark}
-                      onChange={(e) => updateColor("dominant", "dark", e.target.value)}
-                      className="w-full rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1 text-xs text-secondary-pure font-mono"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-semibold text-secondary-offwhite">
-                    Borda Dominante
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="color"
-                      value={theme.colors.dominant.border}
-                      onChange={(e) => updateColor("dominant", "border", e.target.value)}
-                      className="h-8 w-12 rounded cursor-pointer border border-secondary-border bg-transparent"
-                      title="Seletor de cor de borda"
-                    />
-                    <input
-                      type="text"
-                      value={theme.colors.dominant.border}
-                      onChange={(e) => updateColor("dominant", "border", e.target.value)}
-                      className="w-full rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1 text-xs text-secondary-pure font-mono"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Bloco Secundário (30%) */}
-              <div className="rounded-xl border border-secondary-border bg-dominant-deep/60 p-4 space-y-3">
-                <div className="flex items-center justify-between border-b border-secondary-border pb-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-accent-hover">
-                    Secundário (30%)
-                  </h4>
-                  <span className="text-[10px] text-secondary-muted">Cards e Texto</span>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-semibold text-secondary-offwhite">
-                    Fundo de Cartão (card)
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="color"
-                      value={theme.colors.secondary.card}
-                      onChange={(e) => updateColor("secondary", "card", e.target.value)}
-                      className="h-8 w-12 rounded cursor-pointer border border-secondary-border bg-transparent"
-                      title="Seletor de cor do cartão"
-                    />
-                    <input
-                      type="text"
-                      value={theme.colors.secondary.card}
-                      onChange={(e) => updateColor("secondary", "card", e.target.value)}
-                      className="w-full rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1 text-xs text-secondary-pure font-mono"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-semibold text-secondary-offwhite">
-                    Texto Principal (pure)
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="color"
-                      value={theme.colors.secondary.pure}
-                      onChange={(e) => updateColor("secondary", "pure", e.target.value)}
-                      className="h-8 w-12 rounded cursor-pointer border border-secondary-border bg-transparent"
-                      title="Seletor de cor de texto"
-                    />
-                    <input
-                      type="text"
-                      value={theme.colors.secondary.pure}
-                      onChange={(e) => updateColor("secondary", "pure", e.target.value)}
-                      className="w-full rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1 text-xs text-secondary-pure font-mono"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-semibold text-secondary-offwhite">
-                    Texto Atenuado (muted)
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="color"
-                      value={theme.colors.secondary.muted}
-                      onChange={(e) => updateColor("secondary", "muted", e.target.value)}
-                      className="h-8 w-12 rounded cursor-pointer border border-secondary-border bg-transparent"
-                      title="Seletor de cor de texto atenuado"
-                    />
-                    <input
-                      type="text"
-                      value={theme.colors.secondary.muted}
-                      onChange={(e) => updateColor("secondary", "muted", e.target.value)}
-                      className="w-full rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1 text-xs text-secondary-pure font-mono"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Bloco Accent (10%) */}
-              <div className="rounded-xl border border-secondary-border bg-dominant-deep/60 p-4 space-y-3">
-                <div className="flex items-center justify-between border-b border-secondary-border pb-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-accent-hover">
-                    Destaque (10%)
-                  </h4>
-                  <span className="text-[10px] text-secondary-muted">Ações e Foco</span>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-semibold text-secondary-offwhite">
-                    Destaque Primário (primary)
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="color"
-                      value={theme.colors.accent.primary}
-                      onChange={(e) => updateColor("accent", "primary", e.target.value)}
-                      className="h-8 w-12 rounded cursor-pointer border border-secondary-border bg-transparent"
-                      title="Seletor de cor de destaque primário"
-                    />
-                    <input
-                      type="text"
-                      value={theme.colors.accent.primary}
-                      onChange={(e) => updateColor("accent", "primary", e.target.value)}
-                      className="w-full rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1 text-xs text-secondary-pure font-mono"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-semibold text-secondary-offwhite">
-                    Destaque Vibrante / Foco
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="color"
-                      value={theme.colors.accent.vibrant}
-                      onChange={(e) => updateColor("accent", "vibrant", e.target.value)}
-                      className="h-8 w-12 rounded cursor-pointer border border-secondary-border bg-transparent"
-                      title="Seletor de cor de destaque vibrante"
-                    />
-                    <input
-                      type="text"
-                      value={theme.colors.accent.vibrant}
-                      onChange={(e) => updateColor("accent", "vibrant", e.target.value)}
-                      className="w-full rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1 text-xs text-secondary-pure font-mono"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-semibold text-secondary-offwhite">
-                    Hover Interativo
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="color"
-                      value={theme.colors.accent.hover}
-                      onChange={(e) => updateColor("accent", "hover", e.target.value)}
-                      className="h-8 w-12 rounded cursor-pointer border border-secondary-border bg-transparent"
-                      title="Seletor de cor de hover"
-                    />
-                    <input
-                      type="text"
-                      value={theme.colors.accent.hover}
-                      onChange={(e) => updateColor("accent", "hover", e.target.value)}
-                      className="w-full rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1 text-xs text-secondary-pure font-mono"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ======================================================================= */}
-      {/* SUB-ABA 3: TIPOGRAFIA E FONTES DO SISTEMA                                */}
-      {/* ======================================================================= */}
-      {activeSubTab === "fonts" && (
-        <div className="space-y-6">
-          <div>
+          {/* Seção 2: Tipografia e Fontes do Sistema */}
+          <div className="space-y-6 border-t border-secondary-border pt-6">
+            <div>
             <div className="flex items-center justify-between mb-2">
               <h4 className="text-xs font-bold uppercase tracking-wider text-accent-hover">
                 Presets Tipográficos Oficiais
@@ -783,7 +507,7 @@ export function ThemeConfigPanel({
                 >
                   <optgroup label="⚔️ Clássicas de RPG & D&D (Locais)">
                     {Object.values(AVAILABLE_FONTS)
-                      .filter((f) => f.origin === "local")
+                      .filter((f) => f.origin === "local" && !f.headingOnly)
                       .map((font) => (
                         <option key={font.id} value={font.id}>
                           {font.label}
@@ -793,7 +517,7 @@ export function ThemeConfigPanel({
 
                   <optgroup label="📜 Temáticas de RPG & Fantasia (Google Fonts)">
                     {Object.values(AVAILABLE_FONTS)
-                      .filter((f) => f.origin === "google" && !f.id.startsWith("cinzel"))
+                      .filter((f) => f.origin === "google" && !f.id.startsWith("cinzel") && !f.headingOnly)
                       .map((font) => (
                         <option key={font.id} value={font.id}>
                           {font.label}
@@ -803,7 +527,7 @@ export function ThemeConfigPanel({
 
                   <optgroup label="✨ Universais do Sistema">
                     {Object.values(AVAILABLE_FONTS)
-                      .filter((f) => f.origin === "system" || f.id.startsWith("cinzel"))
+                      .filter((f) => (f.origin === "system" || f.id.startsWith("cinzel")) && !f.headingOnly)
                       .map((font) => (
                         <option key={font.id} value={font.id}>
                           {font.label}
@@ -836,12 +560,13 @@ export function ThemeConfigPanel({
             </div>
           </div>
         </div>
+        </div>
       )}
 
       {/* ======================================================================= */}
-      {/* SUB-ABA 3: DETALHES DA UI (BORDAS, TEXTOS E ÍCONES)                     */}
+      {/* SUB-ABA 2: DETALHES DA UI (BORDAS, TEXTOS E ÍCONES)                     */}
       {/* ======================================================================= */}
-      {activeSubTab === "ui_details" && (
+      {normalizedSubTab === "ui_details" && (
         <div className="space-y-6">
           {/* Seção 1: Arredondamento das Bordas */}
           <div className="rounded-xl border border-secondary-border bg-secondary-card p-5 space-y-4">

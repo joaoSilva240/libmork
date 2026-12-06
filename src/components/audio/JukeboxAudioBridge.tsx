@@ -10,6 +10,12 @@
 import { useState, useEffect } from "react";
 import { useJukebox } from "@/hooks/useJukebox";
 import { YouTubeAudioPlayer } from "./YouTubeAudioPlayer";
+import { RadioStreamAudioPlayer } from "./RadioStreamAudioPlayer";
+import {
+  getFalloutRadioStationById,
+  isFalloutRadioTrackId,
+  type FalloutRadioStation,
+} from "@/lib/audio/fallout-radio";
 
 export interface JukeboxAudioBridgeProps {
   campaignId: string;
@@ -25,6 +31,16 @@ export function JukeboxAudioBridge({ campaignId }: JukeboxAudioBridgeProps) {
     window.addEventListener("libmork:jukebox-mute", handleMute);
     return () => window.removeEventListener("libmork:jukebox-mute", handleMute);
   }, []);
+
+  const activeIds = playingTrackIds
+    ? Array.from(playingTrackIds)
+    : playingTrackId
+      ? [playingTrackId]
+      : [];
+  const activeRadioStations = activeIds
+    .filter(isFalloutRadioTrackId)
+    .map(getFalloutRadioStationById)
+    .filter((s): s is FalloutRadioStation => Boolean(s));
 
   return (
     <div data-testid="jukebox-audio-bridge" className="hidden" aria-hidden>
@@ -43,6 +59,14 @@ export function JukeboxAudioBridge({ campaignId }: JukeboxAudioBridgeProps) {
           />
         );
       })}
+      {activeRadioStations.map((station) => (
+        <RadioStreamAudioPlayer
+          key={station.id}
+          streamUrl={station.streamUrl}
+          playing={true}
+          volume={muted ? 0 : 50}
+        />
+      ))}
     </div>
   );
 }

@@ -10,6 +10,7 @@ export type ThemeName =
   | "emerald-dark"
   | "amber-dark"
   | "sapphire-dark"
+  | "vault-tec"
   | "high-contrast-dark"
   | "parchment-light"
   | "alabaster-light"
@@ -34,6 +35,7 @@ export type FontFamilyId =
   | "fstein"
   | "reappeat"
   | "215000e"
+  | "overseer"
   // Fontes Google Fonts (RPG & D&D)
   | "medievalsharp"
   | "almendra"
@@ -60,7 +62,8 @@ export type FontPresetId =
   | "grimorio"
   | "pergaminho"
   | "moderno"
-  | "codex";
+  | "codex"
+  | "vault-tec";
 
 export interface FontDefinition {
   id: FontFamilyId;
@@ -69,6 +72,7 @@ export interface FontDefinition {
   category: "fantasy" | "sans" | "serif" | "mono";
   origin: "local" | "google" | "system";
   tag?: string;
+  headingOnly?: boolean;
 }
 
 export const AVAILABLE_FONTS: Record<FontFamilyId, FontDefinition> = {
@@ -194,6 +198,15 @@ export const AVAILABLE_FONTS: Record<FontFamilyId, FontDefinition> = {
     category: "fantasy",
     origin: "local",
     tag: "Glifos",
+  },
+  overseer: {
+    id: "overseer",
+    label: "Overseer (Fallout / Vault-Tec — Títulos)",
+    css: "var(--font-overseer), 'Overseer', ui-sans-serif, sans-serif",
+    category: "fantasy",
+    origin: "local",
+    tag: "Fallout",
+    headingOnly: true,
   },
 
   // --- Fontes Temáticas de RPG / D&D (Google Fonts) ---
@@ -404,6 +417,15 @@ export const FONT_PRESETS: Record<FontPresetId, FontPresetDefinition> = {
     bodyId: "mono",
     tag: "Registros",
   },
+  "vault-tec": {
+    id: "vault-tec",
+    label: "Vault-Tec Oficial (Fallout)",
+    description:
+      "Títulos oficiais em Overseer estilo Fallout com corpo limpo em Sans para alta legibilidade.",
+    headingId: "overseer",
+    bodyId: "sans",
+    tag: "Fallout",
+  },
 };
 
 export interface ThemeColors {
@@ -549,6 +571,7 @@ export interface ThemeConfig {
   label: string;
   description: string;
   mode: ThemeMode;
+  badge?: string;
   colors: ThemeColors;
   fonts: ThemeFonts;
   ui?: ThemeUiDetails;
@@ -933,6 +956,44 @@ export const themes: Record<ThemeName, ThemeConfig> = {
     },
   },
 
+  "vault-tec": {
+    name: "vault-tec",
+    label: "Especial Vault-Tec",
+    description: "Azul icônico dos Refúgios Vault-Tec com detalhes em amarelo-ouro e alto contraste.",
+    mode: "dark",
+    badge: "Especial",
+    colors: {
+      dominant: {
+        pure: "#031326",
+        deep: "#072242",
+        dark: "#0a2b52",
+        container: "#12427a",
+        border: "#1f5d9e",
+      },
+      secondary: {
+        pure: "#ffffff",
+        offwhite: "#f2f7fc",
+        muted: "#b8d4f2",
+        border: "#266db8",
+        card: "#0c3260",
+      },
+      accent: {
+        primary: "#d49b00",
+        vibrant: "#ffc200",
+        hover: "#efdd6f",
+        dark: "#8a6200",
+        glow: "rgba(255, 194, 0, 0.22)",
+      },
+    },
+    fonts: {
+      heading: AVAILABLE_FONTS.overseer.css,
+      body: AVAILABLE_FONTS.sans.css,
+      headingId: "overseer",
+      bodyId: "sans",
+      presetId: "vault-tec",
+    },
+  },
+
   "high-contrast-dark": {
     name: "high-contrast-dark",
     label: "Alto Contraste Preto",
@@ -1306,6 +1367,11 @@ export function getStoredTheme(): ThemeConfig {
     if (parsed && parsed.name && themes[parsed.name as ThemeName]) {
       // Se for um preset com customizações, mescla com o preset
       const base = themes[parsed.name as ThemeName];
+      const shouldUpgradeVaultTecFonts =
+        parsed.name === "vault-tec" &&
+        parsed.fonts?.headingId === "optima" &&
+        parsed.fonts?.presetId === "moderno";
+
       return {
         ...base,
         ...parsed,
@@ -1314,10 +1380,12 @@ export function getStoredTheme(): ThemeConfig {
           secondary: { ...base.colors.secondary, ...parsed.colors?.secondary },
           accent: { ...base.colors.accent, ...parsed.colors?.accent },
         },
-        fonts: {
-          ...base.fonts,
-          ...parsed.fonts,
-        },
+        fonts: shouldUpgradeVaultTecFonts
+          ? { ...base.fonts }
+          : {
+              ...base.fonts,
+              ...parsed.fonts,
+            },
         ui: {
           ...DEFAULT_UI_DETAILS,
           ...base.ui,

@@ -152,6 +152,7 @@ export type Campaign = {
   theme?: string | null;
   activeAssetId?: string | null;
   activeAsset?: CampaignAsset | null;
+  activeScene?: string | null;
   dice3dPlayersEnabled?: boolean;
   dice3dMasterEnabled?: boolean;
   createdAt: Date;
@@ -468,7 +469,8 @@ export type PaginatedResponse<T> = {
 };
 
 // =============================================================================
-// Tipos de Domínio: MISSING — Edição ZERO
+// Tipos de Domínio: MISSING — Edição ZERO & Fallout 2d20
 // =============================================================================
 
 export type * from "@/lib/systems/missing";
+export type * from "@/lib/systems/fallout";

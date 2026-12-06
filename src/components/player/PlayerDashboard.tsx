@@ -5,9 +5,12 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { Character, PlayerCampaign, PlayerCampaignDetails } from "@/types";
 import type { MissingHabitant, EquipmentStatus } from "@/lib/systems/missing/types";
+import type { FalloutCharacter } from "@/lib/systems/fallout/types";
+import { getCharacterCreationHref, getCharacterNoun } from "@/lib/systems/rules-engine";
 import { CharacterCard } from "@/components/characters/CharacterCard";
 import { MissingHabitantCard } from "@/components/systems/missing/MissingHabitantCard";
 import { MissingHabitantSheet } from "@/components/systems/missing/MissingHabitantSheet";
+import { PipBoySheet } from "@/components/systems/fallout";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { Spinner, Button } from "@/components/ui";
 import { BottomNav } from "@/components/ui/BottomNav";
@@ -18,7 +21,7 @@ import {
   SettingsFilledIcon,
   TreasuryIcon,
 } from "@/components/ui/Icons";
-import { MessageSquare, Dices, CalendarDays } from "lucide-react";
+import { MessageSquare, Dices, CalendarDays, Radiation, Palette, SlidersHorizontal } from "lucide-react";
 import { PlayerCommunityHub } from "@/components/sessions/PlayerCommunityHub";
 import { SessionInviteFeed } from "@/components/sessions/SessionInviteFeed";
 import { Dice3DSettingsPanel } from "@/components/dice/Dice3DSettingsPanel";
@@ -30,6 +33,10 @@ import { JukeboxAudioBridge } from "@/components/audio/JukeboxAudioBridge";
 import { PlayerAssetOverlay } from "@/components/campaigns/PlayerAssetOverlay";
 import { ThemeConfigPanel } from "@/components/theme/ThemeConfigPanel";
 import { useTheme } from "@/context/ThemeContext";
+
+function capitalizeNoun(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
 
 /**
  * Mapeia o nível de reputação (reputationLevel / trustLevel) para exatamente 0 a 4 pontos (dots):
@@ -74,6 +81,10 @@ export function PlayerDashboard() {
   const [characters, setCharacters] = useState<Character[]>([]);
   const [missingHabitants, setMissingHabitants] = useState<MissingHabitant[]>([]);
   const [selectedHabitant, setSelectedHabitant] = useState<MissingHabitant | null>(null);
+  const [falloutCharacters, setFalloutCharacters] = useState<FalloutCharacter[]>([]);
+  const [selectedFalloutCharacter, setSelectedFalloutCharacter] = useState<FalloutCharacter | null>(
+    null,
+  );
   const [settingsSubTab, setSettingsSubTab] = useState<"themes_colors" | "fonts" | "ui_details">(
     "themes_colors",
   );
@@ -98,6 +109,9 @@ export function PlayerDashboard() {
   const [importingCampaignId, setImportingCampaignId] = useState<string | null>(null);
   const [importableCharacters, setImportableCharacters] = useState<Character[]>([]);
   const [importableHabitants, setImportableHabitants] = useState<MissingHabitant[]>([]);
+  const [importableFalloutCharacters, setImportableFalloutCharacters] = useState<FalloutCharacter[]>(
+    [],
+  );
   const [isLoadingImport, setIsLoadingImport] = useState(false);
   const [importSearch, setImportSearch] = useState("");
 
@@ -244,6 +258,22 @@ export function PlayerDashboard() {
     }
   };
 
+  const loadFalloutCharacters = async () => {
+    try {
+      const response = await fetch("/api/systems/fallout/characters", {
+        credentials: "include",
+      });
+      if (!response.ok) {
+        setFalloutCharacters([]);
+        return;
+      }
+      const data = await response.json().catch(() => ({}));
+      setFalloutCharacters(data.data || []);
+    } catch {
+      setFalloutCharacters([]);
+    }
+  };
+
   const loadWealth = async () => {
     try {
       const response = await fetch("/api/player/wealth", {
@@ -268,6 +298,7 @@ export function PlayerDashboard() {
   useEffect(() => {
     void loadCharacters();
     void loadMissingHabitants();
+    void loadFalloutCharacters();
     void loadCampaigns();
     void loadWealth();
     void loadPlayerName();
@@ -363,6 +394,7 @@ export function PlayerDashboard() {
       campaigns.find((c) => c.id === campaignId);
 
     const isMissing = targetCampaign?.rulesEngine === "missing_zero";
+    const isFallout = targetCampaign?.rulesEngine === "fallout_2d20";
 
     if (isMissing) {
       const available = missingHabitants.filter((h) => h.campaignId !== campaignId);
@@ -374,6 +406,23 @@ export function PlayerDashboard() {
 
       setImportableHabitants(available);
       setImportableCharacters([]);
+      setImportableFalloutCharacters([]);
+      setImportingCampaignId(campaignId);
+      setImportSearch("");
+      return;
+    }
+
+    if (isFallout) {
+      const available = falloutCharacters.filter((fc) => fc.campaignId !== campaignId);
+
+      if (available.length === 0) {
+        addToast("Você não tem sobreviventes para importar", "info");
+        return;
+      }
+
+      setImportableFalloutCharacters(available);
+      setImportableCharacters([]);
+      setImportableHabitants([]);
       setImportingCampaignId(campaignId);
       setImportSearch("");
       return;
@@ -389,6 +438,7 @@ export function PlayerDashboard() {
 
     setImportableCharacters(available);
     setImportableHabitants([]);
+    setImportableFalloutCharacters([]);
     setImportingCampaignId(campaignId);
     setImportSearch("");
   }
@@ -401,7 +451,8 @@ export function PlayerDashboard() {
       const targetCampaign =
         (selectedCampaign?.id === importingCampaignId ? selectedCampaign : null) ||
         campaigns.find((c) => c.id === importingCampaignId);
-      const isMissing = targetCampaign?.rulesEngine === "missing_zero";
+      const noun = getCharacterNoun(targetCampaign?.rulesEngine ?? "");
+      const nounCapitalized = noun.singular.charAt(0).toUpperCase() + noun.singular.slice(1);
 
       const response = await fetch(`/api/campaigns/${importingCampaignId}/import-character`, {
         method: "POST",
@@ -411,35 +462,25 @@ export function PlayerDashboard() {
       });
 
       if (response.status === 201) {
-        addToast(
-          isMissing ? "Habitante vinculado com sucesso!" : "Personagem vinculado com sucesso!",
-          "success",
-        );
+        addToast(`${nounCapitalized} vinculado com sucesso!`, "success");
 
-        // Recarregar campanhas e recarregar habitantes
-        await Promise.all([loadCampaigns(), loadMissingHabitants()]);
+        // Recarregar campanhas e as fichas de cada sistema
+        await Promise.all([loadCampaigns(), loadMissingHabitants(), loadFalloutCharacters()]);
 
         setImportingCampaignId(null);
         setImportableCharacters([]);
         setImportableHabitants([]);
+        setImportableFalloutCharacters([]);
         return;
       }
 
       if (response.status === 409) {
-        addToast(
-          isMissing
-            ? "Este habitante já está nesta campanha"
-            : "Este personagem já está nesta campanha",
-          "warning",
-        );
+        addToast(`Este ${noun.singular} já está nesta campanha`, "warning");
         return;
       }
 
       const data = await response.json().catch(() => ({}));
-      addToast(
-        data.error || (isMissing ? "Erro ao importar habitante" : "Erro ao importar personagem"),
-        "error",
-      );
+      addToast(data.error || `Erro ao importar ${noun.singular}`, "error");
     } catch {
       addToast("Erro de conexão. Tente novamente.", "error");
     } finally {
@@ -545,12 +586,39 @@ export function PlayerDashboard() {
     }
   };
 
+  const handleUpdateFalloutCharacter = async (patch: Partial<FalloutCharacter>) => {
+    if (!selectedFalloutCharacter) return;
+    try {
+      const res = await fetch(`/api/systems/fallout/characters/${selectedFalloutCharacter.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(patch),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const updated: FalloutCharacter = json.data;
+        setSelectedFalloutCharacter(updated);
+        setFalloutCharacters((prev) => prev.map((fc) => (fc.id === updated.id ? updated : fc)));
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        addToast(errData.error || "Erro ao atualizar personagem", "error");
+      }
+    } catch {
+      addToast("Erro de conexão ao atualizar personagem", "error");
+    }
+  };
+
   const filteredImportableCharacters = importableCharacters.filter((c) =>
     c.name.toLowerCase().includes(importSearch.toLowerCase()),
   );
 
   const filteredImportableHabitants = importableHabitants.filter((h) =>
     h.name.toLowerCase().includes(importSearch.toLowerCase()),
+  );
+
+  const filteredImportableFalloutCharacters = importableFalloutCharacters.filter((fc) =>
+    fc.name.toLowerCase().includes(importSearch.toLowerCase()),
   );
 
   useEffect(() => {
@@ -560,7 +628,9 @@ export function PlayerDashboard() {
         setImportingCampaignId(null);
         setImportableCharacters([]);
         setImportableHabitants([]);
+        setImportableFalloutCharacters([]);
         setSelectedHabitant(null);
+        setSelectedFalloutCharacter(null);
       }
     };
     window.addEventListener("keydown", handleEscape);
@@ -591,37 +661,23 @@ export function PlayerDashboard() {
             <div className="border-t border-secondary-border bg-secondary-card/95 backdrop-blur-md px-4 py-2">
               <div className="mx-auto max-w-7xl">
                 <nav
-                  className="grid grid-cols-3 gap-2"
+                  className="grid grid-cols-2 gap-2"
                   role="tablist"
                   aria-label="Configurações do Tema e Interface"
                 >
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={settingsSubTab === "themes_colors"}
+                    aria-selected={settingsSubTab !== "ui_details"}
                     onClick={() => setSettingsSubTab("themes_colors")}
                     className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
-                      settingsSubTab === "themes_colors"
+                      settingsSubTab !== "ui_details"
                         ? "bg-accent text-white shadow-sm ring-1 ring-accent"
                         : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
                     }`}
                   >
-                    <span className="text-sm">🎨</span>
-                    <span className="truncate">Temas</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={settingsSubTab === "fonts"}
-                    onClick={() => setSettingsSubTab("fonts")}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
-                      settingsSubTab === "fonts"
-                        ? "bg-accent text-white shadow-sm ring-1 ring-accent"
-                        : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
-                    }`}
-                  >
-                    <span className="text-sm">✍️</span>
-                    <span className="truncate">Tipografia</span>
+                    <Palette size={14} className="shrink-0" />
+                    <span className="truncate">Temas & Tipografia</span>
                   </button>
                   <button
                     type="button"
@@ -634,7 +690,7 @@ export function PlayerDashboard() {
                         : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
                     }`}
                   >
-                    <span className="text-sm">📐</span>
+                    <SlidersHorizontal size={14} className="shrink-0" />
                     <span className="truncate">Detalhes</span>
                   </button>
                 </nav>
@@ -669,7 +725,9 @@ export function PlayerDashboard() {
               <div className="rounded-lg border border-accent-vibrant/40 bg-accent-dark/30 p-4 text-secondary-pure">
                 {charactersError}
               </div>
-            ) : characters.length === 0 && missingHabitants.length === 0 ? (
+            ) : characters.length === 0 &&
+              missingHabitants.length === 0 &&
+              falloutCharacters.length === 0 ? (
               <div className="rounded-xl border border-gray-800 bg-gray-900/60 py-16 text-center">
                 <p className="mb-4 text-secondary-muted">Você ainda não tem personagens.</p>
                 <Link href="/player/characters/new">
@@ -772,6 +830,62 @@ export function PlayerDashboard() {
                       onOpen={(h) => setSelectedHabitant(h)}
                     />
                   ))}
+                  {falloutCharacters.map((fc) =>
+                    viewMode === "gallery" ? (
+                      <button
+                        key={fc.id}
+                        type="button"
+                        onClick={() => setSelectedFalloutCharacter(fc)}
+                        aria-label={`Abrir Pip-Boy de ${fc.name}`}
+                        className="group relative overflow-hidden rounded-xl border border-emerald-800/60 bg-[#0b120e] p-4 text-left transition-all hover:border-emerald-500 hover:shadow-[0_0_20px_rgba(16,185,129,0.15)]"
+                      >
+                        <div className="mb-2 flex items-center justify-between">
+                          <span
+                            style={{ fontFamily: "var(--font-overseer), 'Overseer', sans-serif" }}
+                            className="rounded-full border border-[#ffc200]/80 bg-[#0c3260] px-2.5 py-0.5 text-xs font-bold tracking-wider text-[#ffc200]"
+                          >
+                            FALLOUT 2d20
+                          </span>
+                          <Radiation size={16} className="text-[#ffc200]" />
+                        </div>
+                        <h3 className="truncate font-mono text-sm font-bold text-emerald-300 group-hover:text-emerald-200">
+                          {fc.name}
+                        </h3>
+                        <p className="mt-1 truncate text-xs text-emerald-600">
+                          Nv. {fc.level} · {fc.origin}
+                        </p>
+                        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-emerald-950">
+                          <div
+                            className="h-full bg-emerald-500"
+                            style={{
+                              width: `${Math.min(100, Math.round((fc.hpCurrent / Math.max(1, fc.hpMax)) * 100))}%`,
+                            }}
+                          />
+                        </div>
+                        <p className="mt-1 font-mono text-[10px] text-emerald-600">
+                          HP {fc.hpCurrent}/{fc.hpMax}
+                        </p>
+                      </button>
+                    ) : (
+                      <button
+                        key={fc.id}
+                        type="button"
+                        onClick={() => setSelectedFalloutCharacter(fc)}
+                        aria-label={`Abrir Pip-Boy de ${fc.name}`}
+                        className="flex items-center gap-3 rounded-xl border border-emerald-800/60 bg-[#0b120e] p-3 text-left transition-colors hover:border-emerald-500"
+                      >
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-950 text-lg ring-2 ring-emerald-700">
+                          ☢️
+                        </div>
+                        <span className="min-w-0 flex-1 truncate font-mono font-semibold text-emerald-300">
+                          {fc.name}
+                        </span>
+                        <span className="shrink-0 rounded border border-emerald-700/50 bg-emerald-950/70 px-2 py-1 font-mono text-xs font-semibold text-emerald-400">
+                          Nv. {fc.level} · {fc.origin}
+                        </span>
+                      </button>
+                    ),
+                  )}
                 </div>
               </div>
             )}
@@ -917,6 +1031,15 @@ export function PlayerDashboard() {
                                 ) : campaign.rulesEngine === "missing_zero" ? (
                                   <span className="text-red-300 font-semibold font-mono">
                                     MISSING — Edição ZERO
+                                  </span>
+                                ) : campaign.rulesEngine === "fallout_2d20" ? (
+                                  <span
+                                    style={{
+                                      fontFamily: "var(--font-overseer), 'Overseer', sans-serif",
+                                    }}
+                                    className="inline-flex items-center rounded border border-[#ffc200]/75 bg-[#0c3260] px-2 py-0.5 text-xs font-bold tracking-wider text-[#ffc200]"
+                                  >
+                                    Fallout 2d20
                                   </span>
                                 ) : (
                                   "2d20 somado"
@@ -1101,6 +1224,10 @@ export function PlayerDashboard() {
           importingCampaignId === null &&
           (() => {
             const isMissing = selectedCampaign.rulesEngine === "missing_zero";
+            const isFallout = selectedCampaign.rulesEngine === "fallout_2d20";
+            const campaignSurvivors = isFallout
+              ? falloutCharacters.filter((fc) => fc.campaignId === selectedCampaign.id)
+              : [];
             const campaignHabitants: MissingHabitant[] = isMissing
               ? selectedCampaign.habitants && selectedCampaign.habitants.length > 0
                 ? selectedCampaign.habitants
@@ -1205,6 +1332,13 @@ export function PlayerDashboard() {
                           <span className="inline-flex items-center gap-1 rounded bg-red-950/90 border border-red-900/60 px-2.5 py-0.5 text-red-300 text-[11px] font-semibold tracking-wider font-mono drop-shadow-sm">
                             MISSING — Edição ZERO
                           </span>
+                        ) : selectedCampaign.rulesEngine === "fallout_2d20" ? (
+                          <span
+                            style={{ fontFamily: "var(--font-overseer), 'Overseer', sans-serif" }}
+                            className="inline-flex items-center gap-1 rounded bg-[#0c3260] border border-[#ffc200]/80 px-2.5 py-0.5 text-[#ffc200] text-xs font-bold tracking-wider drop-shadow-sm"
+                          >
+                            Fallout 2d20
+                          </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded bg-dominant-dark/90 border border-dominant-border px-2 py-0.5 text-white text-[11px] font-medium drop-shadow-sm">
                             2d20 somado
@@ -1286,7 +1420,9 @@ export function PlayerDashboard() {
                           <h3 className="text-sm font-semibold text-accent-vibrant [data-theme-mode=light]:text-accent-primary mb-2.5">
                             {isMissing
                               ? "Meus Habitantes nesta campanha"
-                              : "Meus Personagens nesta campanha"}
+                              : isFallout
+                                ? "Meus Sobreviventes nesta campanha"
+                                : "Meus Personagens nesta campanha"}
                           </h3>
                           <div className="space-y-2.5">
                             {isMissing ? (
@@ -1355,6 +1491,63 @@ export function PlayerDashboard() {
                                           onClick={() => setSelectedHabitant(habitant)}
                                         >
                                           Abrir Ficha
+                                        </Button>
+                                      </div>
+                                    </div>
+                                  );
+                                })
+                              )
+                            ) : isFallout ? (
+                              campaignSurvivors.length === 0 ? (
+                                <p className="text-sm text-gray-500">
+                                  Nenhum sobrevivente nesta campanha.
+                                </p>
+                              ) : (
+                                campaignSurvivors.map((survivor) => {
+                                  const initials =
+                                    survivor.name
+                                      .split(" ")
+                                      .map((w) => w[0])
+                                      .filter(Boolean)
+                                      .slice(0, 2)
+                                      .join("")
+                                      .toUpperCase() || "S";
+
+                                  return (
+                                    <div
+                                      key={survivor.id}
+                                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-secondary-border bg-dominant-deep/70 p-3.5 font-mono shadow-sm transition-colors hover:border-emerald-500/50"
+                                    >
+                                      <div className="flex items-center gap-3.5 min-w-0">
+                                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-950 border border-emerald-700/60 text-emerald-300 font-bold text-sm select-none">
+                                          {initials}
+                                        </div>
+                                        <div className="min-w-0">
+                                          <div className="flex flex-wrap items-center gap-2">
+                                            <p className="font-semibold text-secondary-pure text-sm sm:text-base truncate">
+                                              {survivor.name}
+                                            </p>
+                                            <span className="rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                                              ☢ {survivor.origin.replace(/_/g, " ")}
+                                            </span>
+                                          </div>
+                                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                                            <span className="rounded bg-accent-glow border border-accent/40 px-2 py-0.5 text-[11px] font-medium text-accent-vibrant [data-theme-mode=light]:text-accent-primary">
+                                              Nível {survivor.level}
+                                            </span>
+                                            <span className="rounded border border-red-300 bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 [data-theme-mode=dark]:border-red-800/50 [data-theme-mode=dark]:bg-red-950/60 [data-theme-mode=dark]:text-red-300">
+                                              HP {survivor.hpCurrent}/{survivor.hpMax}
+                                            </span>
+                                          </div>
+                                        </div>
+                                      </div>
+                                      <div className="flex items-center justify-end sm:shrink-0 pt-2 sm:pt-0 border-t border-secondary-border sm:border-t-0">
+                                        <Button
+                                          variant="secondary"
+                                          className="px-3.5 py-1.5 text-xs font-semibold"
+                                          onClick={() => setSelectedFalloutCharacter(survivor)}
+                                        >
+                                          Abrir Pip-Boy
                                         </Button>
                                       </div>
                                     </div>
@@ -1635,17 +1828,14 @@ export function PlayerDashboard() {
                     {campaignDetailsTab === "resumo" && !hasAliveCharacter && (
                       <div className="space-y-2 border-t border-secondary-border pt-4">
                         <Link
-                          href={
-                            isMissing
-                              ? `/player/characters/new?campaignId=${selectedCampaign.id}&system=missing_zero`
-                              : `/player/characters/new?campaignId=${selectedCampaign.id}`
-                          }
+                          href={getCharacterCreationHref(
+                            selectedCampaign.rulesEngine,
+                            selectedCampaign.id,
+                          )}
                           className="block"
                         >
                           <Button variant="primary" className="w-full justify-center">
-                            {isMissing
-                              ? "+ Criar Habitante nesta Campanha"
-                              : "+ Criar Personagem nesta Campanha"}
+                            {`+ Criar ${capitalizeNoun(getCharacterNoun(selectedCampaign.rulesEngine).singular)} nesta Campanha`}
                           </Button>
                         </Link>
                         <button
@@ -1655,9 +1845,7 @@ export function PlayerDashboard() {
                           }
                           className="w-full rounded-xl border border-accent/40 bg-accent-glow py-2 text-sm font-semibold text-accent-vibrant [data-theme-mode=light]:text-accent-primary hover:bg-accent/20 transition-colors"
                         >
-                          {isMissing
-                            ? "↩ Importar Habitante Existente"
-                            : "↩ Importar Personagem Existente"}
+                          {`↩ Importar ${capitalizeNoun(getCharacterNoun(selectedCampaign.rulesEngine).singular)} Existente`}
                         </button>
                       </div>
                     )}
@@ -1674,6 +1862,9 @@ export function PlayerDashboard() {
               (selectedCampaign?.id === importingCampaignId ? selectedCampaign : null) ||
               campaigns.find((c) => c.id === importingCampaignId);
             const isImportingMissing = importingCampaign?.rulesEngine === "missing_zero";
+            const isImportingFallout = importingCampaign?.rulesEngine === "fallout_2d20";
+            const importNoun = getCharacterNoun(importingCampaign?.rulesEngine ?? "");
+            const importTitle = `Importar ${importNoun.singular.charAt(0).toUpperCase() + importNoun.singular.slice(1)}`;
 
             return (
               <div
@@ -1682,6 +1873,7 @@ export function PlayerDashboard() {
                   setImportingCampaignId(null);
                   setImportableCharacters([]);
                   setImportableHabitants([]);
+                  setImportableFalloutCharacters([]);
                   setImportSearch("");
                 }}
                 role="presentation"
@@ -1693,15 +1885,14 @@ export function PlayerDashboard() {
                   aria-modal="true"
                 >
                   <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-lg font-bold text-secondary-pure">
-                      {isImportingMissing ? "Importar Habitante" : "Importar Personagem"}
-                    </h2>
+                    <h2 className="text-lg font-bold text-secondary-pure">{importTitle}</h2>
                     <button
                       type="button"
                       onClick={() => {
                         setImportingCampaignId(null);
                         setImportableCharacters([]);
                         setImportableHabitants([]);
+                        setImportableFalloutCharacters([]);
                         setImportSearch("");
                       }}
                       className="rounded-lg p-1.5 text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure transition-colors"
@@ -1781,6 +1972,62 @@ export function PlayerDashboard() {
                         })
                       )}
                     </div>
+                  ) : isImportingFallout ? (
+                    <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                      {filteredImportableFalloutCharacters.length === 0 ? (
+                        <p className="py-4 text-center text-sm text-emerald-700">
+                          Nenhum sobrevivente encontrado
+                        </p>
+                      ) : (
+                        filteredImportableFalloutCharacters.map((fc) => {
+                          const initials =
+                            fc.name
+                              .split(" ")
+                              .map((w) => w[0])
+                              .filter(Boolean)
+                              .slice(0, 2)
+                              .join("")
+                              .toUpperCase() || "S";
+
+                          return (
+                            <div
+                              key={fc.id}
+                              className="flex items-center justify-between rounded-lg border border-emerald-900/60 bg-[#0b120e] p-2.5 font-mono shadow-xs"
+                            >
+                              <div className="flex items-center gap-2.5 overflow-hidden">
+                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-950 border border-emerald-700/60 text-emerald-300 font-bold text-xs select-none">
+                                  {initials}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    <p className="truncate text-xs font-semibold text-emerald-100">
+                                      {fc.name}
+                                    </p>
+                                    <span className="rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wider">
+                                      ☢ {fc.origin.replace(/_/g, " ")}
+                                    </span>
+                                  </div>
+                                  <p className="text-[11px] text-emerald-600">
+                                    Nível {fc.level} · PV:{" "}
+                                    <span className="text-emerald-300 font-medium">
+                                      {fc.hpCurrent}/{fc.hpMax}
+                                    </span>
+                                  </p>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={isLoadingImport}
+                                onClick={() => handleImportCharacter(fc.id)}
+                                className="shrink-0 rounded-lg border border-emerald-700/60 bg-emerald-950/60 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-900/60 transition-colors disabled:opacity-50"
+                              >
+                                {isLoadingImport ? "…" : "Vincular"}
+                              </button>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
                   ) : (
                     <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
                       {filteredImportableCharacters.length === 0 ? (
@@ -1852,6 +2099,46 @@ export function PlayerDashboard() {
               onAddLine={handleAddHabitantLine}
               onUpdateEquipment={handleUpdateHabitantEquipment}
             />
+          </div>
+        )}
+
+        {/* Modal / Overlay em Tela Cheia do Pip-Boy (Fallout 2d20) */}
+        {selectedFalloutCharacter !== null && (
+          <div
+            className="fixed inset-0 z-50 flex flex-col bg-[#050a07] overflow-hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Pip-Boy de ${selectedFalloutCharacter.name}`}
+          >
+            <div className="flex items-center justify-between border-b border-emerald-900/60 bg-[#0b120e] px-4 py-2">
+              <span className="font-mono text-xs font-bold tracking-widest text-emerald-400">
+                ROBCO INDUSTRIES (TM) TERMLINK — PIP-BOY 3000
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedFalloutCharacter(null)}
+                aria-label="Fechar Pip-Boy"
+                className="rounded-md border border-emerald-800/60 px-3 py-1 font-mono text-xs font-bold text-emerald-400 transition-colors hover:bg-emerald-900/40"
+              >
+                ✕ Fechar
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              <PipBoySheet
+                character={selectedFalloutCharacter}
+                onUpdateCharacter={handleUpdateFalloutCharacter}
+                onLuckSpent={(luckPointsCurrent) => {
+                  setSelectedFalloutCharacter((prev) =>
+                    prev ? { ...prev, luckPointsCurrent } : prev,
+                  );
+                  setFalloutCharacters((prev) =>
+                    prev.map((fc) =>
+                      fc.id === selectedFalloutCharacter.id ? { ...fc, luckPointsCurrent } : fc,
+                    ),
+                  );
+                }}
+              />
+            </div>
           </div>
         )}
 

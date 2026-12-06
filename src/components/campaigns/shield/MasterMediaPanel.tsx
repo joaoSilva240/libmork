@@ -1,17 +1,21 @@
 "use client";
 
-import { Image, MapPin, Music } from "lucide-react";
+import { Image, MapPin, Music, Radiation } from "lucide-react";
 import { MasterJukebox } from "@/components/campaigns/MasterJukebox";
 import { MasterAssetsPanel } from "@/components/campaigns/MasterAssetsPanel";
 import { MasterWorldsPanel } from "./MasterWorldsPanel";
+import { MasterFalloutPanel } from "./MasterFalloutPanel";
 import { ShieldTabContainer, type ShieldTabDef } from "./ShieldTabContainer";
 import type { Establishment, World } from "@/types";
+import type { ActiveScene } from "@/lib/scenes/sceneConfig";
 
 type MasterMediaPanelProps = {
   campaignId: string;
   masterId: string;
   activeAssetId: string | null;
   isMissing: boolean;
+  /** Aba de recursos (AP e Radiação) exclusiva de campanhas Fallout 2d20. */
+  isFallout: boolean;
   showMap: boolean;
   showAssets: boolean;
   showJukebox: boolean;
@@ -26,18 +30,21 @@ type MasterMediaPanelProps = {
   onToggleEstablishmentsExpanded: () => void;
   onToggleEstablishment: (establishment: Establishment) => void;
   className?: string;
+  activeScene?: ActiveScene;
 };
 
 /**
  * Painel Unificado de Cenário & Mídia do Escudo (issue #89): consolida
  * Mundos, Assets e Jukebox em um contêiner com abas. As abas ficam montadas
  * enquanto visíveis — o áudio da Jukebox não para ao trocar de aba.
+ * Campanhas Fallout 2d20 ganham a aba de recursos (AP e Radiação).
  */
 export function MasterMediaPanel({
   campaignId,
   masterId,
   activeAssetId,
   isMissing,
+  isFallout,
   showMap,
   showAssets,
   showJukebox,
@@ -51,8 +58,16 @@ export function MasterMediaPanel({
   onToggleEstablishmentsExpanded,
   onToggleEstablishment,
   className = "",
+  activeScene = null,
 }: MasterMediaPanelProps) {
   const tabs: ShieldTabDef[] = [
+    {
+      id: "fallout",
+      label: "Recursos Fallout 2d20 — AP e Radiação",
+      icon: Radiation,
+      visible: isFallout,
+      content: <MasterFalloutPanel campaignId={campaignId} />,
+    },
     {
       id: "worlds",
       label: isMissing ? "Cenas / Locais de Investigação" : "Mundos & Cenas de Investigação",
@@ -70,6 +85,7 @@ export function MasterMediaPanel({
           isEstablishmentsExpanded={isEstablishmentsExpanded}
           onToggleEstablishmentsExpanded={onToggleEstablishmentsExpanded}
           onToggleEstablishment={onToggleEstablishment}
+          activeScene={activeScene}
         />
       ),
     },
@@ -97,6 +113,8 @@ export function MasterMediaPanel({
           campaignId={campaignId}
           userId={masterId}
           userName="Mestre"
+          activeScene={activeScene}
+          isFallout={isFallout}
           className="h-full w-full overflow-y-auto border-0 bg-transparent p-3"
         />
       ),

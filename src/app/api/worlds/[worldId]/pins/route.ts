@@ -14,10 +14,15 @@ import { logger } from "@/lib/logger";
 
 type RouteContext = { params: Promise<{ worldId: string }> };
 
-async function isWorldMaster(worldId: string, userId: string): Promise<boolean> {
+async function isWorldMaster(worldId: string, userId: string, userRole?: string): Promise<boolean> {
   const [world] = await db.select().from(worlds).where(eq(worlds.id, worldId)).limit(1);
 
-  if (!world || !world.campaignId) return false;
+  if (!world) return false;
+
+  // Mundos globais (sem campaignId) pertencem ao catálogo de mestres autenticados
+  if (!world.campaignId) {
+    return userRole === "master";
+  }
 
   const [campaign] = await db
     .select()
@@ -42,7 +47,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
 
     const { worldId } = await params;
 
-    const isMaster = await isWorldMaster(worldId, session.user.id);
+    const isMaster = await isWorldMaster(worldId, session.user.id, session.user.role);
 
     if (!isMaster) {
       return NextResponse.json(
@@ -92,7 +97,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
 
     const { worldId } = await params;
 
-    const isMaster = await isWorldMaster(worldId, session.user.id);
+    const isMaster = await isWorldMaster(worldId, session.user.id, session.user.role);
 
     if (!isMaster) {
       return NextResponse.json(
