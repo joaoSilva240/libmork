@@ -233,7 +233,7 @@ describe("Pathfinder 2e Core Rules Engine (Phase 1)", () => {
       expect(res.details).toContain("ACERTO CRÍTICO");
     });
 
-    it("bloqueio com escudo mitiga dano pela dureza", () => {
+    it("bloqueio com escudo mitiga dano pela dureza informada", () => {
       const res = resolvePf2eAttack({
         rawDamage: 12,
         reaction: "block",
@@ -242,10 +242,26 @@ describe("Pathfinder 2e Core Rules Engine (Phase 1)", () => {
         vigor: 14, // mod +2
         level: 2,
         isPhysical: true,
+        shieldHardness: 5,
       });
       expect(res.hit).toBe(true);
-      expect(res.blocked).toBe(5); // max(5, mod 2 + lv 2 = 4) -> 5
+      expect(res.blocked).toBe(5); // dureza informada explicitamente
       expect(res.damageTaken).toBe(7); // 12 - 5 = 7
+    });
+
+    it("bloqueio sem dureza informada não mitiga dano", () => {
+      const res = resolvePf2eAttack({
+        rawDamage: 12,
+        reaction: "block",
+        attackRoll: 18,
+        defenseValue: 15,
+        vigor: 14,
+        level: 2,
+        isPhysical: true,
+      });
+      expect(res.hit).toBe(true);
+      expect(res.blocked).toBe(0);
+      expect(res.damageTaken).toBe(12);
     });
   });
 });

@@ -41,3 +41,16 @@ export function listGameSystems(): Array<{ id: string; name: string; description
     description: sys.description,
   }));
 }
+
+/**
+ * Traduz o motor de regras da campanha (`campaigns.rules_engine`) no sistema registrado.
+ * Motores sem sistema próprio no registry continuam no Libmork, que é o comportamento atual.
+ */
+export function getGameSystemForRulesEngine(rulesEngine?: string | null): GameSystem {
+  switch (rulesEngine) {
+    case "pf2e":
+      return getGameSystem("pf2e");
+    default:
+      return getGameSystem("libmork");
+  }
+}

@@ -5,32 +5,63 @@
 import { z } from "zod";
 import { ATTRIBUTES, ATTRIBUTE_BASE_VALUE, ATTRIBUTE_FREE_POINTS } from "@/lib/utils/constants";
 
+const attributeValueSchema = z.number().int().min(1).max(30);
+
 /**
- * Schema de atributos do personagem.
+ * Schema de atributos do personagem no padrão Libmork.
  * Base: 8 pontos em cada atributo + 10 pontos livres (D-17, Issue #14)
  */
-export const attributesSchema = z.object({
-  forca: z.number().int().min(1).max(30),
-  destreza: z.number().int().min(1).max(30),
-  vigor: z.number().int().min(1).max(30),
-  inteligencia: z.number().int().min(1).max(30),
-  empatia: z.number().int().min(1).max(30),
-  sorte: z.number().int().min(1).max(30),
-});
+export const libmorkAttributesSchema = z
+  .object({
+    forca: attributeValueSchema,
+    destreza: attributeValueSchema,
+    vigor: attributeValueSchema,
+    inteligencia: attributeValueSchema,
+    empatia: attributeValueSchema,
+    sorte: attributeValueSchema,
+  })
+  .strict();
 
-/** Normalizes persisted legacy characters that predate the luck attribute. */
-export function normalizeAttributes(
-  attributes: Partial<Record<(typeof ATTRIBUTES)[number], number>>,
-): Record<(typeof ATTRIBUTES)[number], number> {
-  return {
-    forca: attributes.forca ?? ATTRIBUTE_BASE_VALUE,
-    destreza: attributes.destreza ?? ATTRIBUTE_BASE_VALUE,
-    vigor: attributes.vigor ?? ATTRIBUTE_BASE_VALUE,
-    inteligencia: attributes.inteligencia ?? ATTRIBUTE_BASE_VALUE,
-    empatia: attributes.empatia ?? ATTRIBUTE_BASE_VALUE,
-    sorte: attributes.sorte ?? ATTRIBUTE_BASE_VALUE,
-  };
+/**
+ * Schema de atributos do personagem no padrão canônico do Pathfinder 2e.
+ * Fichas PF2e usam boosts (sem orçamento de pontos), por isso não há validação de soma.
+ */
+export const pf2eAttributesSchema = z
+  .object({
+    strength: attributeValueSchema,
+    dexterity: attributeValueSchema,
+    constitution: attributeValueSchema,
+    intelligence: attributeValueSchema,
+    wisdom: attributeValueSchema,
+    charisma: attributeValueSchema,
+  })
+  .strict();
+
+/**
+ * Atributos aceitos: as seis chaves do Libmork OU as seis chaves canônicas do PF2e.
+ * As duas formas nunca podem ser misturadas e chaves desconhecidas são rejeitadas.
+ */
+export const attributesSchema = z.union([libmorkAttributesSchema, pf2eAttributesSchema]);
+
+export type LibmorkAttributes = z.infer<typeof libmorkAttributesSchema>;
+export type Pf2eAttributes = z.infer<typeof pf2eAttributesSchema>;
+
+/** Indica se o mapa de atributos usa as chaves do Libmork (e não as canônicas do PF2e). */
+export function isLibmorkAttributes(
+  attributes: LibmorkAttributes | Pf2eAttributes,
+): attributes is LibmorkAttributes {
+  return "forca" in attributes;
 }
+
+/** Indica se o mapa de atributos usa as chaves canônicas do Pathfinder 2e. */
+export function isPf2eAttributes(
+  attributes: LibmorkAttributes | Pf2eAttributes,
+): attributes is Pf2eAttributes {
+  return "strength" in attributes;
+}
+
+/** Total de atributos na criação Libmork: 6×8 + 10 = 58 (D-17, Issue #14). */
+const LIBMORK_CREATION_TOTAL = ATTRIBUTES.length * ATTRIBUTE_BASE_VALUE + ATTRIBUTE_FREE_POINTS;
 
 /** Schema JSONB para a carteira de moedas do personagem (Issue #35). */
 export const coinsSchema = z
@@ -77,16 +108,17 @@ export const createCharacterSchema = z
   })
   .refine(
     (data) => {
-      // Validar soma de atributos na criação (se fornecidos)
-      if (data.attributes) {
-        const sum = Object.values(data.attributes).reduce((acc, val) => acc + val, 0);
-        const expectedSum = ATTRIBUTES.length * ATTRIBUTE_BASE_VALUE + ATTRIBUTE_FREE_POINTS;
-        return sum === expectedSum;
+      // Validar soma de atributos na criação (se fornecidos).
+      // Fichas PF2e usam boosts e não têm orçamento de pontos — a soma não se aplica.
+      const attributes = data.attributes;
+      if (!attributes || !isLibmorkAttributes(attributes)) {
+        return true;
       }
-      return true;
+      const sum = ATTRIBUTES.reduce((acc, attr) => acc + attributes[attr], 0);
+      return sum === LIBMORK_CREATION_TOTAL;
     },
     {
-      message: `A soma dos atributos deve ser ${ATTRIBUTES.length * ATTRIBUTE_BASE_VALUE + ATTRIBUTE_FREE_POINTS}`,
+      message: `A soma dos atributos deve ser ${LIBMORK_CREATION_TOTAL}`,
     },
   );
 

@@ -21,6 +21,7 @@ import {
   getDerivedStats,
   getHeritageHitPointsMax,
   getActiveHeritageBonuses,
+  normalizeAttributeMap,
   transitionRaceHeritageAttributes,
 } from "@/lib/engine/attributes";
 import { eq, sql } from "drizzle-orm";
@@ -157,13 +158,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const finalAttributes = attributes || {
-      forca: 8,
-      destreza: 8,
-      vigor: 8,
-      inteligencia: 8,
-      empatia: 8,
-    };
+    // Aceita tanto as chaves do Libmork quanto as canônicas do Pathfinder 2e,
+    // persistindo sempre no formato do Libmork usado pelo motor de regras.
+    const finalAttributes = normalizeAttributeMap(attributes ?? {});
     const effectiveAttributes = transitionRaceHeritageAttributes(
       finalAttributes,
       {},

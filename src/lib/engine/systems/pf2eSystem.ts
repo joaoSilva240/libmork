@@ -10,6 +10,7 @@ import type {
   TestResolutionResult,
   PhoenixRebirthResult,
   AttributeMap,
+  DefenseValueOptions,
 } from "../types";
 import { normalizeAttributeMap } from "../attributes";
 import {
@@ -70,12 +71,24 @@ export class Pf2eSystem implements GameSystem {
     };
   }
 
-  /** Defesa / CA estática com Destreza */
-  getDefenseValue(destreza: number): number {
+  /**
+   * Defesa / CA estática (Pathfinder 2e).
+   * 10 + Destreza (com limite da armadura) + Proficiência TEML no nível informado
+   * + bônus de item + escudo levantado.
+   * Sem `level`/`options`, mantém o padrão Treinado nível 1 (retrocompatível).
+   */
+  getDefenseValue(destreza: number, level?: number, options?: DefenseValueOptions): number {
     const dexMod = this.getModifier(destreza);
     return calculatePf2eAc({
       dexterityMod: dexMod,
-      armorProficiencyBonus: getPf2eProficiencyBonus("trained", 1),
+      armorProficiencyBonus: getPf2eProficiencyBonus(
+        options?.armorProficiency ?? "trained",
+        level ?? 1,
+      ),
+      itemBonus: options?.itemBonus,
+      maxDexBonus: options?.maxDexBonus,
+      shieldRaised: options?.shieldRaised,
+      shieldBonus: options?.shieldBonus,
     });
   }
 
@@ -117,6 +130,7 @@ export class Pf2eSystem implements GameSystem {
       success: res.success,
       total: res.total,
       details: res.details,
+      degree: res.degree,
     };
   }
 

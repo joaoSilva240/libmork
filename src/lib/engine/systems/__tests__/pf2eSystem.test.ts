@@ -74,6 +74,29 @@ describe("Pf2eSystem — GameSystem Implementation", () => {
     randomSpy.mockRestore();
   });
 
+  it("expõe o grau de sucesso estruturado na resolução de testes", () => {
+    const randomSpy = vi.spyOn(Math, "random").mockReturnValue(0.7); // d20 -> 15
+    const res = pf2eSystem.resolveTest("d20_mod", 2, 12);
+    expect(res.degree).toBe("success");
+    randomSpy.mockRestore();
+  });
+
+  it("expõe critical_success quando o natural 20 eleva o grau", () => {
+    const randomSpy = vi.spyOn(Math, "random").mockReturnValue(0.999); // d20 -> 20
+    const res = pf2eSystem.resolveTest("d20_mod", 5, 20);
+    expect(res.degree).toBe("critical_success");
+    expect(res.success).toBe(true);
+    randomSpy.mockRestore();
+  });
+
+  it("expõe critical_failure quando o natural 1 rebaixa o grau", () => {
+    const randomSpy = vi.spyOn(Math, "random").mockReturnValue(0); // d20 -> 1
+    const res = pf2eSystem.resolveTest("d20_mod", 0, 20);
+    expect(res.degree).toBe("critical_failure");
+    expect(res.success).toBe(false);
+    randomSpy.mockRestore();
+  });
+
   it("executa resolveAttack dobrando dano no acerto crítico", () => {
     const res = pf2eSystem.resolveAttack({
       rawDamage: 8,

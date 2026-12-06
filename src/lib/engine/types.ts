@@ -4,6 +4,7 @@
 
 import type { DefenseReaction } from "./combat";
 import type { AttributeMap, getDerivedStats } from "./attributes";
+import type { Pf2eDegreeOfSuccess, Pf2eProficiencyRank } from "@/lib/utils/constants";
 
 export type { AttributeMap };
 export type DerivedStats = ReturnType<typeof getDerivedStats>;
@@ -16,6 +17,22 @@ export interface AttackResolutionParams {
   vigor: number;
   level: number;
   isPhysical: boolean;
+  /** Dado natural (d20) do ataque. Quando presente, habilita upgrade/downgrade por natural 20/1. */
+  naturalRoll?: number;
+  /** Dureza do escudo usado na mitigação do bloqueio (Shield Block). Ausente = sem mitigação. */
+  shieldHardness?: number;
+}
+
+/**
+ * Opções de cálculo da defesa/CA (Pathfinder 2e).
+ * Todos os campos são opcionais para manter compatibilidade com as chamadas de 1 argumento.
+ */
+export interface DefenseValueOptions {
+  armorProficiency?: Pf2eProficiencyRank;
+  itemBonus?: number;
+  maxDexBonus?: number | null;
+  shieldRaised?: boolean;
+  shieldBonus?: number;
 }
 
 export interface AttackResolutionResult {
@@ -29,6 +46,8 @@ export interface TestResolutionResult {
   success: boolean;
   total: number;
   details: string;
+  /** Grau de sucesso estruturado; presente apenas nos sistemas que operam com graus (PF2e). */
+  degree?: Pf2eDegreeOfSuccess;
 }
 
 export interface PhoenixRebirthResult {
@@ -54,8 +73,8 @@ export interface GameSystem {
   /** Cálculo de status derivados */
   getDerivedStats(attributes: AttributeMap, level: number): DerivedStats;
 
-  /** Defesa estática para esquiva */
-  getDefenseValue(destreza: number): number;
+  /** Defesa estática para esquiva (CA no PF2e) */
+  getDefenseValue(destreza: number, level?: number, options?: DefenseValueOptions): number;
 
   /** Mitigação de dano em bloqueio */
   getBlockValue(vigor: number, level: number): number;

@@ -201,34 +201,49 @@ export function calculatePf2eSave(params: {
 /**
  * Resolve ataque em Pathfinder 2e compatível com a interface do Libmork.
  * Em acerto crítico (critical_success), o dano total é dobrado.
+ *
+ * - Quando `naturalRoll` é informado, o grau de sucesso segue `resolvePf2eDegreeOfSuccess`
+ *   (total vs CA + natural 20 sobe um degrau / natural 1 desce um degrau).
+ *   Sem `naturalRoll`, o grau é calculado apenas pelo total (retrocompatível).
+ * - A mitigação do bloqueio usa exclusivamente `shieldHardness`; ausente = 0.
  */
 export function resolvePf2eAttack(
   params: AttackResolutionParams & { isAgile?: boolean; attackIndex?: number },
 ): AttackResolutionResult {
-  const { rawDamage, reaction, attackRoll, defenseValue, vigor, level } = params;
+  const { rawDamage, reaction, attackRoll, defenseValue, naturalRoll, shieldHardness } = params;
 
   // CD para acertar é a Defesa/CA do alvo
   const total = attackRoll; // no Libmork AttackResolutionParams, attackRoll já inclui rolagem + mod
-  let initialDegree: Pf2eDegreeOfSuccess;
-  if (total >= defenseValue + 10) {
-    initialDegree = "critical_success";
-  } else if (total >= defenseValue) {
-    initialDegree = "success";
-  } else if (total > defenseValue - 10) {
-    initialDegree = "failure";
+
+  let degree: Pf2eDegreeOfSuccess;
+  if (typeof naturalRoll === "number" && Number.isFinite(naturalRoll)) {
+    // O modificador é derivado do total já somado: total = dado natural + modificador
+    degree = resolvePf2eDegreeOfSuccess({
+      roll: naturalRoll,
+      modifier: total - naturalRoll,
+      dc: defenseValue,
+    }).degree;
   } else {
-    initialDegree = "critical_failure";
+    if (total >= defenseValue + 10) {
+      degree = "critical_success";
+    } else if (total >= defenseValue) {
+      degree = "success";
+    } else if (total > defenseValue - 10) {
+      degree = "failure";
+    } else {
+      degree = "critical_failure";
+    }
   }
 
-  const isHit = initialDegree === "success" || initialDegree === "critical_success";
-  const isCritical = initialDegree === "critical_success";
+  const isHit = degree === "success" || degree === "critical_success";
+  const isCritical = degree === "critical_success";
 
   if (!isHit) {
     return {
       hit: false,
       damageTaken: 0,
       blocked: 0,
-      details: `Ataque ${total} vs CA ${defenseValue} — Erro (${initialDegree === "critical_failure" ? "Falha Crítica" : "Falha"})`,
+      details: `Ataque ${total} vs CA ${defenseValue} — Erro (${degree === "critical_failure" ? "Falha Crítica" : "Falha"})`,
     };
   }
 
@@ -248,8 +263,8 @@ export function resolvePf2eAttack(
   }
 
   // Bloqueio com Escudo (Shield Block)
-  // Reduz dano pelo valor de dureza/mitigação
-  const hardness = Math.max(5, getPf2eModifier(vigor) + level);
+  // Reduz dano pelo valor de dureza do escudo informado pelo sistema; ausente = sem mitigação
+  const hardness = Math.max(0, shieldHardness ?? 0);
   const blocked = Math.min(effectiveDamage, hardness);
   const damageTaken = Math.max(0, effectiveDamage - blocked);
 
