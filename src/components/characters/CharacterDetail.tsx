@@ -1480,7 +1480,7 @@ export function CharacterDetail() {
 
         {/* TAB 4: CONFIGURAÇÕES */}
         {activeTab === "settings" && (
-          <div className="space-y-4 animate-in fade-in duration-200 flex-1 flex flex-col justify-end">
+          <div className="space-y-3 animate-in fade-in duration-200 flex-1 flex flex-col">
             <div className="rounded-2xl border border-gray-800 bg-gray-900 p-4 space-y-4 shadow-sm">
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-300">
                 Gerenciamento da Ficha
@@ -1506,27 +1506,42 @@ export function CharacterDetail() {
               </div>
 
               {/* Upload de Foto */}
-              <div className="border-b border-gray-800 pb-4">
-                <p className="mb-2 text-xs font-medium text-gray-400">Imagem do Personagem</p>
-                <ImageUpload
-                  characterId={character.id}
-                  currentImageUrl={character.imageUrl}
-                  characterName={character.name}
-                  onUploaded={(imageUrl) =>
-                    setCharacter((prev) => (prev ? { ...prev, imageUrl } : prev))
-                  }
-                />
-              </div>
+              <details className="rounded-xl border border-secondary-border bg-secondary-card p-3">
+                <summary className="cursor-pointer py-2 text-sm font-semibold text-secondary-pure">
+                  Avatar
+                </summary>
+                <div className="mt-3 space-y-3">
+                  <p className="mb-2 text-xs font-medium text-gray-400">Imagem do Personagem</p>
+                  <ImageUpload
+                    characterId={character.id}
+                    currentImageUrl={character.imageUrl}
+                    characterName={character.name}
+                    onUploaded={(imageUrl) =>
+                      setCharacter((prev) => (prev ? { ...prev, imageUrl } : prev))
+                    }
+                  />
+                </div>
+              </details>
 
               {/* Links Públicos de Compartilhamento */}
-              <div className="border-b border-gray-800 pb-4">
-                <ShareLink characterId={character.id} />
-              </div>
+              <details className="rounded-xl border border-secondary-border bg-secondary-card p-3">
+                <summary className="cursor-pointer py-2 text-sm font-semibold text-secondary-pure">
+                  Compartilhar
+                </summary>
+                <div className="mt-3 space-y-3">
+                  <ShareLink characterId={character.id} />
+                </div>
+              </details>
 
               {/* Associação de Etiquetas NFC */}
-              <div className="border-b border-gray-800 pb-4">
-                <NfcManager characterId={character.id} />
-              </div>
+              <details className="rounded-xl border border-secondary-border bg-secondary-card p-3">
+                <summary className="cursor-pointer py-2 text-sm font-semibold text-secondary-pure">
+                  NFC
+                </summary>
+                <div className="mt-3 space-y-3">
+                  <NfcManager characterId={character.id} />
+                </div>
+              </details>
 
               {/* Exclusão do Personagem */}
               <div className="pt-2">

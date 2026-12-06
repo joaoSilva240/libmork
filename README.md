@@ -229,3 +229,16 @@ da migration `0031_player_notifications.sql`.
 Para aplicar somente as migrations de notificações (0030 e 0031), preservando os
 outros dados do banco, execute `npm run db:apply-session-push`. O comando pode ser
 executado novamente e confirma que o banco conectado é `libmork`.
+
+### Imagens da ficha off
+
+O cabeçalho da ficha off reúne edição de nome, biografia, avatar e banner, além
+de compartilhamento. Avatar e banner aceitam links HTTP/HTTPS ou upload JPG,
+PNG e WEBP. Para habilitar o campo de banner antes de iniciar esta versão:
+
+```bash
+npm run db:apply-character-banner
+```
+
+O comando aplica somente `0032_character_banner.sql`, adicionando uma coluna
+opcional sem apagar dados. Exige `DATABASE_URL` apontando para o banco `libmork`.

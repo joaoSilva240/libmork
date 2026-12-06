@@ -5,15 +5,7 @@
 // =============================================================================
 
 import React, { useState } from "react";
-import {
-  Check,
-  Moon,
-  Palette,
-  RotateCcw,
-  SlidersHorizontal,
-  Sparkles,
-  Sun,
-} from "lucide-react";
+import { Check, Moon, Palette, RotateCcw, SlidersHorizontal, Sparkles, Sun } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
 import {
   AVAILABLE_FONTS,
@@ -65,7 +57,7 @@ export function ThemeConfigPanel({
     .filter((t) => (filterMode === "all" ? true : t.mode === filterMode));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* ======================================================================= */}
       {/* NAVEGAÇÃO DE SUB-ABAS (LADO A LADO)                                      */}
       {/* ======================================================================= */}
@@ -106,17 +98,14 @@ export function ThemeConfigPanel({
       {/* SUB-ABA 1: TEMAS & TIPOGRAFIA UNIFICADOS                                */}
       {/* ======================================================================= */}
       {normalizedSubTab === "themes_colors" && (
-        <div className="space-y-8">
+        <div className="space-y-4">
           {/* Seção 1: Temas Calibrados com Preview do Próprio Tema */}
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-accent-hover">
-                  Temas Calibrados AAA ({filteredPresets.length})
+                  Tema
                 </h4>
-                <p className="text-xs text-secondary-muted">
-                  Paletas calibradas em contraste AAA com preview direto das cores.
-                </p>
               </div>
 
               <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
@@ -330,236 +319,258 @@ export function ThemeConfigPanel({
           </div>
 
           {/* Seção 2: Tipografia e Fontes do Sistema */}
-          <div className="space-y-6 border-t border-secondary-border pt-6">
-            <div>
-            <div className="flex items-center justify-between mb-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-accent-hover">
-                Presets Tipográficos Oficiais
-              </h4>
-              <span className="text-[11px] text-secondary-muted">
-                {Object.keys(FONT_PRESETS).length} combinações curadas para RPG e leitura AAA
-              </span>
-            </div>
+          <details className="rounded-xl border border-secondary-border bg-secondary-card p-3">
+            <summary className="cursor-pointer py-2 text-sm font-semibold text-secondary-pure">
+              Tipografia
+            </summary>
+            <div className="mt-3 space-y-3">
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-accent-hover">
+                    Combinações
+                  </h4>
+                  <span className="text-[11px] text-secondary-muted">
+                    {Object.keys(FONT_PRESETS).length} combinações curadas para RPG e leitura AAA
+                  </span>
+                </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {Object.values(FONT_PRESETS).map((p) => {
-                const isSelected = theme.fonts.presetId === p.id;
-                const headingDef = AVAILABLE_FONTS[p.headingId];
-                const bodyDef = AVAILABLE_FONTS[p.bodyId];
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {Object.values(FONT_PRESETS).map((p) => {
+                    const isSelected = theme.fonts.presetId === p.id;
+                    const headingDef = AVAILABLE_FONTS[p.headingId];
+                    const bodyDef = AVAILABLE_FONTS[p.bodyId];
 
-                return (
-                  <div
-                    key={p.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setFontPreset(p.id as FontPresetId)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setFontPreset(p.id as FontPresetId);
-                      }
-                    }}
-                    className={`cursor-pointer rounded-xl border p-4 transition-all select-none flex flex-col justify-between ${
-                      isSelected
-                        ? "border-accent bg-accent/15 ring-2 ring-accent shadow-md"
-                        : "border-secondary-border bg-secondary-card hover:border-accent/50 hover:bg-secondary-card/90"
-                    }`}
-                  >
-                    {/* Top Header do Card: Tag + Status de Ativação */}
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        {p.tag && (
-                          <span className="text-[10px] px-2 py-0.5 rounded-md bg-dominant-deep border border-secondary-border text-secondary-muted font-medium">
-                            {p.tag}
-                          </span>
-                        )}
-                        {headingDef?.origin === "local" && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 font-mono">
-                            Local
-                          </span>
-                        )}
-                        {headingDef?.origin === "google" && !p.headingId.startsWith("cinzel") && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/20 font-mono">
-                            Google Fonts
-                          </span>
-                        )}
-                      </div>
-
-                      {isSelected ? (
-                        <span className="flex items-center gap-1 text-[10px] font-bold text-accent-hover bg-accent/20 px-2 py-0.5 rounded-full border border-accent/40">
-                          <span className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse" />{" "}
-                          Ativo
-                        </span>
-                      ) : (
-                        <span className="text-[10px] text-secondary-muted hover:text-secondary-pure">
-                          Aplicar
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Preview Direto das Fontes Ofertadas */}
-                    <div className="my-2 p-3 rounded-lg bg-dominant-deep/80 border border-secondary-border/70 shadow-inner">
-                      {/* Título com a fonte do cabeçalho do preset */}
+                    return (
                       <div
-                        className="text-base font-bold text-secondary-pure leading-tight mb-1.5 truncate"
-                        style={{ fontFamily: headingDef?.css }}
-                        title={p.label}
+                        key={p.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setFontPreset(p.id as FontPresetId)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setFontPreset(p.id as FontPresetId);
+                          }
+                        }}
+                        className={`cursor-pointer rounded-xl border p-4 transition-all select-none flex flex-col justify-between ${
+                          isSelected
+                            ? "border-accent bg-accent/15 ring-2 ring-accent shadow-md"
+                            : "border-secondary-border bg-secondary-card hover:border-accent/50 hover:bg-secondary-card/90"
+                        }`}
                       >
-                        {p.label}
-                      </div>
+                        {/* Top Header do Card: Tag + Status de Ativação */}
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {p.tag && (
+                              <span className="text-[10px] px-2 py-0.5 rounded-md bg-dominant-deep border border-secondary-border text-secondary-muted font-medium">
+                                {p.tag}
+                              </span>
+                            )}
+                            {headingDef?.origin === "local" && (
+                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 font-mono">
+                                Local
+                              </span>
+                            )}
+                            {headingDef?.origin === "google" &&
+                              !p.headingId.startsWith("cinzel") && (
+                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/20 font-mono">
+                                  Google Fonts
+                                </span>
+                              )}
+                          </div>
 
-                      {/* Descrição com a fonte do corpo do preset */}
-                      <p
-                        className="text-xs text-secondary-muted line-clamp-2 leading-relaxed"
-                        style={{ fontFamily: bodyDef?.css }}
+                          {isSelected ? (
+                            <span className="flex items-center gap-1 text-[10px] font-bold text-accent-hover bg-accent/20 px-2 py-0.5 rounded-full border border-accent/40">
+                              <span className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse" />{" "}
+                              Ativo
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-secondary-muted hover:text-secondary-pure">
+                              Aplicar
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Preview Direto das Fontes Ofertadas */}
+                        <div className="my-2 p-3 rounded-lg bg-dominant-deep/80 border border-secondary-border/70 shadow-inner">
+                          {/* Título com a fonte do cabeçalho do preset */}
+                          <div
+                            className="text-base font-bold text-secondary-pure leading-tight mb-1.5 truncate"
+                            style={{ fontFamily: headingDef?.css }}
+                            title={p.label}
+                          >
+                            {p.label}
+                          </div>
+
+                          {/* Descrição com a fonte do corpo do preset */}
+                          <p
+                            className="text-xs text-secondary-muted line-clamp-2 leading-relaxed"
+                            style={{ fontFamily: bodyDef?.css }}
+                          >
+                            {p.description}
+                          </p>
+                        </div>
+
+                        {/* Rodapé com identificação das fontes utilizadas */}
+                        <div className="text-[10px] text-secondary-muted flex items-center justify-between border-t border-secondary-border/50 pt-2 mt-auto">
+                          <div className="flex items-center gap-1 truncate max-w-[65%]">
+                            <span className="text-secondary-offwhite font-semibold">Títulos:</span>
+                            <span
+                              className="text-accent-hover font-medium truncate"
+                              style={{ fontFamily: headingDef?.css }}
+                            >
+                              {headingDef?.label.split(" (")[0]}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1 truncate max-w-[35%] justify-end">
+                            <span className="text-secondary-offwhite font-semibold">Corpo:</span>
+                            <span
+                              className="text-secondary-pure font-medium truncate"
+                              style={{ fontFamily: bodyDef?.css }}
+                            >
+                              {bodyDef?.label.split(" (")[0]}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <details className="rounded-xl border border-secondary-border bg-secondary-card p-3">
+                <summary className="cursor-pointer py-2 text-sm font-semibold text-secondary-pure">
+                  Fontes avançadas
+                </summary>
+                <div className="mt-3 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-secondary-border pb-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-accent-hover">
+                      Fontes
+                    </h4>
+                    <span className="text-[11px] text-secondary-muted"></span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-secondary-offwhite mb-1.5">
+                        Títulos
+                      </label>
+                      <select
+                        value={theme.fonts.headingId}
+                        onChange={(e) =>
+                          setFonts(e.target.value as FontFamilyId, theme.fonts.bodyId)
+                        }
+                        className="w-full rounded-lg border border-secondary-border bg-dominant-deep px-3 py-2 text-xs text-secondary-pure outline-none focus:ring-2 focus:ring-accent"
                       >
-                        {p.description}
-                      </p>
+                        <optgroup label="⚔️ Clássicas de RPG & D&D (Locais)">
+                          {Object.values(AVAILABLE_FONTS)
+                            .filter((f) => f.origin === "local")
+                            .map((font) => (
+                              <option key={font.id} value={font.id}>
+                                {font.label}
+                              </option>
+                            ))}
+                        </optgroup>
+
+                        <optgroup label="📜 Temáticas de RPG & Fantasia (Google Fonts)">
+                          {Object.values(AVAILABLE_FONTS)
+                            .filter((f) => f.origin === "google" && !f.id.startsWith("cinzel"))
+                            .map((font) => (
+                              <option key={font.id} value={font.id}>
+                                {font.label}
+                              </option>
+                            ))}
+                        </optgroup>
+
+                        <optgroup label="✨ Universais do Sistema">
+                          {Object.values(AVAILABLE_FONTS)
+                            .filter((f) => f.origin === "system" || f.id.startsWith("cinzel"))
+                            .map((font) => (
+                              <option key={font.id} value={font.id}>
+                                {font.label}
+                              </option>
+                            ))}
+                        </optgroup>
+                      </select>
                     </div>
 
-                    {/* Rodapé com identificação das fontes utilizadas */}
-                    <div className="text-[10px] text-secondary-muted flex items-center justify-between border-t border-secondary-border/50 pt-2 mt-auto">
-                      <div className="flex items-center gap-1 truncate max-w-[65%]">
-                        <span className="text-secondary-offwhite font-semibold">Títulos:</span>
-                        <span
-                          className="text-accent-hover font-medium truncate"
-                          style={{ fontFamily: headingDef?.css }}
-                        >
-                          {headingDef?.label.split(" (")[0]}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1 truncate max-w-[35%] justify-end">
-                        <span className="text-secondary-offwhite font-semibold">Corpo:</span>
-                        <span
-                          className="text-secondary-pure font-medium truncate"
-                          style={{ fontFamily: bodyDef?.css }}
-                        >
-                          {bodyDef?.label.split(" (")[0]}
-                        </span>
-                      </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-secondary-offwhite mb-1.5">
+                        Fonte para Corpo de Texto (descrições, tabelas, leitura)
+                      </label>
+                      <select
+                        value={theme.fonts.bodyId}
+                        onChange={(e) =>
+                          setFonts(theme.fonts.headingId, e.target.value as FontFamilyId)
+                        }
+                        className="w-full rounded-lg border border-secondary-border bg-dominant-deep px-3 py-2 text-xs text-secondary-pure outline-none focus:ring-2 focus:ring-accent"
+                      >
+                        <optgroup label="⚔️ Clássicas de RPG & D&D (Locais)">
+                          {Object.values(AVAILABLE_FONTS)
+                            .filter((f) => f.origin === "local" && !f.headingOnly)
+                            .map((font) => (
+                              <option key={font.id} value={font.id}>
+                                {font.label}
+                              </option>
+                            ))}
+                        </optgroup>
+
+                        <optgroup label="📜 Temáticas de RPG & Fantasia (Google Fonts)">
+                          {Object.values(AVAILABLE_FONTS)
+                            .filter(
+                              (f) =>
+                                f.origin === "google" &&
+                                !f.id.startsWith("cinzel") &&
+                                !f.headingOnly,
+                            )
+                            .map((font) => (
+                              <option key={font.id} value={font.id}>
+                                {font.label}
+                              </option>
+                            ))}
+                        </optgroup>
+
+                        <optgroup label="✨ Universais do Sistema">
+                          {Object.values(AVAILABLE_FONTS)
+                            .filter(
+                              (f) =>
+                                (f.origin === "system" || f.id.startsWith("cinzel")) &&
+                                !f.headingOnly,
+                            )
+                            .map((font) => (
+                              <option key={font.id} value={font.id}>
+                                {font.label}
+                              </option>
+                            ))}
+                        </optgroup>
+                      </select>
                     </div>
                   </div>
-                );
-              })}
+
+                  {/* Amostrador Tipográfico Interativo */}
+                  <div className="rounded-lg border border-secondary-border bg-dominant-deep p-3.5 space-y-2">
+                    <span className="text-[10px] font-mono text-accent-hover uppercase tracking-wider block">
+                      Amostra da Tipografia Ativa
+                    </span>
+                    <div
+                      className="text-base font-bold text-secondary-pure transition-all"
+                      style={{ fontFamily: theme.fonts.heading }}
+                    >
+                      Títulos & Ações: A Masmorra do Olho Tirano (D&D 5e / OSR)
+                    </div>
+                    <div
+                      className="text-xs text-secondary-muted leading-relaxed transition-all"
+                      style={{ fontFamily: theme.fonts.body }}
+                    >
+                      Corpo & Leitura: “Nas profundezas da cripta esquecida, os glifos sussurram
+                      segredos esquecidos pelos deuses. Role 1d20 + modificador de Sabedoria para
+                      decifrar a inscrição rúnica.”
+                    </div>
+                  </div>
+                </div>
+              </details>
             </div>
-          </div>
-
-          <div className="rounded-xl border border-secondary-border bg-secondary-card p-4 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-secondary-border pb-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-accent-hover">
-                Seleção Manual de Fontes do Sistema
-              </h4>
-              <span className="text-[11px] text-secondary-muted">
-                Inclui fontes da pasta local (D&D/Vecna), Google Fonts temáticas e do sistema
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-secondary-offwhite mb-1.5">
-                  Fonte para Títulos (h1, h2, h3, botões de ação)
-                </label>
-                <select
-                  value={theme.fonts.headingId}
-                  onChange={(e) => setFonts(e.target.value as FontFamilyId, theme.fonts.bodyId)}
-                  className="w-full rounded-lg border border-secondary-border bg-dominant-deep px-3 py-2 text-xs text-secondary-pure outline-none focus:ring-2 focus:ring-accent"
-                >
-                  <optgroup label="⚔️ Clássicas de RPG & D&D (Locais)">
-                    {Object.values(AVAILABLE_FONTS)
-                      .filter((f) => f.origin === "local")
-                      .map((font) => (
-                        <option key={font.id} value={font.id}>
-                          {font.label}
-                        </option>
-                      ))}
-                  </optgroup>
-
-                  <optgroup label="📜 Temáticas de RPG & Fantasia (Google Fonts)">
-                    {Object.values(AVAILABLE_FONTS)
-                      .filter((f) => f.origin === "google" && !f.id.startsWith("cinzel"))
-                      .map((font) => (
-                        <option key={font.id} value={font.id}>
-                          {font.label}
-                        </option>
-                      ))}
-                  </optgroup>
-
-                  <optgroup label="✨ Universais do Sistema">
-                    {Object.values(AVAILABLE_FONTS)
-                      .filter((f) => f.origin === "system" || f.id.startsWith("cinzel"))
-                      .map((font) => (
-                        <option key={font.id} value={font.id}>
-                          {font.label}
-                        </option>
-                      ))}
-                  </optgroup>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-secondary-offwhite mb-1.5">
-                  Fonte para Corpo de Texto (descrições, tabelas, leitura)
-                </label>
-                <select
-                  value={theme.fonts.bodyId}
-                  onChange={(e) => setFonts(theme.fonts.headingId, e.target.value as FontFamilyId)}
-                  className="w-full rounded-lg border border-secondary-border bg-dominant-deep px-3 py-2 text-xs text-secondary-pure outline-none focus:ring-2 focus:ring-accent"
-                >
-                  <optgroup label="⚔️ Clássicas de RPG & D&D (Locais)">
-                    {Object.values(AVAILABLE_FONTS)
-                      .filter((f) => f.origin === "local" && !f.headingOnly)
-                      .map((font) => (
-                        <option key={font.id} value={font.id}>
-                          {font.label}
-                        </option>
-                      ))}
-                  </optgroup>
-
-                  <optgroup label="📜 Temáticas de RPG & Fantasia (Google Fonts)">
-                    {Object.values(AVAILABLE_FONTS)
-                      .filter((f) => f.origin === "google" && !f.id.startsWith("cinzel") && !f.headingOnly)
-                      .map((font) => (
-                        <option key={font.id} value={font.id}>
-                          {font.label}
-                        </option>
-                      ))}
-                  </optgroup>
-
-                  <optgroup label="✨ Universais do Sistema">
-                    {Object.values(AVAILABLE_FONTS)
-                      .filter((f) => (f.origin === "system" || f.id.startsWith("cinzel")) && !f.headingOnly)
-                      .map((font) => (
-                        <option key={font.id} value={font.id}>
-                          {font.label}
-                        </option>
-                      ))}
-                  </optgroup>
-                </select>
-              </div>
-            </div>
-
-            {/* Amostrador Tipográfico Interativo */}
-            <div className="rounded-lg border border-secondary-border bg-dominant-deep p-3.5 space-y-2">
-              <span className="text-[10px] font-mono text-accent-hover uppercase tracking-wider block">
-                Amostra da Tipografia Ativa
-              </span>
-              <div
-                className="text-base font-bold text-secondary-pure transition-all"
-                style={{ fontFamily: theme.fonts.heading }}
-              >
-                Títulos & Ações: A Masmorra do Olho Tirano (D&D 5e / OSR)
-              </div>
-              <div
-                className="text-xs text-secondary-muted leading-relaxed transition-all"
-                style={{ fontFamily: theme.fonts.body }}
-              >
-                Corpo & Leitura: “Nas profundezas da cripta esquecida, os glifos sussurram segredos
-                esquecidos pelos deuses. Role 1d20 + modificador de Sabedoria para decifrar a
-                inscrição rúnica.”
-              </div>
-            </div>
-          </div>
-        </div>
+          </details>
         </div>
       )}
 
@@ -567,17 +578,14 @@ export function ThemeConfigPanel({
       {/* SUB-ABA 2: DETALHES DA UI (BORDAS, TEXTOS E ÍCONES)                     */}
       {/* ======================================================================= */}
       {normalizedSubTab === "ui_details" && (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* Seção 1: Arredondamento das Bordas */}
-          <div className="rounded-xl border border-secondary-border bg-secondary-card p-5 space-y-4">
+          <div className="rounded-xl border border-secondary-border bg-secondary-card p-3 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-secondary-border pb-3">
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-accent-hover">
-                  Arredondamento das Bordas (Border Radius)
+                  Bordas
                 </h4>
-                <p className="text-xs text-secondary-muted">
-                  Defina o estilo visual das quinas em botões, cards, painéis e caixas modais.
-                </p>
               </div>
               <span className="text-[11px] font-mono text-secondary-offwhite bg-dominant-deep px-2 py-0.5 rounded border border-secondary-border">
                 Ativo: {theme.ui?.borderRadius || DEFAULT_UI_DETAILS.borderRadius}
@@ -622,14 +630,11 @@ export function ThemeConfigPanel({
           {/* Seção 2: Tamanho dos Textos & Ícones */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Tamanho dos Textos */}
-            <div className="rounded-xl border border-secondary-border bg-secondary-card p-5 space-y-4">
+            <div className="rounded-xl border border-secondary-border bg-secondary-card p-3 space-y-3">
               <div className="border-b border-secondary-border pb-2">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-accent-hover">
                   Escala de Tamanho dos Textos
                 </h4>
-                <p className="text-xs text-secondary-muted">
-                  Ajuste a densidade tipográfica global da aplicação para maior conforto de leitura.
-                </p>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
@@ -665,14 +670,11 @@ export function ThemeConfigPanel({
             </div>
 
             {/* Tamanho dos Ícones */}
-            <div className="rounded-xl border border-secondary-border bg-secondary-card p-5 space-y-4">
+            <div className="rounded-xl border border-secondary-border bg-secondary-card p-3 space-y-3">
               <div className="border-b border-secondary-border pb-2">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-accent-hover">
                   Tamanho dos Ícones
                 </h4>
-                <p className="text-xs text-secondary-muted">
-                  Dimensione os símbolos e glifos visuais da interface (dados, botões e ações).
-                </p>
               </div>
 
               <div className="grid grid-cols-3 gap-2.5">

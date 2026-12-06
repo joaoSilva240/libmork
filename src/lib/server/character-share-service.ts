@@ -30,6 +30,7 @@ export type CharacterHub = {
   isOwner: boolean;
   name: string;
   imageUrl: string | null;
+  bannerUrl?: string | null;
   description: string | null;
   level: number;
   xp: number;
@@ -47,6 +48,7 @@ export type CharacterHub = {
 export type PublicOffSessionSheet = {
   name: string;
   imageUrl: string | null;
+  bannerUrl?: string | null;
   description: string | null;
   level: number;
   xp: number;
@@ -58,6 +60,7 @@ export type AcquirePreview = {
   characterId: string;
   name: string;
   imageUrl: string | null;
+  bannerUrl?: string | null;
   description: string | null;
   level: number;
   xp: number;
@@ -168,6 +171,7 @@ export async function getCharacterHub(
     isOwner: viewerId === character.ownerId,
     name: character.name,
     imageUrl: character.imageUrl,
+    bannerUrl: character.bannerUrl,
     description: character.description ?? null,
     level: character.level,
     xp: character.xp,
@@ -210,6 +214,7 @@ export async function getPublicOffSession(token: string): Promise<PublicOffSessi
   return {
     name: character.name,
     imageUrl: character.imageUrl,
+    bannerUrl: character.bannerUrl,
     description: character.description ?? null,
     level: character.level,
     xp: character.xp,
@@ -261,6 +266,7 @@ export async function getAcquirePreview(token: string, viewerId: string): Promis
     characterId: character.id,
     name: character.name,
     imageUrl: character.imageUrl,
+    bannerUrl: character.bannerUrl,
     description: character.description ?? null,
     level: character.level,
     xp: character.xp,
@@ -283,6 +289,7 @@ export function buildCloneValues(source: typeof characters.$inferSelect, newOwne
     activeHeritages: source.activeHeritages,
     name: source.name,
     imageUrl: source.imageUrl,
+    bannerUrl: source.bannerUrl,
     description: source.description,
     hitPointsMax: source.hitPointsMax,
     hitPointsCurrent: source.hitPointsMax,

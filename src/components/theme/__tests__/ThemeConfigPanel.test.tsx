@@ -29,8 +29,11 @@ describe("ThemeConfigPanel (src/components/theme/ThemeConfigPanel.tsx)", () => {
     expect(screen.getByRole("button", { name: /Temas & Tipografia/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Tipografia & Fontes/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Detalhes/i })).toBeInTheDocument();
-    expect(screen.getByText(/Temas Calibrados AAA/i)).toBeInTheDocument();
-    expect(screen.getByText("Presets Tipográficos Oficiais")).toBeInTheDocument();
+    expect(screen.getByText(/^Tema$/i)).toBeInTheDocument();
+    const typography = screen.getByText("Tipografia", { selector: "summary" });
+    expect(typography.closest("details")).not.toHaveAttribute("open");
+    fireEvent.click(typography);
+    expect(screen.getByText("Combinações")).toBeInTheDocument();
   });
 
   it("switches to light mode when clicking 'Claro'", () => {
@@ -86,8 +89,8 @@ describe("ThemeConfigPanel (src/components/theme/ThemeConfigPanel.tsx)", () => {
   it("renders typography presets and individual font selects directly in the unified 'Temas & Tipografia' tab", () => {
     renderWithProvider();
 
-    expect(screen.getByText("Presets Tipográficos Oficiais")).toBeInTheDocument();
-    expect(screen.getByText("Seleção Manual de Fontes do Sistema")).toBeInTheDocument();
+    expect(screen.getByText("Combinações")).toBeInTheDocument();
+    expect(screen.getByText("Fontes")).toBeInTheDocument();
 
     // Escolhe preset de fontes
     const grimorioPreset = screen.getByText("Grimório de Fantasia");
@@ -97,6 +100,10 @@ describe("ThemeConfigPanel (src/components/theme/ThemeConfigPanel.tsx)", () => {
     expect(stored.fonts.presetId).toBe("grimorio");
 
     // Seleciona fonte de títulos manualmente
+    for (const label of ["Tipografia", "Fontes avançadas"]) {
+      const summary = screen.getByText(label, { selector: "summary" });
+      if (!summary.closest("details")?.open) fireEvent.click(summary);
+    }
     const selects = screen.getAllByRole("combobox");
     const headingSelect = selects[0];
     fireEvent.change(headingSelect, { target: { value: "sans" } });
@@ -119,6 +126,10 @@ describe("ThemeConfigPanel (src/components/theme/ThemeConfigPanel.tsx)", () => {
     expect(stored.fonts.bodyId).toBe("optima");
 
     // Seleciona fonte do Google Fonts (MedievalSharp) manualmente
+    for (const label of ["Tipografia", "Fontes avançadas"]) {
+      const summary = screen.getByText(label, { selector: "summary" });
+      if (!summary.closest("details")?.open) fireEvent.click(summary);
+    }
     const selects = screen.getAllByRole("combobox");
     const headingSelect = selects[0];
     fireEvent.change(headingSelect, { target: { value: "medievalsharp" } });
@@ -146,6 +157,10 @@ describe("ThemeConfigPanel (src/components/theme/ThemeConfigPanel.tsx)", () => {
   it("restricts headingOnly fonts like Overseer to the Heading select and excludes them from Body select", () => {
     renderWithProvider();
 
+    for (const label of ["Tipografia", "Fontes avançadas"]) {
+      const summary = screen.getByText(label, { selector: "summary" });
+      if (!summary.closest("details")?.open) fireEvent.click(summary);
+    }
     const selects = screen.getAllByRole("combobox");
     const headingSelect = selects[0];
     const bodySelect = selects[1];
@@ -192,7 +207,7 @@ describe("ThemeConfigPanel (src/components/theme/ThemeConfigPanel.tsx)", () => {
     const uiTabButton = screen.getByRole("button", { name: /Detalhes da UI/i });
     fireEvent.click(uiTabButton);
 
-    expect(screen.getByText("Arredondamento das Bordas (Border Radius)")).toBeInTheDocument();
+    expect(screen.getByText("Bordas")).toBeInTheDocument();
     expect(screen.getByText("Escala de Tamanho dos Textos")).toBeInTheDocument();
     expect(screen.getByText("Tamanho dos Ícones")).toBeInTheDocument();
 

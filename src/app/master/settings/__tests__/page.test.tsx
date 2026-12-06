@@ -101,7 +101,7 @@ describe("MasterSettingsPage (/master/settings)", () => {
     render(<MasterSettingsPage />);
 
     // Alterna para a aba de Tela do Mestre & Módulos
-    fireEvent.click(screen.getByRole("tab", { name: /Tela do Mestre & Módulos/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /Escudo/i }));
 
     expect(
       screen.getByText("Inteligência Artificial & Tradução da Biblioteca"),
