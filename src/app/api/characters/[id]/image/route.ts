@@ -42,6 +42,9 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
 
     const formData = await request.formData();
     const file = formData.get("image");
+    const target = formData.get("target") ?? "avatar";
+    if (target !== "avatar" && target !== "banner")
+      return NextResponse.json({ success: false, error: "Destino inválido" }, { status: 400 });
 
     if (!(file instanceof File)) {
       return NextResponse.json(
@@ -62,7 +65,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
 
     const [updatedCharacter] = await db
       .update(characters)
-      .set({ imageUrl, updatedAt: new Date() })
+      .set({
+        ...(target === "banner" ? { bannerUrl: imageUrl } : { imageUrl }),
+        updatedAt: new Date(),
+      })
       .where(eq(characters.id, id))
       .returning();
 

@@ -138,6 +138,7 @@ export const characters = pgTable(
     raceId: uuid("race_id").references(() => rpgRaces.id, { onDelete: "set null" }),
     activeHeritages: jsonb("active_heritages").$type<string[]>().notNull().default([]),
     name: varchar("name", { length: 100 }).notNull(),
+    bannerUrl: varchar("banner_url", { length: 500 }),
     imageUrl: varchar("image_url", { length: 500 }),
     description: text("description"),
     hitPointsMax: integer("hit_points_max").notNull().default(15),

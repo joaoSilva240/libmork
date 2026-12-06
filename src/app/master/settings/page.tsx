@@ -18,16 +18,13 @@ export default function MasterSettingsPage() {
   return (
     <div className="flex flex-col h-full max-w-7xl mx-auto w-full pb-16 overflow-y-auto min-h-0 pr-2">
       {/* Cabeçalho da Página */}
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-secondary-pure mb-2">Configurações do Mestre</h1>
-        <p className="text-sm text-secondary-muted">
-          Gerencie a identidade visual da aplicação e as preferências globais da mesa e do escudo.
-        </p>
+      <div className="mb-3">
+        <h1 className="text-xl font-bold text-secondary-pure mb-2">Configurações do Mestre</h1>
       </div>
 
       {/* Navegação entre Abas de Configuração */}
       <div
-        className="flex flex-wrap items-center gap-2 border-b border-secondary-border mb-6"
+        className="flex flex-wrap items-center gap-2 border-b border-secondary-border mb-3"
         role="tablist"
       >
         <button
@@ -41,7 +38,7 @@ export default function MasterSettingsPage() {
               : "border-transparent text-secondary-muted hover:text-secondary-pure"
           }`}
         >
-          <span>🎨</span> Tema e Aparência
+          <span>🎨</span> Aparência
         </button>
 
         <button
@@ -55,7 +52,7 @@ export default function MasterSettingsPage() {
               : "border-transparent text-secondary-muted hover:text-secondary-pure"
           }`}
         >
-          <span>🛡️</span> Tela do Mestre & Módulos
+          <span>🛡️</span> Escudo
         </button>
 
         <button
@@ -69,7 +66,7 @@ export default function MasterSettingsPage() {
               : "border-transparent text-secondary-muted hover:text-secondary-pure"
           }`}
         >
-          <span>✨</span> Animações e Efeitos
+          <span>✨</span> Efeitos
         </button>
 
         <button
@@ -87,7 +84,7 @@ export default function MasterSettingsPage() {
         </button>
       </div>
 
-      {/* Painel 1: Tema e Aparência (Cores, Contraste AAA, Modo Claro/Escuro, Fontes) */}
+      {/* Painel 1: Aparência (Cores, Contraste AAA, Modo Claro/Escuro, Fontes) */}
       <div className={activeTab === "theme" ? "block" : "hidden"} role="tabpanel">
         <ThemeConfigPanel />
       </div>
@@ -107,9 +104,7 @@ export default function MasterSettingsPage() {
             <h2 className="text-lg font-semibold text-secondary-pure mb-3">
               Preferências de Visibilidade
             </h2>
-            <p className="text-xs text-secondary-muted mb-4">
-              As alterações são salvas automaticamente e aplicadas a todas as campanhas.
-            </p>
+
             <MasterScreenConfigPanel
               config={config}
               onUpdate={updateConfig}

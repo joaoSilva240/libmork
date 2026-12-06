@@ -135,7 +135,20 @@ export const updateCharacterSchema = z
     classId: z.string().uuid().optional().nullable(),
     raceId: z.string().uuid().optional().nullable(),
     activeHeritages: z.array(z.string()).max(2, "Máximo de 2 heranças ativas").optional(),
-    imageUrl: z.string().url().optional().nullable(),
+    bannerUrl: z
+      .string()
+      .url()
+      .max(500)
+      .refine((url) => /^https?:\/\//.test(url), "Use um link HTTP ou HTTPS")
+      .optional()
+      .nullable(),
+    imageUrl: z
+      .string()
+      .url()
+      .max(500)
+      .refine((url) => /^https?:\/\//.test(url), "Use um link HTTP ou HTTPS")
+      .optional()
+      .nullable(),
     attributes: attributesSchema.optional(),
     hitPointsCurrent: z.number().int().min(0).optional(),
     manaPointsCurrent: z.number().int().min(0).optional(),
