@@ -111,6 +111,18 @@ describe("SessionInviteFeed", () => {
     expect(screen.queryByTestId("apply-interest-button")).not.toBeInTheDocument();
   });
 
+  it("fecha o detalhe antes de abrir a candidatura com campos interativos", async () => {
+    feedResponses = [{ success: true, data: { items: [baseSession], page: 1, hasMore: false } }];
+    renderFeed();
+    fireEvent.click(await screen.findByTestId("session-invite-s-1"));
+    fireEvent.click(await screen.findByTestId("apply-interest-button"));
+    await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(1));
+    fireEvent.click(screen.getByTestId("apply-day-2026-12-01"));
+    fireEvent.click(screen.getByTestId("apply-all-day"));
+    fireEvent.change(screen.getByTestId("apply-time-start"), { target: { value: "19:00" } });
+    expect(screen.getByTestId("apply-time-start")).toHaveValue("19:00");
+  });
+
   it("feed vazio mostra estado próprio", async () => {
     feedResponses = [{ success: true, data: { items: [], page: 1, hasMore: false } }];
     renderFeed();

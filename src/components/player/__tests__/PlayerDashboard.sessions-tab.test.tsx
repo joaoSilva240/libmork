@@ -147,12 +147,11 @@ describe("PlayerDashboard — sub-aba Sessões (Issue #63)", () => {
 
     await waitFor(() => expect(screen.getByTestId("campaigns-view-campanhas")).toBeInTheDocument());
     expect(screen.getByTestId("campaigns-view-sessions")).toBeInTheDocument();
+    expect(await screen.findByTestId("mock-invite-feed")).toBeInTheDocument();
+    expect(screen.getByTestId("campaigns-view-sessions")).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByTestId("campaigns-view-campanhas"));
     expect(screen.getByText("Strahd")).toBeInTheDocument();
     expect(screen.queryByTestId("mock-invite-feed")).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId("campaigns-view-sessions"));
-    expect(await screen.findByTestId("mock-invite-feed")).toBeInTheDocument();
-    expect(screen.queryByText("Strahd")).not.toBeInTheDocument();
   });
 
   it("candidatura no feed emite sendSessionApply e mostra toast", async () => {

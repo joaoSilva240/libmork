@@ -220,3 +220,12 @@ npx web-push generate-vapid-keys
 Defina `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` no ambiente do servidor. A coluna de lembrete e a tabela de inscrições são criadas por `npm run db:push` (ou pela migration `drizzle/0030_session_push_notifications.sql`). O servidor Node verifica sessões confirmadas a cada 30 segundos e envia o lembrete aos jogadores aceitos.
 
 No celular, ative a opção em **Jogador → Configurações**. No iOS 16.4 ou superior, o Libmork precisa estar instalado na Tela de Início para receber Web Push.
+
+O sino no cabeçalho do jogador reúne a configuração de push e as últimas 100
+notificações recebidas. São registrados avisos de novas sessões, início de sessão
+e XP distribuído pelo mestre ao personagem. O histórico começa após a aplicação
+da migration `0031_player_notifications.sql`.
+
+Para aplicar somente as migrations de notificações (0030 e 0031), preservando os
+outros dados do banco, execute `npm run db:apply-session-push`. O comando pode ser
+executado novamente e confirma que o banco conectado é `libmork`.

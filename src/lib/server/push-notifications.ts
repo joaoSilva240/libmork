@@ -7,6 +7,7 @@ import {
   characterCampaigns,
   characters,
   pushSubscriptions,
+  playerNotifications,
   sessionCandidates,
 } from "@/lib/db/schema";
 import { logger } from "@/lib/logger";
@@ -29,8 +30,17 @@ function configureVapid() {
   return true;
 }
 
-async function sendToUsers(userIds: string[], payload: PushPayload) {
-  if (!userIds.length || !configureVapid()) return;
+export async function sendToUsers(userIds: string[], payload: PushPayload) {
+  if (!userIds.length) return;
+  await db.insert(playerNotifications).values(
+    [...new Set(userIds)].map((userId) => ({
+      userId,
+      title: payload.title,
+      body: payload.body,
+      url: payload.url,
+    })),
+  );
+  if (!configureVapid()) return;
   const subscriptions = await db
     .select()
     .from(pushSubscriptions)
@@ -62,7 +72,6 @@ async function sendToUsers(userIds: string[], payload: PushPayload) {
 
 /** Notify the approved players of a campaign when its invitation is published. */
 export async function notifyNewSession(sessionId: string) {
-  if (!vapidConfigured()) return;
   const [session] = await db
     .select({
       id: campaignSessions.id,
@@ -167,5 +176,24 @@ export async function dispatchDueSessionReminders(now = new Date()) {
         .where(eq(campaignSessions.id, session.id));
       logger.error({ err: error, sessionId: session.id }, "Falha ao enviar lembrete da sessão");
     }
+  }
+}
+
+export async function notifyCharacterXp(
+  userId: string,
+  characterId: string,
+  name: string,
+  amount: number,
+  url = `/player/characters/${characterId}/sheet`,
+) {
+  try {
+    await sendToUsers([userId], {
+      title: "XP recebido",
+      body: `${name} recebeu ${amount} XP.`,
+      url,
+      tag: `xp-${characterId}`,
+    });
+  } catch (error) {
+    logger.error({ err: error, characterId }, "Falha ao notificar XP recebido");
   }
 }

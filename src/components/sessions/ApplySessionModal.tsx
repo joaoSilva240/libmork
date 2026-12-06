@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/client/csrf";
 import React, { useEffect, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -86,7 +87,7 @@ export function ApplySessionModal({ session, isOpen, onClose, onApplied }: Apply
 
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/sessions/${session.id}/candidates`, {
+      const res = await apiFetch(`/api/sessions/${session.id}/candidates`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

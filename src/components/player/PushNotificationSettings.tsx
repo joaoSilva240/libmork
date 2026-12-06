@@ -92,10 +92,10 @@ export function PushNotificationSettings() {
             {settings?.enabled ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}
           </span>
           <div>
-            <h2 className="font-semibold text-secondary-pure">Notificações de sessões</h2>
+            <h2 className="font-semibold text-secondary-pure">Notificações</h2>
             <p className="mt-1 text-sm text-secondary-muted">
               Receba avisos quando uma sessão da sua campanha for lançada e quando uma sessão
-              confirmada começar.
+              confirmada começar e quando seu personagem receber XP.
             </p>
           </div>
         </div>

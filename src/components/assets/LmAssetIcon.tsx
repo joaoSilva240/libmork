@@ -19,7 +19,11 @@ export function LmAssetIcon({ name, size = 24, className, title }: LmAssetIconBa
   const classes = className ? `lm-asset-icon ${className}` : "lm-asset-icon";
 
   return (
-    <span role={title ? "img" : undefined} aria-label={title}>
+    <span
+      className={name.startsWith("atributos/") ? "attribute-symbol" : undefined}
+      role={title ? "img" : undefined}
+      aria-label={title}
+    >
       <img
         src={`${base}/branco.png`}
         alt=""

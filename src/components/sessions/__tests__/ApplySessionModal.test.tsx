@@ -30,6 +30,7 @@ const mockSession: SessionSummary = {
 let postSpy = vi.fn();
 
 function stubFetch() {
+  document.cookie = "libmork_csrf=test-token; path=/";
   postSpy = vi.fn();
   vi.stubGlobal(
     "fetch",
@@ -78,6 +79,7 @@ describe("ApplySessionModal", () => {
     fireEvent.click(screen.getByTestId("apply-submit"));
 
     await waitFor(() => expect(postSpy).toHaveBeenCalled());
+    expect(new Headers(postSpy.mock.calls[0][1].headers).get("x-csrf-token")).toBe("test-token");
     const [url, init] = postSpy.mock.calls[0];
     expect(url).toBe("/api/sessions/s-1/candidates");
     expect(JSON.parse(init.body as string)).toEqual({
@@ -99,6 +101,7 @@ describe("ApplySessionModal", () => {
     fireEvent.click(screen.getByTestId("apply-submit"));
 
     await waitFor(() => expect(postSpy).toHaveBeenCalled());
+    expect(new Headers(postSpy.mock.calls[0][1].headers).get("x-csrf-token")).toBe("test-token");
     const body = JSON.parse(postSpy.mock.calls[0][1].body as string);
     expect(body.availableDays).toEqual(["2026-12-01"]);
     expect(body.preferredStart).toBeUndefined();
@@ -120,6 +123,7 @@ describe("ApplySessionModal", () => {
     fireEvent.click(screen.getByTestId("apply-submit"));
 
     await waitFor(() => expect(postSpy).toHaveBeenCalled());
+    expect(new Headers(postSpy.mock.calls[0][1].headers).get("x-csrf-token")).toBe("test-token");
     expect(JSON.parse(postSpy.mock.calls[0][1].body as string).characterId).toBeNull();
   });
 });

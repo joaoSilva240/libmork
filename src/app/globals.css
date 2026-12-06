@@ -1280,3 +1280,20 @@ svg.lucide,
 [data-theme-mode="light"] .lm-asset-icon--dark {
   display: none;
 }
+
+@media (max-width: 767px) {
+  .mobile-nav-icon {
+    zoom: 2;
+  }
+  .attribute-symbol {
+    display: inline-flex;
+    zoom: 2;
+  }
+  nav[aria-label="Navegação principal"] > div {
+    max-width: 100%;
+    padding-inline: 0.25rem;
+  }
+  nav[aria-label="Navegação principal"] button {
+    padding-inline: 0.4rem;
+  }
+}

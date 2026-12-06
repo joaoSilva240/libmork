@@ -1,3 +1,4 @@
+import { notifyCharacterXp } from "./push-notifications";
 // =============================================================================
 // Libmork — Ações de Sessão do Escudo do Mestre (RF-035, RF-049, RF-050)
 // =============================================================================
@@ -322,6 +323,9 @@ export async function applyCharacterUpdate(
     await db.update(characters).set(setFields).where(eq(characters.id, characterId));
   }
 
+  if (input.xpDelta && input.xpDelta > 0)
+    await notifyCharacterXp(character.ownerId, characterId, character.name, input.xpDelta);
+
   const [refreshed] = await db
     .select()
     .from(characters)
@@ -343,9 +347,7 @@ export async function applyFalloutCharacterUpdate(
   const [character] = await db
     .select()
     .from(falloutCharacters)
-    .where(
-      and(eq(falloutCharacters.id, characterId), eq(falloutCharacters.campaignId, campaignId)),
-    )
+    .where(and(eq(falloutCharacters.id, characterId), eq(falloutCharacters.campaignId, campaignId)))
     .limit(1);
 
   if (!character) {
@@ -353,7 +355,10 @@ export async function applyFalloutCharacterUpdate(
   }
 
   if (input.conditionsAdd?.some((id) => !isFalloutConditionId(id))) {
-    return { error: "Condição inválida para o sistema Fallout 2d20" as const, status: 400 as const };
+    return {
+      error: "Condição inválida para o sistema Fallout 2d20" as const,
+      status: 400 as const,
+    };
   }
 
   const logs: unknown[] = [];
@@ -436,7 +441,7 @@ export async function applyFalloutCharacterUpdate(
   }
 
   const currentConditions = Array.isArray((character as { conditions?: unknown }).conditions)
-    ? [...((character as { conditions: string[] }).conditions)]
+    ? [...(character as { conditions: string[] }).conditions]
     : [];
   let nextConditions = [...currentConditions];
   let conditionsChanged = false;
@@ -507,6 +512,15 @@ export async function applyFalloutCharacterUpdate(
       );
   }
 
+  if (input.xpDelta && input.xpDelta > 0)
+    await notifyCharacterXp(
+      character.ownerId,
+      characterId,
+      character.name,
+      input.xpDelta,
+      "/player",
+    );
+
   const [refreshed] = await db
     .select()
     .from(falloutCharacters)
@@ -515,7 +529,7 @@ export async function applyFalloutCharacterUpdate(
 
   const finalRow = refreshed ?? character;
   const finalConditions = Array.isArray((finalRow as { conditions?: unknown }).conditions)
-    ? ((finalRow as { conditions: string[] }).conditions)
+    ? (finalRow as { conditions: string[] }).conditions
     : nextConditions;
 
   return {

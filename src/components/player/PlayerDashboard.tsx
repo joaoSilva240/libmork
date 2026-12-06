@@ -11,7 +11,7 @@ import { CharacterCard } from "@/components/characters/CharacterCard";
 import { MissingHabitantCard } from "@/components/systems/missing/MissingHabitantCard";
 import { MissingHabitantSheet } from "@/components/systems/missing/MissingHabitantSheet";
 import { PipBoySheet } from "@/components/systems/fallout";
-import { LogoutButton } from "@/components/auth/LogoutButton";
+import { NotificationCenter } from "./NotificationCenter";
 import { Spinner, Button } from "@/components/ui";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { ToastContainer } from "@/components/ui/Toast";
@@ -27,7 +27,6 @@ import { CalendarDays, Radiation, Palette, SlidersHorizontal } from "lucide-reac
 import { PlayerCommunityHub } from "@/components/sessions/PlayerCommunityHub";
 import { SessionInviteFeed } from "@/components/sessions/SessionInviteFeed";
 import { Dice3DSettingsPanel } from "@/components/dice/Dice3DSettingsPanel";
-import { PushNotificationSettings } from "@/components/player/PushNotificationSettings";
 import { MotionSettingsPanel } from "@/components/motion/MotionSettingsPanel";
 import { WealthManager, type WealthData } from "@/components/player/WealthManager";
 import { generateUUID } from "@/lib/utils/uuid";
@@ -72,7 +71,7 @@ export function PlayerDashboard() {
   const [activeTab, setActiveTab] = useState<
     "characters" | "campaigns" | "community" | "wealth" | "settings"
   >("characters");
-  const [campaignsView, setCampaignsView] = useState<"campanhas" | "sessoes">("campanhas");
+  const [campaignsView, setCampaignsView] = useState<"campanhas" | "sessoes">("sessoes");
   const [hasNewInvites, setHasNewInvites] = useState(false);
   const [communityFullscreen, setCommunityFullscreen] = useState(false);
   const [viewMode, setViewMode] = useState<"gallery" | "list">("gallery");
@@ -659,7 +658,7 @@ export function PlayerDashboard() {
               <h1 className="text-xl font-bold text-secondary-pure">{displayName}</h1>
               <p className="text-xs text-secondary-muted">Gerencie seus heróis e campanhas</p>
             </div>
-            <LogoutButton />
+            <NotificationCenter />
           </div>
 
           {activeTab === "settings" && (
@@ -908,21 +907,6 @@ export function PlayerDashboard() {
               <button
                 type="button"
                 role="tab"
-                aria-selected={campaignsView === "campanhas"}
-                data-testid="campaigns-view-campanhas"
-                onClick={() => setCampaignsView("campanhas")}
-                className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  campaignsView === "campanhas"
-                    ? "bg-accent text-white shadow-sm ring-1 ring-accent"
-                    : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
-                }`}
-              >
-                <LmDiceIcon className="h-4 w-4" />
-                Minhas Campanhas
-              </button>
-              <button
-                type="button"
-                role="tab"
                 aria-selected={campaignsView === "sessoes"}
                 data-testid="campaigns-view-sessions"
                 onClick={() => {
@@ -940,6 +924,21 @@ export function PlayerDashboard() {
                 {hasNewInvites && campaignsView !== "sessoes" && (
                   <span className="h-2 w-2 rounded-full bg-accent-vibrant" />
                 )}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={campaignsView === "campanhas"}
+                data-testid="campaigns-view-campanhas"
+                onClick={() => setCampaignsView("campanhas")}
+                className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  campaignsView === "campanhas"
+                    ? "bg-accent text-white shadow-sm ring-1 ring-accent"
+                    : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
+                }`}
+              >
+                <LmDiceIcon className="h-4 w-4" />
+                Minhas Campanhas
               </button>
             </div>
 
@@ -1175,7 +1174,6 @@ export function PlayerDashboard() {
 
         {activeTab === "settings" && (
           <div className="motion-page space-y-6 pb-24">
-            <PushNotificationSettings />
             <ThemeConfigPanel
               activeSubTab={settingsSubTab}
               onSubTabChange={setSettingsSubTab}

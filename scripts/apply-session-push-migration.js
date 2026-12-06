@@ -37,10 +37,14 @@ async function applyMigration() {
 
     stage = "aplicar migration de notificações";
     await client.query(fs.readFileSync(migrationPath, "utf8"));
+    await client.query(
+      fs.readFileSync(path.resolve(process.cwd(), "drizzle/0031_player_notifications.sql"), "utf8"),
+    );
 
     stage = "verificar objetos criados";
     const verification = await client.query(`
       SELECT
+        to_regclass('public.player_notifications') IS NOT NULL AS history_table,
         to_regclass('public.push_subscriptions') IS NOT NULL AS push_table,
         EXISTS (
           SELECT 1 FROM information_schema.columns
@@ -56,7 +60,12 @@ async function applyMigration() {
         ) AS reminder_claimed_at
     `);
     const result = verification.rows[0];
-    if (!result.push_table || !result.reminder_sent_at || !result.reminder_claimed_at) {
+    if (
+      !result.history_table ||
+      !result.push_table ||
+      !result.reminder_sent_at ||
+      !result.reminder_claimed_at
+    ) {
       throw new Error("A verificação não encontrou todos os objetos da migration.");
     }
 

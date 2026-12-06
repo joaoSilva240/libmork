@@ -114,7 +114,10 @@ export function SessionInviteFeed({ onApplied, initialSessionId }: SessionInvite
         <SessionInviteDetail
           session={selected}
           onClose={() => setSelected(null)}
-          onApply={(s) => setApplying(s)}
+          onApply={(s) => {
+            setSelected(null);
+            setApplying(s);
+          }}
         />
       )}
 
