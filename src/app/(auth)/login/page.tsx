@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { Input, Button, Form, Spinner } from "@/components/ui";
+import { LmEmblem } from "@/components/brand/LmEmblem";
 import { getSafeRedirect } from "@/lib/auth/redirect";
 import { useSocket } from "@/context/SocketContext";
 
@@ -198,6 +199,7 @@ function LoginForm() {
       <div className="w-full lg:w-1/2 flex items-center justify-center p-0 lg:p-12 bg-dominant-dark">
         <div className="max-w-md w-full space-y-6 bg-secondary-card p-8 rounded-xl border border-dominant-border shadow-xl lg:bg-transparent lg:p-0 lg:rounded-none lg:border-0 lg:shadow-none">
           <div>
+            <LmEmblem size={56} className="mx-auto mb-3 text-accent-primary" />
             <h1 className="text-3xl font-bold text-center text-secondary-pure">Login</h1>
             <p className="mt-2 text-center text-sm text-secondary-muted">
               Entre na sua conta do Libmork

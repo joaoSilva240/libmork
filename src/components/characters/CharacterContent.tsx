@@ -15,7 +15,8 @@ import { useSocket, DICE_ROLL_LOADING_DELAY } from "@/context/SocketContext";
 import { showDice3D } from "@/lib/dice3d";
 import { TargetSelectionModal } from "@/components/combat/TargetSelectionModal";
 import { Spinner } from "@/components/ui";
-import { SpellFilledIcon, InventoryFilledIcon } from "@/components/ui/Icons";
+import { SpellFilledIcon } from "@/components/ui/Icons";
+import { LmInventoryIcon } from "@/components/icons";
 import { ToastContainer } from "@/components/ui/Toast";
 import type { Character } from "@/types";
 import type { CombatSessionState, Combatant } from "@/lib/engine";
@@ -413,7 +414,7 @@ function ContentImageIcon({
   }
 
   if (type === "items") {
-    return <InventoryFilledIcon className={iconClassName || "h-8 w-8 shrink-0 text-amber-400"} />;
+    return <LmInventoryIcon className={iconClassName || "h-8 w-8 shrink-0 text-amber-400"} />;
   }
 
   if (type === "conditions") {

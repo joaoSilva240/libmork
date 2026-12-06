@@ -2,14 +2,12 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
-  Clapperboard,
   Coins,
   EyeOff,
   FileUp,
   Image as ImageIcon,
   Link,
   Loader2,
-  Map as MapIcon,
   Maximize2,
   Palette,
   Play,
@@ -20,6 +18,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { LmMapsIcon, LmScenesIcon } from "@/components/icons";
 import type { CampaignAsset } from "@/types";
 import { useSocket } from "@/context/SocketContext";
 
@@ -30,14 +29,17 @@ export interface MasterAssetsPanelProps {
   isCompact?: boolean;
 }
 
-const CATEGORIES: { value: string; label: string; icon: React.ComponentType<{ size?: number }> }[] =
-  [
-    { value: "handout", label: "Handout", icon: Scroll },
-    { value: "map", label: "Mapa", icon: MapIcon },
-    { value: "illustration", label: "Ilustração", icon: Palette },
-    { value: "scene", label: "Cena", icon: Clapperboard },
-    { value: "token", label: "Token", icon: Coins },
-  ];
+const CATEGORIES: {
+  value: string;
+  label: string;
+  icon: React.ComponentType<{ size?: number; className?: string }>;
+}[] = [
+  { value: "handout", label: "Handout", icon: Scroll },
+  { value: "map", label: "Mapa", icon: LmMapsIcon },
+  { value: "illustration", label: "Ilustração", icon: Palette },
+  { value: "scene", label: "Cena", icon: LmScenesIcon },
+  { value: "token", label: "Token", icon: Coins },
+];
 
 export function MasterAssetsPanel({
   campaignId,

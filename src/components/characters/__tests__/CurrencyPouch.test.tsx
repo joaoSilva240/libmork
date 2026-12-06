@@ -28,8 +28,15 @@ describe("CurrencyPouch", () => {
   it("renders all coin icons and balances", () => {
     renderPouch();
 
-    for (const icon of ["🟤", "⚪", "🟡", "🔷", "💎"]) {
-      expect(screen.getByText(icon)).toBeInTheDocument();
+    for (const coin of ["diamante", "platina", "ouro", "prata", "bronze"]) {
+      expect(
+        document.querySelector(`img[src='/assets/libmork/moedas/${coin}/branco.png']`),
+        coin,
+      ).not.toBeNull();
+      expect(
+        document.querySelector(`img[src='/assets/libmork/moedas/${coin}/preto.png']`),
+        coin,
+      ).not.toBeNull();
     }
     for (const amount of ["50", "10", "5", "2", "1"]) {
       expect(screen.getByText(amount)).toBeInTheDocument();
@@ -50,8 +57,9 @@ describe("CurrencyPouch", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Prata: 10" }));
 
-    expect(screen.getByText(/Moeda de origem: ⚪ Prata/)).toBeInTheDocument();
-    expect(screen.getByText(/saldo disponível: 10/)).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Moeda de origem:");
+    expect(dialog).toHaveTextContent("Prata · saldo disponível: 10");
     expect(screen.getByRole("combobox", { name: "Moeda de destino" })).toHaveValue("diamante");
   });
 

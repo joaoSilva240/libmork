@@ -11,6 +11,7 @@ export type ThemeName =
   | "amber-dark"
   | "sapphire-dark"
   | "vault-tec"
+  | "grimdark"
   | "high-contrast-dark"
   | "parchment-light"
   | "alabaster-light"
@@ -991,6 +992,48 @@ export const themes: Record<ThemeName, ThemeConfig> = {
       headingId: "overseer",
       bodyId: "sans",
       presetId: "vault-tec",
+    },
+  },
+
+  "grimdark": {
+    name: "grimdark",
+    label: "Monochrome Grimdark",
+    description: "Preto e pergaminho da prancha Monochrome Grimdark, com destaque em areia e bronze.",
+    mode: "dark",
+    badge: "Especial",
+    colors: {
+      dominant: {
+        pure: "#0B0B0B",
+        deep: "#0B0B0B",
+        dark: "#2E2E2E",
+        container: "#1A1A1A",
+        border: "#6B6B6B",
+      },
+      secondary: {
+        pure: "#F5F0E6",
+        offwhite: "#F5F0E6",
+        muted: "#A8A8A8",
+        border: "#6B6B6B",
+        card: "#1A1A1A",
+      },
+      accent: {
+        primary: "#D9C8A6",
+        vibrant: "#D9C8A6",
+        hover: "#B08A5A",
+        dark: "#B08A5A",
+        glow: "rgba(176, 138, 90, 0.22)",
+      },
+    },
+    fonts: {
+      heading: AVAILABLE_FONTS.cinzel.css,
+      body: AVAILABLE_FONTS.serif.css,
+      headingId: "cinzel",
+      bodyId: "serif",
+    },
+    ui: {
+      borderRadius: "sm",
+      textScale: "md",
+      iconScale: "md",
     },
   },
 

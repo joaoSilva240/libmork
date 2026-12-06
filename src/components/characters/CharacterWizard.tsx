@@ -25,6 +25,7 @@ import {
   useContentByTypeQuery,
   useRacesQuery,
 } from "@/hooks/queries/useMetadataQueries";
+import { LmAttributeIcon } from "@/components/assets";
 
 // =============================================================================
 // Types
@@ -1224,9 +1225,14 @@ function WizardStepAttributes({
               key={attr}
               className="flex items-center justify-between rounded-xl border border-gray-800 bg-gray-900 px-4 py-3"
             >
-              <div>
-                <span className="text-sm font-semibold text-white">{ATTRIBUTE_LABELS[attr]}</span>
-                <span className="ml-2 text-xs text-gray-400">mod {mod >= 0 ? `+${mod}` : mod}</span>
+              <div className="flex items-center gap-2.5">
+                <LmAttributeIcon attribute={attr} size={28} className="shrink-0" />
+                <div>
+                  <span className="text-sm font-semibold text-white">{ATTRIBUTE_LABELS[attr]}</span>
+                  <span className="ml-2 text-xs text-gray-400">
+                    mod {mod >= 0 ? `+${mod}` : mod}
+                  </span>
+                </div>
               </div>
 
               <div className="flex items-center gap-3">
@@ -1686,7 +1692,10 @@ function WizardStepReview({
               const mod = derived.modifiers[attr];
               return (
                 <div key={attr} className="flex justify-between border-b border-gray-800/50 py-1">
-                  <span className="text-gray-300">{ATTRIBUTE_LABELS[attr]}:</span>
+                  <span className="flex items-center gap-2 text-gray-300">
+                    <LmAttributeIcon attribute={attr} size={20} className="shrink-0" />
+                    {ATTRIBUTE_LABELS[attr]}:
+                  </span>
                   <span className="font-bold text-white">
                     {val} (mod {mod >= 0 ? `+${mod}` : mod})
                   </span>

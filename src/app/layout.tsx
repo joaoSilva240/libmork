@@ -115,6 +115,14 @@ const fontVariables = [
 export const metadata: Metadata = {
   title: "Libmork — Sistema de RPG de Mesa",
   description: "Aplicativo web de RPG de mesa com sistema de regras próprio",
+  manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/assets/libmork/brand/favicon.ico", sizes: "any" },
+      { url: "/assets/libmork/brand/favicon-512.png", type: "image/png", sizes: "512x512" },
+    ],
+    apple: [{ url: "/assets/libmork/brand/app-dark-512.png", type: "image/png", sizes: "512x512" }],
+  },
 };
 
 export default function RootLayout({

@@ -25,6 +25,7 @@
     "db:studio": "drizzle-kit studio",
     "prepare": "husky",
     "test": "vitest run",
+    "icons:generate": "node scripts/generate-lm-icons.mjs",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
   },

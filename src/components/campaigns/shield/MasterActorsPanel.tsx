@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
-import { UserCheck, Users } from "lucide-react";
+import { LmCharactersIcon, LmPlayersIcon } from "@/components/icons";
 import { CampaignInvites } from "@/components/campaigns/CampaignInvites";
 import { ShieldTabContainer, type ShieldTabDef } from "./ShieldTabContainer";
 
@@ -46,14 +46,14 @@ export function MasterActorsPanel({
     {
       id: "charactersNpcs",
       label: "Personagens & NPCs",
-      icon: Users,
+      icon: LmCharactersIcon,
       visible: showCharactersNpcs,
       content: renderInvites("npcs"),
     },
     {
       id: "players",
       label: "Jogadores Conectados",
-      icon: UserCheck,
+      icon: LmPlayersIcon,
       visible: showPlayers,
       content: renderInvites("players"),
     },

@@ -1,13 +1,17 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, type ComponentType } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { useDesktopClient } from "@/hooks/useDesktopClient";
-import { Dices, Library, Globe2, Settings, ChevronLeft, ChevronRight, Server } from "lucide-react";
+import { LmDiceIcon, LmSettingsIcon } from "@/components/icons";
+import { LmEmblem } from "@/components/brand/LmEmblem";
+import { Library, Globe2, ChevronLeft, ChevronRight, Server } from "lucide-react";
 
 const STORAGE_KEY = "libmork-master-sidebar-collapsed";
+
+type NavIcon = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 
 export function MasterSidebar() {
   const pathname = usePathname();
@@ -28,11 +32,11 @@ export function MasterSidebar() {
     });
   };
 
-  const navItems = [
+  const navItems: { label: string; href: string; Icon: NavIcon }[] = [
     {
       label: "Campanhas",
       href: "/master",
-      Icon: Dices,
+      Icon: LmDiceIcon,
     },
     {
       label: "Biblioteca",
@@ -47,7 +51,7 @@ export function MasterSidebar() {
     {
       label: "Configurações",
       href: "/master/settings",
-      Icon: Settings,
+      Icon: LmSettingsIcon,
     },
   ];
 
@@ -61,7 +65,10 @@ export function MasterSidebar() {
         {/* Top Header & Toggle Button */}
         <div className="flex items-center justify-between p-4 border-b border-dominant-border">
           {!isCollapsed && (
-            <span className="font-bold text-secondary-pure truncate">Área do Mestre</span>
+            <span className="flex min-w-0 items-center gap-2 font-bold text-secondary-pure">
+              <LmEmblem size={28} className="shrink-0 text-accent-primary" />
+              <span className="truncate">Área do Mestre</span>
+            </span>
           )}
           <button
             onClick={toggleCollapse}
@@ -98,7 +105,7 @@ export function MasterSidebar() {
               >
                 <Icon
                   className={`h-5 w-5 shrink-0 ${isActive ? "motion-pop" : ""}`}
-                  aria-hidden="true"
+                  aria-hidden={true}
                 />
                 {!isCollapsed && <span className="truncate">{item.label}</span>}
               </Link>

@@ -15,20 +15,15 @@ import { LogoutButton } from "@/components/auth/LogoutButton";
 import { Spinner, Button } from "@/components/ui";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { ToastContainer } from "@/components/ui/Toast";
+import { LmDiceIcon } from "@/components/icons";
 import {
-  CampaignsFilledIcon,
-  CharactersFilledIcon,
-  SettingsFilledIcon,
-  TreasuryIcon,
-} from "@/components/ui/Icons";
-import {
-  MessageSquare,
-  Dices,
-  CalendarDays,
-  Radiation,
-  Palette,
-  SlidersHorizontal,
-} from "lucide-react";
+  LmNavCampanhasIcon,
+  LmNavChatIcon,
+  LmNavConfiguracoesIcon,
+  LmNavMeusPersonagensIcon,
+  LmNavRiquezasIcon,
+} from "@/components/assets";
+import { CalendarDays, Radiation, Palette, SlidersHorizontal } from "lucide-react";
 import { PlayerCommunityHub } from "@/components/sessions/PlayerCommunityHub";
 import { SessionInviteFeed } from "@/components/sessions/SessionInviteFeed";
 import { Dice3DSettingsPanel } from "@/components/dice/Dice3DSettingsPanel";
@@ -922,7 +917,7 @@ export function PlayerDashboard() {
                     : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
                 }`}
               >
-                <Dices className="h-4 w-4" />
+                <LmDiceIcon className="h-4 w-4" />
                 Minhas Campanhas
               </button>
               <button
@@ -1208,27 +1203,27 @@ export function PlayerDashboard() {
               {
                 id: "characters",
                 label: "Meus Personagens",
-                icon: <CharactersFilledIcon className="h-6 w-6" />,
+                icon: <LmNavMeusPersonagensIcon className="h-6 w-6" />,
               },
               {
                 id: "campaigns",
                 label: "Campanhas",
-                icon: <CampaignsFilledIcon className="h-6 w-6" />,
+                icon: <LmNavCampanhasIcon className="h-6 w-6" />,
               },
               {
                 id: "community",
                 label: "Comunidade",
-                icon: <MessageSquare className="h-6 w-6" />,
+                icon: <LmNavChatIcon className="h-6 w-6" />,
               },
               {
                 id: "wealth",
                 label: "Tesouraria",
-                icon: <TreasuryIcon className="h-6 w-6" />,
+                icon: <LmNavRiquezasIcon className="h-6 w-6" />,
               },
               {
                 id: "settings",
                 label: "Configurações",
-                icon: <SettingsFilledIcon className="h-6 w-6" />,
+                icon: <LmNavConfiguracoesIcon className="h-6 w-6" />,
               },
             ]}
           />

@@ -28,14 +28,9 @@ import { generateUUID } from "@/lib/utils/uuid";
 import { Spinner } from "@/components/ui";
 import { CurrencyPouch } from "@/components/characters/CurrencyPouch";
 import type { CoinsBalance } from "@/lib/validators/character";
-import {
-  StatusFilledIcon,
-  SkillsFilledIcon,
-  InventoryFilledIcon,
-  SettingsFilledIcon,
-  ArrowLeftIcon,
-  LogOutIcon,
-} from "@/components/ui/Icons";
+import { StatusFilledIcon, SkillsFilledIcon, ArrowLeftIcon } from "@/components/ui/Icons";
+import { LmInventoryIcon, LmLogoutIcon, LmSettingsIcon } from "@/components/icons";
+import { LmAttributeIcon } from "@/components/assets";
 import { BottomNav } from "@/components/ui/BottomNav";
 import {
   useSocket,
@@ -67,15 +62,6 @@ const ATTRIBUTE_LABELS: Record<Attribute, string> = {
   inteligencia: "Inteligência",
   empatia: "Empatia",
   sorte: "Sorte",
-};
-
-const ATTRIBUTE_DINGS_LETTERS: Record<Attribute, string> = {
-  forca: "F",
-  destreza: "R",
-  vigor: "J",
-  inteligencia: "P",
-  empatia: "K",
-  sorte: "S",
 };
 
 export function CharacterDetail() {
@@ -1293,9 +1279,7 @@ export function CharacterDetail() {
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
-                        <span className="text-[1.575rem] font-dings leading-none">
-                          {ATTRIBUTE_DINGS_LETTERS[attr]}
-                        </span>
+                        <LmAttributeIcon attribute={attr} size={28} className="shrink-0" />
                         <span className="text-xs font-semibold text-secondary-pure">
                           {ATTRIBUTE_LABELS[attr]}
                         </span>
@@ -1553,7 +1537,7 @@ export function CharacterDetail() {
                   title="Voltar para a Frente do Jogador"
                   aria-label="Voltar para a Frente do Jogador"
                 >
-                  <LogOutIcon className="h-5 w-5 text-gray-300" />
+                  <LmLogoutIcon className="h-5 w-5 text-gray-300" />
                 </button>
                 <button
                   onClick={handleDelete}
@@ -1590,12 +1574,12 @@ export function CharacterDetail() {
           {
             id: "inventory",
             label: "Inventário",
-            icon: <InventoryFilledIcon className="h-6 w-6" />,
+            icon: <LmInventoryIcon className="h-6 w-6" />,
           },
           {
             id: "settings",
             label: "Configurações",
-            icon: <SettingsFilledIcon className="h-6 w-6" />,
+            icon: <LmSettingsIcon className="h-6 w-6" />,
           },
         ]}
       />
