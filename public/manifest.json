@@ -1,0 +1,35 @@
+{
+  "name": "Libmork",
+  "short_name": "Libmork",
+  "description": "Aplicativo web de RPG de mesa com sistema de regras próprio",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#0B0B0B",
+  "background_color": "#0B0B0B",
+  "icons": [
+    {
+      "src": "/assets/libmork/brand/app-dark-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/libmork/brand/app-light-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/libmork/brand/app-primary-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/libmork/brand/app-minimal-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

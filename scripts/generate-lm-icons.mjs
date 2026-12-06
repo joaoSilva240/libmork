@@ -3,7 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HEADER = "// Gerado por scripts/generate-lm-icons.mjs — não edite à mão.\n";
-const EXPECTED_VIEW_BOX = "0 0 128 128";
+const ICON_VIEW_BOX = "0 0 128 128";
+const EMBLEM_VIEW_BOX = "0 0 135 135";
 
 function pascalCase(name) {
   return name.charAt(0).toUpperCase() + name.slice(1);
@@ -13,8 +14,8 @@ function componentName(name) {
   return `Lm${pascalCase(name)}Icon`;
 }
 
-function readSymbol(iconsDir, name) {
-  const svg = readFileSync(path.join(iconsDir, `${name}.svg`), "utf8");
+function readSymbol(dir, name, expectedViewBox) {
+  const svg = readFileSync(path.join(dir, `${name}.svg`), "utf8");
   const viewBox = svg.match(/viewBox="([^"]+)"/)?.[1];
   const pathTag = svg.match(/<path[^>]*>/)?.[0];
   const d = pathTag?.match(/\sd="([^"]+)"/)?.[1];
@@ -23,11 +24,11 @@ function readSymbol(iconsDir, name) {
   if (!viewBox || !pathTag || !d) {
     throw new Error(`SVG sem viewBox ou path: ${name}.svg`);
   }
-  if (viewBox !== EXPECTED_VIEW_BOX) {
+  if (viewBox !== expectedViewBox) {
     throw new Error(`viewBox inesperado em ${name}.svg: ${viewBox}`);
   }
 
-  return { d, fillRule };
+  return { d, fillRule, viewBox };
 }
 
 function componentSource(name, symbol) {
@@ -84,11 +85,32 @@ export function generateLmIconFiles(iconsDir) {
   const files = new Map();
 
   for (const name of names) {
-    files.set(`${componentName(name)}.tsx`, componentSource(name, readSymbol(iconsDir, name)));
+    files.set(
+      `${componentName(name)}.tsx`,
+      componentSource(name, readSymbol(iconsDir, name, ICON_VIEW_BOX)),
+    );
   }
   files.set("index.ts", indexSource(names));
 
   return files;
+}
+
+export function generateLmEmblemFile(brandDir) {
+  const symbol = readSymbol(brandDir, "emblem", EMBLEM_VIEW_BOX);
+  const fillRule = symbol.fillRule ? `\n        fillRule="${symbol.fillRule}"` : "";
+
+  return `${HEADER}import { LmIconBase, type LmIconProps } from "../icons/LmIconBase";
+
+export function LmEmblem(props: LmIconProps) {
+  return (
+    <LmIconBase viewBox="${EMBLEM_VIEW_BOX}" size={40} {...props}>
+      <path${fillRule}
+        d="${symbol.d}"
+      />
+    </LmIconBase>
+  );
+}
+`;
 }
 
 export function writeLmIconFiles(iconsDir, outDir) {
@@ -109,5 +131,16 @@ if (isDirectRun) {
     path.join(root, "public/assets/libmork/icons"),
     path.join(root, "src/components/icons"),
   );
-  console.log(`${files.size} arquivos gerados em src/components/icons`);
+
+  const brandDir = path.join(root, "src/components/brand");
+  mkdirSync(brandDir, { recursive: true });
+  writeFileSync(
+    path.join(brandDir, "LmEmblem.tsx"),
+    generateLmEmblemFile(path.join(root, "public/assets/libmork/brand")),
+    "utf8",
+  );
+
+  console.log(
+    `${files.size} arquivos gerados em src/components/icons e LmEmblem.tsx em src/components/brand`,
+  );
 }
