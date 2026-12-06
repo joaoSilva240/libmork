@@ -10,9 +10,10 @@ import { ApplySessionModal } from "./ApplySessionModal";
 type SessionInviteFeedProps = {
   currentUserId: string;
   onApplied: (campaignId: string, sessionId: string) => void;
+  initialSessionId?: string;
 };
 
-export function SessionInviteFeed({ onApplied }: SessionInviteFeedProps) {
+export function SessionInviteFeed({ onApplied, initialSessionId }: SessionInviteFeedProps) {
   const [items, setItems] = useState<SessionSummary[]>([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
@@ -35,6 +36,9 @@ export function SessionInviteFeed({ onApplied }: SessionInviteFeedProps) {
       }
       const payload = data.data as { items: SessionSummary[]; page: number; hasMore: boolean };
       setItems((prev) => (append ? [...prev, ...payload.items] : payload.items));
+      if (!append && initialSessionId) {
+        setSelected(payload.items.find((item) => item.id === initialSessionId) ?? null);
+      }
       setPage(payload.page);
       setHasMore(payload.hasMore);
     } catch {
@@ -43,7 +47,7 @@ export function SessionInviteFeed({ onApplied }: SessionInviteFeedProps) {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, []);
+  }, [initialSessionId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect

@@ -208,3 +208,15 @@ MIT
 João Silva — [joao.silvaoliver240@gmail.com](mailto:joao.silvaoliver240@gmail.com)
 
 GitHub: [@joaoSilva240](https://github.com/joaoSilva240)
+
+### Notificações de sessão no celular
+
+Configure Web Push com as chaves VAPID antes de ativar notificações:
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+Defina `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` no ambiente do servidor. A coluna de lembrete e a tabela de inscrições são criadas por `npm run db:push` (ou pela migration `drizzle/0030_session_push_notifications.sql`). O servidor Node verifica sessões confirmadas a cada 30 segundos e envia o lembrete aos jogadores aceitos.
+
+No celular, ative a opção em **Jogador → Configurações**. No iOS 16.4 ou superior, o Libmork precisa estar instalado na Tela de Início para receber Web Push.

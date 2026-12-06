@@ -7,6 +7,7 @@ import { requireAuth } from "@/lib/auth/session";
 import { getSessionFeed, launchSession } from "@/lib/server/session-service";
 import { launchSessionSchema } from "@/lib/validators/sessions";
 import { logger } from "@/lib/logger";
+import { notifyNewSession } from "@/lib/server/push-notifications";
 
 /**
  * GET /api/sessions?page=1
@@ -51,6 +52,11 @@ export async function POST(request: NextRequest) {
     }
 
     const created = await launchSession(session.user.id, parsed.data);
+    try {
+      await notifyNewSession(created.id);
+    } catch (error) {
+      logger.warn({ err: error, sessionId: created.id }, "Falha ao notificar nova sessão");
+    }
     return NextResponse.json({ success: true, data: created }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
