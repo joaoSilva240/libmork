@@ -44,6 +44,22 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+/** Web Push endpoints registered by a user on their devices. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("idx_push_subscriptions_user").on(table.userId)],
+);
+
 /**
  * SESSION — Sessão de autenticação via cookie HTTP-only (D-44).
  */
@@ -1701,6 +1717,8 @@ export const campaignSessions = pgTable(
     proposedStart: timestamp("proposed_start", { withTimezone: true }).notNull(),
     proposedEnd: timestamp("proposed_end", { withTimezone: true }).notNull(),
     scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+    reminderSentAt: timestamp("reminder_sent_at", { withTimezone: true }),
+    reminderClaimedAt: timestamp("reminder_claimed_at", { withTimezone: true }),
     durationMinutes: integer("duration_minutes").notNull().default(240),
     xpReward: integer("xp_reward"),
     sessionType: varchar("session_type", { length: 20 }).notNull(), // "one_shot" | "continuing"

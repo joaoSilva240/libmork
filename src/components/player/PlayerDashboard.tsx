@@ -21,10 +21,18 @@ import {
   SettingsFilledIcon,
   TreasuryIcon,
 } from "@/components/ui/Icons";
-import { MessageSquare, Dices, CalendarDays, Radiation, Palette, SlidersHorizontal } from "lucide-react";
+import {
+  MessageSquare,
+  Dices,
+  CalendarDays,
+  Radiation,
+  Palette,
+  SlidersHorizontal,
+} from "lucide-react";
 import { PlayerCommunityHub } from "@/components/sessions/PlayerCommunityHub";
 import { SessionInviteFeed } from "@/components/sessions/SessionInviteFeed";
 import { Dice3DSettingsPanel } from "@/components/dice/Dice3DSettingsPanel";
+import { PushNotificationSettings } from "@/components/player/PushNotificationSettings";
 import { MotionSettingsPanel } from "@/components/motion/MotionSettingsPanel";
 import { WealthManager, type WealthData } from "@/components/player/WealthManager";
 import { generateUUID } from "@/lib/utils/uuid";
@@ -109,9 +117,9 @@ export function PlayerDashboard() {
   const [importingCampaignId, setImportingCampaignId] = useState<string | null>(null);
   const [importableCharacters, setImportableCharacters] = useState<Character[]>([]);
   const [importableHabitants, setImportableHabitants] = useState<MissingHabitant[]>([]);
-  const [importableFalloutCharacters, setImportableFalloutCharacters] = useState<FalloutCharacter[]>(
-    [],
-  );
+  const [importableFalloutCharacters, setImportableFalloutCharacters] = useState<
+    FalloutCharacter[]
+  >([]);
   const [isLoadingImport, setIsLoadingImport] = useState(false);
   const [importSearch, setImportSearch] = useState("");
 
@@ -129,6 +137,8 @@ export function PlayerDashboard() {
 
   useEffect(() => {
     const tabParam = searchParams?.get("tab");
+    const viewParam = searchParams?.get("view");
+    if (viewParam === "sessoes") setCampaignsView("sessoes");
     if (
       tabParam === "characters" ||
       tabParam === "campaigns" ||
@@ -939,7 +949,11 @@ export function PlayerDashboard() {
             </div>
 
             {campaignsView === "sessoes" ? (
-              <SessionInviteFeed currentUserId={userId} onApplied={handleSessionApplied} />
+              <SessionInviteFeed
+                currentUserId={userId}
+                onApplied={handleSessionApplied}
+                initialSessionId={searchParams?.get("session") ?? undefined}
+              />
             ) : (
               <>
                 {isLoadingCampaigns ? (
@@ -1166,6 +1180,7 @@ export function PlayerDashboard() {
 
         {activeTab === "settings" && (
           <div className="motion-page space-y-6 pb-24">
+            <PushNotificationSettings />
             <ThemeConfigPanel
               activeSubTab={settingsSubTab}
               onSubTabChange={setSettingsSubTab}
