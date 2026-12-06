@@ -13,16 +13,28 @@ function decodeVapidKey(value: string) {
 
 export function PushNotificationSettings() {
   const [settings, setSettings] = useState<PushSettings | null>(null);
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
     fetch("/api/push/subscriptions", { credentials: "include" })
-      .then((response) => (response.ok ? response.json() : null))
+      .then((response) => {
+        if (!response.ok) {
+          setMessage(
+            response.status === 401
+              ? "Sua sessão expirou. Entre novamente para configurar as notificações."
+              : `Não foi possível carregar as configurações (HTTP ${response.status}). Verifique o banco e tente novamente.`,
+          );
+          return null;
+        }
+        return response.json();
+      })
       .then((result) => {
         if (result?.data) setSettings(result.data as PushSettings);
       })
-      .catch(() => setMessage("Não foi possível carregar as configurações de notificações."));
+      .catch(() => setMessage("Falha de conexão ao carregar as configurações de notificações."))
+      .finally(() => setLoading(false));
   }, []);
 
   const toggle = async () => {
@@ -102,11 +114,17 @@ export function PushNotificationSettings() {
         <button
           type="button"
           onClick={() => void toggle()}
-          disabled={busy || !settings}
+          disabled={busy || loading || !settings}
           className="flex shrink-0 items-center gap-2 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
         >
-          {busy || !settings ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          {settings?.enabled ? "Desativar" : "Ativar"}
+          {busy || loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          {settings?.enabled
+            ? "Desativar"
+            : loading
+              ? "Carregando"
+              : settings
+                ? "Ativar"
+                : "Indisponível"}
         </button>
       </div>
       {message && (
