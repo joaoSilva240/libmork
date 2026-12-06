@@ -1,0 +1,73 @@
+[data-theme="grimdark"] {
+  --lm-background: #0b0b0b;
+  --lm-surface: #1a1a1a;
+  --lm-surface-raised: #2e2e2e;
+  --lm-muted: #a8a8a8;
+  --lm-border: #6b6b6b;
+  --lm-primary: #d9c8a6;
+  --lm-accent: #b08a5a;
+  --lm-danger: #7a2e2e;
+  --lm-on-danger: #ffffff;
+  --lm-text: #f5f0e6;
+  --lm-heading: Cinzel, Georgia, serif;
+  --lm-body: "Source Serif 4", Georgia, serif;
+}
+
+.lm-surface {
+  background: var(--lm-surface);
+  color: var(--lm-text);
+  font-family: var(--lm-body);
+  border: 1px solid var(--lm-border);
+  border-radius: 4px;
+  padding: 16px;
+}
+
+.lm-button {
+  font: 600 14px var(--lm-heading);
+  padding: 10px 18px;
+  border: 1px solid var(--lm-primary);
+  border-radius: 4px;
+  background: var(--lm-primary);
+  color: var(--lm-background);
+  cursor: pointer;
+}
+
+.lm-button.secondary {
+  background: transparent;
+  color: var(--lm-primary);
+}
+
+.lm-button:hover {
+  filter: brightness(1.12);
+}
+
+.lm-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.lm-button:focus-visible,
+.lm-input:focus-visible {
+  outline: 2px solid var(--lm-accent);
+  outline-offset: 3px;
+}
+
+.lm-input {
+  background: var(--lm-background);
+  color: var(--lm-text);
+  border: 1px solid var(--lm-border);
+  padding: 10px;
+  border-radius: 4px;
+}
+
+.lm-tab {
+  background: transparent;
+  color: var(--lm-text);
+  border: 1px solid var(--lm-border);
+  padding: 10px;
+}
+
+.lm-tab[aria-selected="true"] {
+  background: var(--lm-primary);
+  color: var(--lm-background);
+}
