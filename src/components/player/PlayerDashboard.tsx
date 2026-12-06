@@ -15,9 +15,15 @@ import { LogoutButton } from "@/components/auth/LogoutButton";
 import { Spinner, Button } from "@/components/ui";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { ToastContainer } from "@/components/ui/Toast";
-import { TreasuryIcon } from "@/components/ui/Icons";
-import { LmCharactersIcon, LmDiceIcon, LmSettingsIcon } from "@/components/icons";
-import { MessageSquare, CalendarDays, Radiation, Palette, SlidersHorizontal } from "lucide-react";
+import { LmDiceIcon } from "@/components/icons";
+import {
+  LmNavCampanhasIcon,
+  LmNavChatIcon,
+  LmNavConfiguracoesIcon,
+  LmNavMeusPersonagensIcon,
+  LmNavRiquezasIcon,
+} from "@/components/assets";
+import { CalendarDays, Radiation, Palette, SlidersHorizontal } from "lucide-react";
 import { PlayerCommunityHub } from "@/components/sessions/PlayerCommunityHub";
 import { SessionInviteFeed } from "@/components/sessions/SessionInviteFeed";
 import { Dice3DSettingsPanel } from "@/components/dice/Dice3DSettingsPanel";
@@ -105,9 +111,9 @@ export function PlayerDashboard() {
   const [importingCampaignId, setImportingCampaignId] = useState<string | null>(null);
   const [importableCharacters, setImportableCharacters] = useState<Character[]>([]);
   const [importableHabitants, setImportableHabitants] = useState<MissingHabitant[]>([]);
-  const [importableFalloutCharacters, setImportableFalloutCharacters] = useState<FalloutCharacter[]>(
-    [],
-  );
+  const [importableFalloutCharacters, setImportableFalloutCharacters] = useState<
+    FalloutCharacter[]
+  >([]);
   const [isLoadingImport, setIsLoadingImport] = useState(false);
   const [importSearch, setImportSearch] = useState("");
 
@@ -1189,27 +1195,27 @@ export function PlayerDashboard() {
               {
                 id: "characters",
                 label: "Meus Personagens",
-                icon: <LmCharactersIcon className="h-6 w-6" />,
+                icon: <LmNavMeusPersonagensIcon className="h-6 w-6" />,
               },
               {
                 id: "campaigns",
                 label: "Campanhas",
-                icon: <LmDiceIcon className="h-6 w-6" />,
+                icon: <LmNavCampanhasIcon className="h-6 w-6" />,
               },
               {
                 id: "community",
                 label: "Comunidade",
-                icon: <MessageSquare className="h-6 w-6" />,
+                icon: <LmNavChatIcon className="h-6 w-6" />,
               },
               {
                 id: "wealth",
                 label: "Tesouraria",
-                icon: <TreasuryIcon className="h-6 w-6" />,
+                icon: <LmNavRiquezasIcon className="h-6 w-6" />,
               },
               {
                 id: "settings",
                 label: "Configurações",
-                icon: <LmSettingsIcon className="h-6 w-6" />,
+                icon: <LmNavConfiguracoesIcon className="h-6 w-6" />,
               },
             ]}
           />

@@ -5,6 +5,7 @@ import type { CoinsBalance } from "@/lib/validators/character";
 import { Modal } from "@/components/ui/Modal";
 import { COIN_CONFIG } from "@/components/player/CurrencySummary";
 import { COIN_KEYS, COIN_UNITS } from "@/lib/currency";
+import { COIN_ICONS } from "@/components/assets";
 
 export { COIN_UNITS } from "@/lib/currency";
 
@@ -49,6 +50,7 @@ export function CurrencyConversionModal({
   const result = error
     ? null
     : (parsedQuantity * COIN_UNITS[sourceCoin]) / COIN_UNITS[safeTargetCoin];
+  const SourceIcon = COIN_ICONS[sourceCoin];
 
   const confirm = () => {
     if (error || result === null) return;
@@ -71,9 +73,10 @@ export function CurrencyConversionModal({
           <h2 id="currency-conversion-title" className="text-lg font-bold text-white">
             {title}
           </h2>
-          <p className="mt-1 text-xs text-gray-400">
-            Moeda de origem: {COIN_CONFIG[sourceCoin].icon} {COIN_CONFIG[sourceCoin].name} · saldo
-            disponível: {sourceAmount.toLocaleString("pt-BR")}
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-400">
+            Moeda de origem: <SourceIcon size={16} className="shrink-0" />{" "}
+            {COIN_CONFIG[sourceCoin].name} · saldo disponível:{" "}
+            {sourceAmount.toLocaleString("pt-BR")}
           </p>
         </div>
         <Modal.CloseButton className="rounded p-1 text-gray-400 hover:text-white" />
@@ -89,7 +92,7 @@ export function CurrencyConversionModal({
           >
             {COIN_KEYS.filter((coin) => coin !== sourceCoin).map((coin) => (
               <option key={coin} value={coin}>
-                {COIN_CONFIG[coin].icon} {COIN_CONFIG[coin].name}
+                {COIN_CONFIG[coin].name}
               </option>
             ))}
           </select>

@@ -1262,3 +1262,21 @@ svg.lucide,
   animation-duration: 1s !important;
   animation-iteration-count: infinite !important;
 }
+
+/* Símbolos da prancha renderizados como imagem: a variante branca fica visível
+   em temas escuros e a preta em temas claros, sem JavaScript. */
+.lm-asset-icon {
+  display: inline-block;
+}
+
+.lm-asset-icon--light {
+  display: none;
+}
+
+[data-theme-mode="light"] .lm-asset-icon--light {
+  display: inline-block;
+}
+
+[data-theme-mode="light"] .lm-asset-icon--dark {
+  display: none;
+}

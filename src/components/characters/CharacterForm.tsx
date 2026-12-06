@@ -6,6 +6,7 @@ import { ATTRIBUTES, ATTRIBUTE_BASE_VALUE, ATTRIBUTE_FREE_POINTS } from "@/lib/u
 import type { Attribute } from "@/lib/utils/constants";
 import { getModifier } from "@/lib/engine/attributes";
 import { Button, Form, Input } from "@/components/ui";
+import { LmAttributeIcon } from "@/components/assets";
 
 const ATTRIBUTE_LABELS: Record<Attribute, string> = {
   forca: "Força",
@@ -168,12 +169,15 @@ export function CharacterForm() {
                 key={attr}
                 className="flex items-center justify-between rounded-lg border border-gray-800 bg-gray-900 px-3 py-2"
               >
-                <div>
-                  <span className="text-sm font-medium text-white">{ATTRIBUTE_LABELS[attr]}</span>
-                  <span className="ml-2 text-xs text-gray-400">
-                    mod {getModifier(attributes[attr]) >= 0 ? "+" : ""}
-                    {getModifier(attributes[attr])}
-                  </span>
+                <div className="flex items-center gap-2.5">
+                  <LmAttributeIcon attribute={attr} size={28} className="shrink-0" />
+                  <div>
+                    <span className="text-sm font-medium text-white">{ATTRIBUTE_LABELS[attr]}</span>
+                    <span className="ml-2 text-xs text-gray-400">
+                      mod {getModifier(attributes[attr]) >= 0 ? "+" : ""}
+                      {getModifier(attributes[attr])}
+                    </span>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <button

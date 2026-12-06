@@ -50,7 +50,8 @@ describe("CurrencySummary", () => {
     expect(gold).not.toHaveTextContent("Ouro");
     expect(gold).toHaveTextContent("120");
     expect(gold).toHaveAttribute("title", "Ouro: 120");
-    expect(gold).toHaveTextContent("🟡");
+    expect(gold.querySelector("img[src='/assets/libmork/moedas/ouro/branco.png']")).not.toBeNull();
+    expect(gold.querySelector("img[src='/assets/libmork/moedas/ouro/preto.png']")).not.toBeNull();
   });
 
   it("contains the summary within its parent width", () => {
