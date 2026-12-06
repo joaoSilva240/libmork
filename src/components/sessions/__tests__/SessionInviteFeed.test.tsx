@@ -81,7 +81,7 @@ describe("SessionInviteFeed", () => {
     expect(await screen.findByTestId("apply-interest-button")).toBeInTheDocument();
   });
 
-  it("com userApplication mostra 'Candidatura enviada' sem botão de interesse", async () => {
+  it("com userApplication permite atualizar disponibilidade", async () => {
     feedResponses = [
       {
         success: true,
@@ -108,7 +108,9 @@ describe("SessionInviteFeed", () => {
 
     fireEvent.click(await screen.findByTestId("session-invite-s-1"));
     expect(await screen.findByText(/Candidatura enviada/i)).toBeInTheDocument();
-    expect(screen.queryByTestId("apply-interest-button")).not.toBeInTheDocument();
+    expect(screen.getByTestId("apply-interest-button")).toHaveTextContent(
+      "Informar disponibilidade",
+    );
   });
 
   it("fecha o detalhe antes de abrir a candidatura com campos interativos", async () => {
@@ -121,6 +123,39 @@ describe("SessionInviteFeed", () => {
     fireEvent.click(screen.getByTestId("apply-all-day"));
     fireEvent.change(screen.getByTestId("apply-time-start"), { target: { value: "19:00" } });
     expect(screen.getByTestId("apply-time-start")).toHaveValue("19:00");
+  });
+
+  it("aceito automaticamente pode informar dias e horário sem perder o acesso", async () => {
+    feedResponses = [
+      {
+        success: true,
+        data: {
+          items: [
+            {
+              ...baseSession,
+              remainingSlots: 0,
+              userApplication: {
+                status: "accepted",
+                availableDays: [],
+                allDay: true,
+                preferredStart: null,
+                preferredEnd: null,
+                characterId: null,
+              },
+            },
+          ],
+          page: 1,
+          hasMore: false,
+        },
+      },
+    ];
+    renderFeed();
+    fireEvent.click(await screen.findByTestId("session-invite-s-1"));
+    fireEvent.click(await screen.findByTestId("apply-interest-button"));
+    fireEvent.click(await screen.findByTestId("apply-day-2026-12-02"));
+    fireEvent.click(screen.getByTestId("apply-all-day"));
+    fireEvent.change(screen.getByTestId("apply-time-start"), { target: { value: "18:00" } });
+    expect(screen.getByTestId("apply-time-start")).toHaveValue("18:00");
   });
 
   it("feed vazio mostra estado próprio", async () => {

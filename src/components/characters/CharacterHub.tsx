@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Pencil, ScrollText, Swords, X } from "lucide-react";
+import { ArrowLeft, Pencil, ScrollText, Swords, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui";
 import { CharacterHeroCard } from "./CharacterHeroCard";
@@ -87,6 +87,16 @@ export function CharacterHub() {
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4 pb-8">
+      <header className="flex items-center border-b border-secondary-border bg-secondary-card px-4 py-3">
+        <Link
+          href="/player"
+          className="flex items-center gap-2 text-sm font-bold text-secondary-pure hover:text-accent"
+          aria-label="Voltar para Personagens"
+        >
+          <ArrowLeft className="h-5 w-5 text-accent" />
+          Voltar para Personagens
+        </Link>
+      </header>
       <CharacterHeroCard
         name={hub.name}
         imageUrl={hub.imageUrl}

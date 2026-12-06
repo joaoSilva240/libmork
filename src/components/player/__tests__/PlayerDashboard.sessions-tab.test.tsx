@@ -173,7 +173,8 @@ describe("PlayerDashboard — sub-aba Sessões (Issue #63)", () => {
 
   it("tela cheia na comunidade oculta navbar e bottom nav e volta ao normal", async () => {
     render(<PlayerDashboard />);
-    fireEvent.click(await screen.findByLabelText("Comunidade"));
+    fireEvent.click(await screen.findByLabelText("Menu do jogador"));
+    fireEvent.click(await screen.findByRole("button", { name: "Chat" }));
     fireEvent.click(await screen.findByTestId("mock-fullscreen-toggle"));
 
     expect(screen.queryByText("Gerencie seus heróis e campanhas")).not.toBeInTheDocument();
@@ -181,6 +182,9 @@ describe("PlayerDashboard — sub-aba Sessões (Issue #63)", () => {
 
     fireEvent.click(screen.getByTestId("mock-fullscreen-toggle"));
     expect(screen.getByText("Gerencie seus heróis e campanhas")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Navegação principal")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Menu do jogador"));
+    fireEvent.click(screen.getByRole("button", { name: "Meus Personagens" }));
     expect(screen.getByLabelText("Navegação principal")).toBeInTheDocument();
   });
 });

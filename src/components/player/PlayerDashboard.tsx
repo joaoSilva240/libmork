@@ -18,12 +18,18 @@ import { ToastContainer } from "@/components/ui/Toast";
 import { LmDiceIcon } from "@/components/icons";
 import {
   LmNavCampanhasIcon,
-  LmNavChatIcon,
   LmNavConfiguracoesIcon,
   LmNavMeusPersonagensIcon,
   LmNavRiquezasIcon,
 } from "@/components/assets";
-import { CalendarDays, Radiation, Palette, SlidersHorizontal } from "lucide-react";
+import {
+  Menu,
+  MessageSquare,
+  CalendarDays,
+  Radiation,
+  Palette,
+  SlidersHorizontal,
+} from "lucide-react";
 import { PlayerCommunityHub } from "@/components/sessions/PlayerCommunityHub";
 import { SessionInviteFeed } from "@/components/sessions/SessionInviteFeed";
 import { Dice3DSettingsPanel } from "@/components/dice/Dice3DSettingsPanel";
@@ -73,6 +79,7 @@ export function PlayerDashboard() {
   >("characters");
   const [campaignsView, setCampaignsView] = useState<"campanhas" | "sessoes">("sessoes");
   const [hasNewInvites, setHasNewInvites] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [communityFullscreen, setCommunityFullscreen] = useState(false);
   const [viewMode, setViewMode] = useState<"gallery" | "list">("gallery");
   const [displayName, setDisplayName] = useState("Jogador");
@@ -646,8 +653,10 @@ export function PlayerDashboard() {
   return (
     <div
       className={
-        isCommunityFullscreen
-          ? ""
+        activeTab === "community"
+          ? isCommunityFullscreen
+            ? ""
+            : "pt-[calc(5.5rem+env(safe-area-inset-top,0px))]"
           : `${activeTab === "settings" ? "pt-[calc(8.25rem+env(safe-area-inset-top,0px))]" : "pt-[calc(5.5rem+env(safe-area-inset-top,0px))]"} pb-[calc(6rem+env(safe-area-inset-bottom,0px))]`
       }
     >
@@ -658,7 +667,59 @@ export function PlayerDashboard() {
               <h1 className="text-xl font-bold text-secondary-pure">{displayName}</h1>
               <p className="text-xs text-secondary-muted">Gerencie seus heróis e campanhas</p>
             </div>
-            <NotificationCenter />
+            <div className="relative flex items-center gap-2">
+              <NotificationCenter />
+              <button
+                type="button"
+                aria-label="Menu do jogador"
+                aria-expanded={menuOpen}
+                aria-controls="player-menu"
+                onClick={() => setMenuOpen((v) => !v)}
+                className="rounded-lg p-3 text-secondary-pure hover:bg-dominant-container"
+              >
+                <Menu className="h-6 w-6" />
+              </button>
+              {menuOpen && (
+                <nav
+                  id="player-menu"
+                  aria-label="Menu do jogador"
+                  className="absolute right-0 top-full z-50 min-w-48 rounded-xl border border-secondary-border bg-secondary-card p-2 shadow-xl"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("community");
+                      setCommunityFullscreen(false);
+                      setMenuOpen(false);
+                    }}
+                    className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-secondary-pure hover:bg-dominant-container"
+                  >
+                    <MessageSquare className="h-6 w-6" />
+                    Chat
+                  </button>
+                  {(
+                    [
+                      ["characters", "Meus Personagens"],
+                      ["campaigns", "Campanhas"],
+                      ["wealth", "Tesouraria"],
+                      ["settings", "Configurações"],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(id);
+                        setMenuOpen(false);
+                      }}
+                      className="block w-full rounded-lg px-4 py-3 text-left text-secondary-pure hover:bg-dominant-container"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </nav>
+              )}
+            </div>
           </div>
 
           {activeTab === "settings" && (
@@ -1148,7 +1209,9 @@ export function PlayerDashboard() {
         {activeTab === "community" && (
           <div
             className={`motion-page -mx-4 ${
-              isCommunityFullscreen ? "h-[100dvh]" : "h-[calc(100vh-11.5rem)]"
+              isCommunityFullscreen
+                ? "h-[100dvh]"
+                : "h-[calc(100dvh-5.5rem-env(safe-area-inset-top,0px))]"
             }`}
           >
             <PlayerCommunityHub
@@ -1193,7 +1256,7 @@ export function PlayerDashboard() {
           onRemove={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
         />
 
-        {!isCommunityFullscreen && (
+        {activeTab !== "community" && (
           <BottomNav
             activeId={activeTab}
             onChange={(id) => setActiveTab(id as typeof activeTab)}
@@ -1207,11 +1270,6 @@ export function PlayerDashboard() {
                 id: "campaigns",
                 label: "Campanhas",
                 icon: <LmNavCampanhasIcon className="h-6 w-6" />,
-              },
-              {
-                id: "community",
-                label: "Comunidade",
-                icon: <LmNavChatIcon className="h-6 w-6" />,
               },
               {
                 id: "wealth",
