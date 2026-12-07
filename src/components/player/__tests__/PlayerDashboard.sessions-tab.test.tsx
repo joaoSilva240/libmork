@@ -147,12 +147,11 @@ describe("PlayerDashboard — sub-aba Sessões (Issue #63)", () => {
 
     await waitFor(() => expect(screen.getByTestId("campaigns-view-campanhas")).toBeInTheDocument());
     expect(screen.getByTestId("campaigns-view-sessions")).toBeInTheDocument();
+    expect(await screen.findByTestId("mock-invite-feed")).toBeInTheDocument();
+    expect(screen.getByTestId("campaigns-view-sessions")).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByTestId("campaigns-view-campanhas"));
     expect(screen.getByText("Strahd")).toBeInTheDocument();
     expect(screen.queryByTestId("mock-invite-feed")).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId("campaigns-view-sessions"));
-    expect(await screen.findByTestId("mock-invite-feed")).toBeInTheDocument();
-    expect(screen.queryByText("Strahd")).not.toBeInTheDocument();
   });
 
   it("candidatura no feed emite sendSessionApply e mostra toast", async () => {
@@ -174,7 +173,8 @@ describe("PlayerDashboard — sub-aba Sessões (Issue #63)", () => {
 
   it("tela cheia na comunidade oculta navbar e bottom nav e volta ao normal", async () => {
     render(<PlayerDashboard />);
-    fireEvent.click(await screen.findByLabelText("Comunidade"));
+    fireEvent.click(await screen.findByLabelText("Menu do jogador"));
+    fireEvent.click(await screen.findByRole("button", { name: "Chat" }));
     fireEvent.click(await screen.findByTestId("mock-fullscreen-toggle"));
 
     expect(screen.queryByText("Gerencie seus heróis e campanhas")).not.toBeInTheDocument();
@@ -182,6 +182,9 @@ describe("PlayerDashboard — sub-aba Sessões (Issue #63)", () => {
 
     fireEvent.click(screen.getByTestId("mock-fullscreen-toggle"));
     expect(screen.getByText("Gerencie seus heróis e campanhas")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Navegação principal")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Menu do jogador"));
+    fireEvent.click(screen.getByRole("button", { name: "Meus Personagens" }));
     expect(screen.getByLabelText("Navegação principal")).toBeInTheDocument();
   });
 });

@@ -2,6 +2,7 @@
 
 import type { CoinsBalance } from "@/lib/validators/character";
 import { CurrencySummary } from "@/components/player/CurrencySummary";
+import { LmCoinOuroIcon } from "@/components/assets";
 
 type CurrencyPouchProps = {
   characterId: string;
@@ -13,7 +14,7 @@ type CurrencyPouchProps = {
 export function CurrencyPouch({ characterId, coins, onChange, isLoading }: CurrencyPouchProps) {
   return (
     <div className="flex items-center gap-1.5">
-      <span className="mr-1 text-sm text-gray-500">💰</span>
+      <LmCoinOuroIcon size={20} className="mr-1 shrink-0" />
       <CurrencySummary
         balance={coins}
         variant="character"

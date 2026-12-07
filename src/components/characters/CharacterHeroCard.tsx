@@ -5,6 +5,7 @@ import React from "react";
 type CharacterHeroCardProps = {
   name: string;
   imageUrl: string | null;
+  bannerUrl?: string | null;
   description: string | null;
   level: number;
   xp: number;
@@ -20,6 +21,7 @@ type CharacterHeroCardProps = {
 export function CharacterHeroCard({
   name,
   imageUrl,
+  bannerUrl,
   description,
   level,
   xp,
@@ -34,6 +36,13 @@ export function CharacterHeroCard({
       data-testid="character-hero-card"
       className="overflow-hidden rounded-xl border border-secondary-border bg-secondary-card"
     >
+      {bannerUrl && (
+        <img
+          src={bannerUrl}
+          alt="Banner do personagem"
+          className="h-32 w-full object-cover sm:h-44"
+        />
+      )}
       {/* Retrato hero com iluminação diegética */}
       <div className="relative flex justify-center bg-gradient-to-b from-accent/25 via-dominant-deep to-secondary-card px-4 pb-0 pt-8">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(168,85,247,0.18),transparent_60%)]" />

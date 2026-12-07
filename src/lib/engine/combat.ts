@@ -44,6 +44,8 @@ export interface PendingDefenseReaction {
   targetName: string;
   rawDamage: number;
   attackRoll: number;
+  /** Dado natural do d20 do ataque, quando o motor de regras o utiliza (PF2e). */
+  naturalRoll?: number;
   isPhysical: boolean;
   actionName?: string;
 }

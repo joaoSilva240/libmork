@@ -97,7 +97,7 @@ export function SessionInviteDetail({ session, onClose, onApply }: SessionInvite
         <Button type="button" variant="secondary" onClick={onClose}>
           Fechar
         </Button>
-        {!session.userApplication && session.status === "proposed" && (
+        {session.status === "proposed" && (
           <Button
             type="button"
             variant="primary"
@@ -105,7 +105,7 @@ export function SessionInviteDetail({ session, onClose, onApply }: SessionInvite
             onClick={() => onApply(session)}
           >
             <Sparkles className="h-4 w-4" />
-            Tenho Interesse
+            {session.userApplication ? "Informar disponibilidade" : "Tenho Interesse"}
           </Button>
         )}
       </Modal.Footer>

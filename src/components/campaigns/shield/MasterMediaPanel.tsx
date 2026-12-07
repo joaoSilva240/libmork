@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Image, MapPin, Music, Radiation } from "lucide-react";
+import { Image, Music, Radiation } from "lucide-react";
+import { LmScenesIcon } from "@/components/icons";
 import { MasterJukebox } from "@/components/campaigns/MasterJukebox";
 import { MasterAssetsPanel } from "@/components/campaigns/MasterAssetsPanel";
 import { MasterWorldsPanel } from "./MasterWorldsPanel";
@@ -98,7 +99,7 @@ export function MasterMediaPanel({
       label: isMissing ? "Cenas / Locais de Investigação" : "Mundos & Cenas de Investigação",
       shortLabel: isMissing ? "Cenas" : "Mundos",
       badge: worlds.length > 0 ? worlds.length : undefined,
-      icon: MapPin,
+      icon: LmScenesIcon,
       visible: showMap,
       content: (
         <MasterWorldsPanel

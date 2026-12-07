@@ -42,7 +42,7 @@ export function BottomNav({ tabs, activeId, onChange }: BottomNavProps) {
                     aria-hidden="true"
                   />
                 )}
-                <span className="relative z-10">{tab.icon}</span>
+                <span className="relative z-10 mobile-nav-icon">{tab.icon}</span>
               </button>
             );
           })}

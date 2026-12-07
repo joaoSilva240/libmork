@@ -183,7 +183,7 @@ export function MotionSettingsPanel() {
 
   return (
     <section
-      className="rounded-lg border border-secondary-border bg-secondary-card p-5 space-y-4"
+      className="rounded-lg border border-secondary-border bg-secondary-card p-3 space-y-3"
       data-testid="motion-settings"
     >
       <div className="flex items-start justify-between gap-4">
@@ -195,10 +195,7 @@ export function MotionSettingsPanel() {
             <h2 id={`${id}-title`} className="text-base font-bold text-secondary-pure">
               Animações e Efeitos
             </h2>
-            <p className="text-xs text-secondary-muted">
-              Transições, animações e efeitos visuais em toda a aplicação. As preferências ficam
-              salvas neste dispositivo. Os dados 3D têm uma opção própria.
-            </p>
+
             <span
               data-testid="motion-status"
               className={`mt-2 inline-block rounded border px-2 py-0.5 text-[10px] font-mono ${
@@ -218,182 +215,185 @@ export function MotionSettingsPanel() {
         />
       </div>
 
-      <fieldset disabled={off} className={`space-y-4 ${off ? "opacity-50" : ""}`}>
-        <Section title="Velocidade">
-          <div className="flex items-center gap-3">
-            <label htmlFor={`${id}-speed`} className="sr-only">
-              Velocidade das animações
-            </label>
-            <input
-              id={`${id}-speed`}
-              type="range"
-              min={MOTION_SPEED_MIN}
-              max={MOTION_SPEED_MAX}
-              step={0.25}
-              value={prefs.speed}
-              onChange={(event) => updateMotionPreferences({ speed: Number(event.target.value) })}
-              className="flex-1 accent-[var(--accent-primary)]"
-            />
-            <span
-              className="w-14 text-right font-mono text-sm text-secondary-pure"
-              data-testid="motion-speed"
-            >
-              {formatSpeed(prefs.speed)}
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {SPEED_PRESETS.map((preset) => (
-              <button
-                key={preset.value}
-                type="button"
-                aria-pressed={prefs.speed === preset.value}
-                onClick={() => updateMotionPreferences({ speed: preset.value })}
-                className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
-                  prefs.speed === preset.value
-                    ? "border-accent bg-accent/20 text-secondary-pure"
-                    : "border-secondary-border text-secondary-muted hover:border-accent hover:text-secondary-pure"
-                }`}
+      <details className="rounded-lg border border-secondary-border p-3">
+        <summary className="cursor-pointer text-sm font-semibold">Personalizar e testar</summary>
+        <fieldset disabled={off} className={`space-y-4 ${off ? "opacity-50" : ""}`}>
+          <Section title="Velocidade">
+            <div className="flex items-center gap-3">
+              <label htmlFor={`${id}-speed`} className="sr-only">
+                Velocidade das animações
+              </label>
+              <input
+                id={`${id}-speed`}
+                type="range"
+                min={MOTION_SPEED_MIN}
+                max={MOTION_SPEED_MAX}
+                step={0.25}
+                value={prefs.speed}
+                onChange={(event) => updateMotionPreferences({ speed: Number(event.target.value) })}
+                className="flex-1 accent-[var(--accent-primary)]"
+              />
+              <span
+                className="w-14 text-right font-mono text-sm text-secondary-pure"
+                data-testid="motion-speed"
               >
-                {preset.label}
-              </button>
-            ))}
-          </div>
-        </Section>
+                {formatSpeed(prefs.speed)}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {SPEED_PRESETS.map((preset) => (
+                <button
+                  key={preset.value}
+                  type="button"
+                  aria-pressed={prefs.speed === preset.value}
+                  onClick={() => updateMotionPreferences({ speed: preset.value })}
+                  className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
+                    prefs.speed === preset.value
+                      ? "border-accent bg-accent/20 text-secondary-pure"
+                      : "border-secondary-border text-secondary-muted hover:border-accent hover:text-secondary-pure"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </Section>
 
-        <Section title="Estilo de transição">
-          <div
-            role="radiogroup"
-            aria-label="Estilo de transição"
-            className="grid grid-cols-2 gap-2 sm:grid-cols-3"
-          >
-            {PRESET_OPTIONS.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                role="radio"
-                aria-checked={prefs.preset === option.id}
-                onClick={() => {
-                  updateMotionPreferences({ preset: option.id });
+          <Section title="Estilo de transição">
+            <div
+              role="radiogroup"
+              aria-label="Estilo de transição"
+              className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+            >
+              {PRESET_OPTIONS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={prefs.preset === option.id}
+                  onClick={() => {
+                    updateMotionPreferences({ preset: option.id });
+                    setReplay((value) => value + 1);
+                  }}
+                  className={`flex items-center gap-3 rounded-lg border p-3 text-left transition ${
+                    prefs.preset === option.id
+                      ? "border-accent bg-accent/15"
+                      : "border-secondary-border hover:border-accent"
+                  }`}
+                >
+                  <span className="text-xl text-accent-hover" aria-hidden="true">
+                    {option.icon}
+                  </span>
+                  <span>
+                    <span className="block text-xs font-bold text-secondary-pure">
+                      {option.label}
+                    </span>
+                    <span className="block text-[11px] text-secondary-muted">
+                      {option.description}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <OptionGroup
+                label="Curva de animação"
+                options={EASING_OPTIONS}
+                value={prefs.easing}
+                onChange={(easing) => {
+                  updateMotionPreferences({ easing });
                   setReplay((value) => value + 1);
                 }}
-                className={`flex items-center gap-3 rounded-lg border p-3 text-left transition ${
-                  prefs.preset === option.id
-                    ? "border-accent bg-accent/15"
-                    : "border-secondary-border hover:border-accent"
-                }`}
-              >
-                <span className="text-xl text-accent-hover" aria-hidden="true">
-                  {option.icon}
-                </span>
-                <span>
-                  <span className="block text-xs font-bold text-secondary-pure">
-                    {option.label}
-                  </span>
-                  <span className="block text-[11px] text-secondary-muted">
-                    {option.description}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <OptionGroup
-              label="Curva de animação"
-              options={EASING_OPTIONS}
-              value={prefs.easing}
-              onChange={(easing) => {
-                updateMotionPreferences({ easing });
-                setReplay((value) => value + 1);
-              }}
-            />
-            <OptionGroup
-              label="Intensidade"
-              options={INTENSITY_OPTIONS}
-              value={prefs.intensity}
-              onChange={(intensity) => {
-                updateMotionPreferences({ intensity });
-                setReplay((value) => value + 1);
-              }}
-            />
-          </div>
-        </Section>
+              />
+              <OptionGroup
+                label="Intensidade"
+                options={INTENSITY_OPTIONS}
+                value={prefs.intensity}
+                onChange={(intensity) => {
+                  updateMotionPreferences({ intensity });
+                  setReplay((value) => value + 1);
+                }}
+              />
+            </div>
+          </Section>
 
-        <Section title="Prévia">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-            <div
-              key={replay}
-              data-testid="motion-preview"
-              className="flex-1 rounded-lg border border-dashed border-secondary-border bg-dominant-deep p-4"
-            >
-              <div className="motion-dialog rounded-lg border border-accent/50 bg-secondary-card p-3 shadow-lg">
-                <p className="text-xs font-bold text-secondary-pure">Janela de exemplo</p>
-                <div className="motion-stagger mt-2 grid grid-cols-3 gap-2">
-                  {["d20", "d12", "d8", "d6", "d4", "d10"].map((die) => (
-                    <span
-                      key={die}
-                      className="motion-lift rounded-md border border-secondary-border bg-dominant-container py-2 text-center text-xs font-semibold text-secondary-pure"
-                    >
-                      {die}
-                    </span>
-                  ))}
+          <Section title="Prévia">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+              <div
+                key={replay}
+                data-testid="motion-preview"
+                className="flex-1 rounded-lg border border-dashed border-secondary-border bg-dominant-deep p-4"
+              >
+                <div className="motion-dialog rounded-lg border border-accent/50 bg-secondary-card p-3 shadow-lg">
+                  <p className="text-xs font-bold text-secondary-pure">Janela de exemplo</p>
+                  <div className="motion-stagger mt-2 grid grid-cols-3 gap-2">
+                    {["d20", "d12", "d8", "d6", "d4", "d10"].map((die) => (
+                      <span
+                        key={die}
+                        className="motion-lift rounded-md border border-secondary-border bg-dominant-container py-2 text-center text-xs font-semibold text-secondary-pure"
+                      >
+                        {die}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={() => setReplay((value) => value + 1)}
+                className="rounded-md border border-secondary-border px-3 py-1.5 text-xs font-semibold text-secondary-pure transition hover:border-accent"
+              >
+                ▶ Reproduzir prévia
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setReplay((value) => value + 1)}
-              className="rounded-md border border-secondary-border px-3 py-1.5 text-xs font-semibold text-secondary-pure transition hover:border-accent"
-            >
-              ▶ Reproduzir prévia
-            </button>
-          </div>
-        </Section>
+          </Section>
 
-        <Section title="O que animar">
-          <ul className="space-y-3">
-            {CATEGORY_OPTIONS.map((category) => (
-              <li key={category.id} className="flex items-start justify-between gap-4">
-                <div>
-                  <p
-                    id={`${id}-${category.id}`}
-                    className="text-xs font-semibold text-secondary-pure"
-                  >
-                    {category.label}
-                  </p>
-                  <p className="text-[11px] text-secondary-muted">{category.description}</p>
-                </div>
-                <Switch
-                  checked={prefs.categories[category.id]}
-                  labelledBy={`${id}-${category.id}`}
-                  onChange={(checked) =>
-                    updateMotionPreferences({ categories: { [category.id]: checked } })
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        </Section>
+          <Section title="O que animar">
+            <ul className="space-y-3">
+              {CATEGORY_OPTIONS.map((category) => (
+                <li key={category.id} className="flex items-start justify-between gap-4">
+                  <div>
+                    <p
+                      id={`${id}-${category.id}`}
+                      className="text-xs font-semibold text-secondary-pure"
+                    >
+                      {category.label}
+                    </p>
+                    <p className="text-[11px] text-secondary-muted">{category.description}</p>
+                  </div>
+                  <Switch
+                    checked={prefs.categories[category.id]}
+                    labelledBy={`${id}-${category.id}`}
+                    onChange={(checked) =>
+                      updateMotionPreferences({ categories: { [category.id]: checked } })
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          </Section>
 
-        <Section title="Acessibilidade">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p id={`${id}-system`} className="text-xs font-semibold text-secondary-pure">
-                Respeitar &quot;reduzir movimento&quot; do sistema
-              </p>
-              <p className="text-[11px] text-secondary-muted">
-                Quando o sistema operacional pede menos movimento, as animações viram apenas
-                esmaecimentos e os efeitos contínuos são pausados.
-                {systemReduced ? " Seu sistema está pedindo movimento reduzido." : ""}
-              </p>
+          <Section title="Acessibilidade">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p id={`${id}-system`} className="text-xs font-semibold text-secondary-pure">
+                  Respeitar &quot;reduzir movimento&quot; do sistema
+                </p>
+                <p className="text-[11px] text-secondary-muted">
+                  Quando o sistema operacional pede menos movimento, as animações viram apenas
+                  esmaecimentos e os efeitos contínuos são pausados.
+                  {systemReduced ? " Seu sistema está pedindo movimento reduzido." : ""}
+                </p>
+              </div>
+              <Switch
+                checked={prefs.respectSystem}
+                labelledBy={`${id}-system`}
+                onChange={(respectSystem) => updateMotionPreferences({ respectSystem })}
+              />
             </div>
-            <Switch
-              checked={prefs.respectSystem}
-              labelledBy={`${id}-system`}
-              onChange={(respectSystem) => updateMotionPreferences({ respectSystem })}
-            />
-          </div>
-        </Section>
-      </fieldset>
+          </Section>
+        </fieldset>
+      </details>
 
       <div className="flex justify-end border-t border-secondary-border/60 pt-4">
         <button

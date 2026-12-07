@@ -4,16 +4,16 @@ import { useState } from "react";
 import type { CoinsBalance } from "@/lib/validators/character";
 import { CurrencyConversionModal } from "@/components/characters/CurrencyConversionModal";
 import { COIN_KEYS, totalInBronze } from "@/lib/currency";
+import { COIN_ICONS, LmCoinOuroIcon } from "@/components/assets";
 
 export { COIN_KEYS } from "@/lib/currency";
 
 export const COIN_CONFIG: Record<
   keyof CoinsBalance,
-  { name: string; icon: string; color: string; bg: string; border: string; valueInGold: number }
+  { name: string; color: string; bg: string; border: string; valueInGold: number }
 > = {
   diamante: {
     name: "Diamante",
-    icon: "💎",
     color: "text-[#B9F2FF]",
     bg: "bg-cyan-950/40",
     border: "border-cyan-800/50",
@@ -21,7 +21,6 @@ export const COIN_CONFIG: Record<
   },
   platina: {
     name: "Platina",
-    icon: "🔷",
     color: "text-[#E5E4E2]",
     bg: "bg-slate-900/60",
     border: "border-slate-700/50",
@@ -29,7 +28,6 @@ export const COIN_CONFIG: Record<
   },
   ouro: {
     name: "Ouro",
-    icon: "🟡",
     color: "text-[#FFD700]",
     bg: "bg-amber-950/40",
     border: "border-amber-700/50",
@@ -37,7 +35,6 @@ export const COIN_CONFIG: Record<
   },
   prata: {
     name: "Prata",
-    icon: "⚪",
     color: "text-[#C0C0C0]",
     bg: "bg-zinc-900/60",
     border: "border-zinc-700/50",
@@ -45,7 +42,6 @@ export const COIN_CONFIG: Record<
   },
   bronze: {
     name: "Bronze",
-    icon: "🟤",
     color: "text-[#CD7F32]",
     bg: "bg-orange-950/40",
     border: "border-orange-800/50",
@@ -87,9 +83,7 @@ export function CurrencySummary({
       {label && <span className="sr-only">{label}</span>}
       {showGoldEquivalent && (
         <div className="flex max-w-full min-w-0 items-center gap-2 overflow-hidden rounded-xl border border-amber-500/30 bg-amber-950/30 px-3.5 py-1.5 shadow-[0_0_15px_rgba(245,158,11,0.15)]">
-          <span className="text-lg" aria-hidden="true">
-            🪙
-          </span>
+          <LmCoinOuroIcon size={20} className="shrink-0" />
           <span className="text-xs font-semibold uppercase tracking-wider text-amber-300/90">
             Total:
           </span>
@@ -110,6 +104,7 @@ export function CurrencySummary({
         <div className="flex w-max min-w-full flex-nowrap gap-2">
           {COIN_KEYS.map((key) => {
             const config = COIN_CONFIG[key];
+            const CoinIcon = COIN_ICONS[key];
             const amount = balance[key] ?? 0;
             return (
               <button
@@ -124,9 +119,7 @@ export function CurrencySummary({
                 aria-label={`${config.name}: ${amount.toLocaleString("pt-BR")}`}
                 className={`flex size-16 shrink-0 snap-start flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border ${config.border} ${config.bg} text-xs`}
               >
-                <span className="shrink-0 text-lg leading-none" aria-hidden="true">
-                  {config.icon}
-                </span>
+                <CoinIcon size={24} className="shrink-0" />
                 <span className={`font-bold ${config.color}`}>
                   {amount.toLocaleString("pt-BR")}
                 </span>

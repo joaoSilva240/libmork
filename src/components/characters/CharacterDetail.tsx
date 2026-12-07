@@ -13,6 +13,13 @@ import { rollD20WithModifier } from "@/lib/engine/dice";
 import { ShareLink } from "@/components/characters/ShareLink";
 import { ImageUpload } from "@/components/characters/ImageUpload";
 import { CharacterContent } from "@/components/characters/CharacterContent";
+import { Pf2eSheetDefense } from "@/components/characters/Pf2eSheetDefense";
+import { Pf2eSheetSkills } from "@/components/characters/Pf2eSheetSkills";
+import {
+  Pf2eSheetWeapons,
+  type Pf2eAttackRollPayload,
+  type Pf2eWeaponRow,
+} from "@/components/characters/Pf2eSheetWeapons";
 import { NfcManager } from "@/components/characters/NfcManager";
 import { RestPopover } from "@/components/characters/RestPopover";
 import { calculateRest, REST_OPTIONS, type RestType } from "@/lib/engine/rest";
@@ -21,14 +28,9 @@ import { generateUUID } from "@/lib/utils/uuid";
 import { Spinner } from "@/components/ui";
 import { CurrencyPouch } from "@/components/characters/CurrencyPouch";
 import type { CoinsBalance } from "@/lib/validators/character";
-import {
-  StatusFilledIcon,
-  SkillsFilledIcon,
-  InventoryFilledIcon,
-  SettingsFilledIcon,
-  ArrowLeftIcon,
-  LogOutIcon,
-} from "@/components/ui/Icons";
+import { StatusFilledIcon, SkillsFilledIcon, ArrowLeftIcon } from "@/components/ui/Icons";
+import { LmInventoryIcon, LmLogoutIcon, LmSettingsIcon } from "@/components/icons";
+import { LmAttributeIcon } from "@/components/assets";
 import { BottomNav } from "@/components/ui/BottomNav";
 import {
   useSocket,
@@ -60,15 +62,6 @@ const ATTRIBUTE_LABELS: Record<Attribute, string> = {
   inteligencia: "Inteligência",
   empatia: "Empatia",
   sorte: "Sorte",
-};
-
-const ATTRIBUTE_DINGS_LETTERS: Record<Attribute, string> = {
-  forca: "F",
-  destreza: "R",
-  vigor: "J",
-  inteligencia: "P",
-  empatia: "K",
-  sorte: "S",
 };
 
 export function CharacterDetail() {
@@ -147,6 +140,7 @@ export function CharacterDetail() {
   const [manualInitiative, setManualInitiative] = useState("");
   const [defenseRequestPayload, setDefenseRequestPayload] =
     useState<DefenseReactionRequestPayload | null>(null);
+  const [campaignRulesEngine, setCampaignRulesEngine] = useState<string | null>(null);
 
   // Pontos de Sombra (RF-045, D-26)
   const [showShadowModal, setShowShadowModal] = useState(false);
@@ -318,6 +312,7 @@ export function CharacterDetail() {
             dice3dPlayersEnabled: data.data.dice3dPlayersEnabled ?? true,
             dice3dMasterEnabled: data.data.dice3dMasterEnabled ?? true,
           });
+          setCampaignRulesEngine(data.data.rulesEngine ?? null);
         }
       })
       .catch(() => {});
@@ -928,6 +923,34 @@ export function CharacterDetail() {
     }, DICE_ROLL_LOADING_DELAY);
   };
 
+  const handlePf2eWeaponRoll = (payload: Pf2eAttackRollPayload) => {
+    if (!character) return;
+
+    const sign = payload.bonus >= 0 ? "+" : "-";
+    const formula = `1d20 ${sign} ${Math.abs(payload.bonus)}`;
+    const detail = `Dado [${payload.die}] ${sign} ${Math.abs(payload.bonus)} = ${payload.total}`;
+
+    showDice3D(d20s(payload.die));
+    setActiveRollResult({
+      title: `${payload.weaponName} — ${payload.attackIndex + 1}º ataque`,
+      formula,
+      result: payload.total,
+      detail,
+    });
+
+    rollDice({
+      campaignId: character.campaignId ?? "",
+      actorId: character.id,
+      actorName: character.name,
+      rollType: `Ataque: ${payload.weaponName}`,
+      formula,
+      result: payload.total,
+      diceDetail: detail,
+      senderRole: "player",
+      rolledDice: d20s(payload.die),
+    });
+  };
+
   const handleDismissSkillsToast = () => {
     setShowSkillsToast(false);
     if (typeof window !== "undefined" && character?.id) {
@@ -980,6 +1003,8 @@ export function CharacterDetail() {
     100,
     Math.max(0, (character.hitPointsCurrent / Math.max(character.hitPointsMax, 1)) * 100),
   );
+  const isPf2eCampaign = campaignRulesEngine === "pf2e";
+  const inventoryRows: Pf2eWeaponRow[] = Array.isArray(inventoryItems) ? inventoryItems : [];
 
   return (
     <div className="relative mx-auto min-h-screen max-w-md bg-gray-950 text-gray-100 pb-[calc(6rem+env(safe-area-inset-bottom))] shadow-2xl font-sans">
@@ -1215,6 +1240,15 @@ export function CharacterDetail() {
           </div>
         </div>
 
+        {/* Topo da ficha PF2e: CA, Percepção e Salvaguardas */}
+        {isPf2eCampaign && (
+          <Pf2eSheetDefense
+            rulesEngine={campaignRulesEngine}
+            attributes={character.attributes}
+            level={character.level}
+          />
+        )}
+
         {/* TAB 1: STATUS */}
         {activeTab === "status" && (
           <div className="space-y-4 animate-in fade-in duration-200 flex-1 flex flex-col">
@@ -1245,9 +1279,7 @@ export function CharacterDetail() {
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
-                        <span className="text-[1.575rem] font-dings leading-none">
-                          {ATTRIBUTE_DINGS_LETTERS[attr]}
-                        </span>
+                        <LmAttributeIcon attribute={attr} size={28} className="shrink-0" />
                         <span className="text-xs font-semibold text-secondary-pure">
                           {ATTRIBUTE_LABELS[attr]}
                         </span>
@@ -1270,6 +1302,16 @@ export function CharacterDetail() {
                 })}
               </div>
             </div>
+
+            {/* Armas com os 3 ataques e penalidade de ataque múltiplo (MAP) */}
+            {isPf2eCampaign && (
+              <Pf2eSheetWeapons
+                rows={inventoryRows}
+                level={character.level}
+                attributes={character.attributes}
+                onRollAttack={handlePf2eWeaponRoll}
+              />
+            )}
           </div>
         )}
 
@@ -1306,6 +1348,11 @@ export function CharacterDetail() {
               </div>
             )}
 
+            {/* Perícias com proficiência TEML (Pathfinder 2e) */}
+            {isPf2eCampaign && (
+              <Pf2eSheetSkills characterId={character.id} level={character.level} />
+            )}
+
             {/* Gerenciador completo de Perícias */}
             <CharacterContent
               characterId={character.id}
@@ -1329,6 +1376,7 @@ export function CharacterDetail() {
               combatants={combatState?.combatants ?? []}
               defaultType="skills"
               allowedTypes={["skills"]}
+              rulesEngine={campaignRulesEngine}
               isTurnLocked={isTurnLocked}
               onStartRolling={() => setIsRollingDice(true)}
               onEndRolling={() => setIsRollingDice(false)}
@@ -1399,6 +1447,7 @@ export function CharacterDetail() {
               combatants={combatState?.combatants ?? []}
               defaultType="items"
               allowedTypes={["items", "spells", "conditions"]}
+              rulesEngine={campaignRulesEngine}
               isTurnLocked={isTurnLocked}
               onStartRolling={() => setIsRollingDice(true)}
               onEndRolling={() => setIsRollingDice(false)}
@@ -1431,7 +1480,7 @@ export function CharacterDetail() {
 
         {/* TAB 4: CONFIGURAÇÕES */}
         {activeTab === "settings" && (
-          <div className="space-y-4 animate-in fade-in duration-200 flex-1 flex flex-col justify-end">
+          <div className="space-y-3 animate-in fade-in duration-200 flex-1 flex flex-col">
             <div className="rounded-2xl border border-gray-800 bg-gray-900 p-4 space-y-4 shadow-sm">
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-300">
                 Gerenciamento da Ficha
@@ -1457,27 +1506,42 @@ export function CharacterDetail() {
               </div>
 
               {/* Upload de Foto */}
-              <div className="border-b border-gray-800 pb-4">
-                <p className="mb-2 text-xs font-medium text-gray-400">Imagem do Personagem</p>
-                <ImageUpload
-                  characterId={character.id}
-                  currentImageUrl={character.imageUrl}
-                  characterName={character.name}
-                  onUploaded={(imageUrl) =>
-                    setCharacter((prev) => (prev ? { ...prev, imageUrl } : prev))
-                  }
-                />
-              </div>
+              <details className="rounded-xl border border-secondary-border bg-secondary-card p-3">
+                <summary className="cursor-pointer py-2 text-sm font-semibold text-secondary-pure">
+                  Avatar
+                </summary>
+                <div className="mt-3 space-y-3">
+                  <p className="mb-2 text-xs font-medium text-gray-400">Imagem do Personagem</p>
+                  <ImageUpload
+                    characterId={character.id}
+                    currentImageUrl={character.imageUrl}
+                    characterName={character.name}
+                    onUploaded={(imageUrl) =>
+                      setCharacter((prev) => (prev ? { ...prev, imageUrl } : prev))
+                    }
+                  />
+                </div>
+              </details>
 
               {/* Links Públicos de Compartilhamento */}
-              <div className="border-b border-gray-800 pb-4">
-                <ShareLink characterId={character.id} />
-              </div>
+              <details className="rounded-xl border border-secondary-border bg-secondary-card p-3">
+                <summary className="cursor-pointer py-2 text-sm font-semibold text-secondary-pure">
+                  Compartilhar
+                </summary>
+                <div className="mt-3 space-y-3">
+                  <ShareLink characterId={character.id} />
+                </div>
+              </details>
 
               {/* Associação de Etiquetas NFC */}
-              <div className="border-b border-gray-800 pb-4">
-                <NfcManager characterId={character.id} />
-              </div>
+              <details className="rounded-xl border border-secondary-border bg-secondary-card p-3">
+                <summary className="cursor-pointer py-2 text-sm font-semibold text-secondary-pure">
+                  NFC
+                </summary>
+                <div className="mt-3 space-y-3">
+                  <NfcManager characterId={character.id} />
+                </div>
+              </details>
 
               {/* Exclusão do Personagem */}
               <div className="pt-2">
@@ -1488,7 +1552,7 @@ export function CharacterDetail() {
                   title="Voltar para a Frente do Jogador"
                   aria-label="Voltar para a Frente do Jogador"
                 >
-                  <LogOutIcon className="h-5 w-5 text-gray-300" />
+                  <LmLogoutIcon className="h-5 w-5 text-gray-300" />
                 </button>
                 <button
                   onClick={handleDelete}
@@ -1525,12 +1589,12 @@ export function CharacterDetail() {
           {
             id: "inventory",
             label: "Inventário",
-            icon: <InventoryFilledIcon className="h-6 w-6" />,
+            icon: <LmInventoryIcon className="h-6 w-6" />,
           },
           {
             id: "settings",
             label: "Configurações",
-            icon: <SettingsFilledIcon className="h-6 w-6" />,
+            icon: <LmSettingsIcon className="h-6 w-6" />,
           },
         ]}
       />
@@ -1627,6 +1691,7 @@ export function CharacterDetail() {
           targetVigor={character.attributes.vigor}
           targetDestreza={character.attributes.destreza}
           targetLevel={character.level}
+          rulesEngine={campaignRulesEngine}
           onRespond={handleRespondDefense}
           onClose={() => setDefenseRequestPayload(null)}
         />
@@ -1639,6 +1704,7 @@ export function CharacterDetail() {
           level={character.level}
           vigor={character.attributes.vigor}
           inteligencia={character.attributes.inteligencia}
+          rulesEngine={campaignRulesEngine}
           onRollDeathSave={(_success, _die, _dc, details) => {
             rollDice({
               campaignId: character.campaignId ?? "",

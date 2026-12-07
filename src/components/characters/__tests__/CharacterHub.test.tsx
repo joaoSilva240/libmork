@@ -45,9 +45,22 @@ function stubFetch() {
       if (url.includes("/hub")) {
         return Promise.resolve({ ok: true, json: async () => hubResponse });
       }
+      if (url.endsWith("/image") && init?.method === "POST") {
+        patchSpy(url, init);
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: { bannerUrl: "/api/uploads/characters/banner.webp" },
+          }),
+        });
+      }
       if (init?.method === "PATCH") {
         patchSpy(url, init);
-        return Promise.resolve({ ok: true, json: async () => ({ success: true, data: {} }) });
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ success: true, data: JSON.parse(init.body as string) }),
+        });
       }
       return Promise.resolve({ ok: true, json: async () => ({ success: true, data: {} }) });
     }),
@@ -58,6 +71,7 @@ describe("CharacterHub (Issue #79)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     hubResponse = ownerHub;
+    document.cookie = "libmork_csrf=test-token; path=/";
     stubFetch();
   });
 
@@ -85,7 +99,11 @@ describe("CharacterHub (Issue #79)", () => {
 
   it("dono vê compartilhar e edita a biografia via PATCH", async () => {
     render(<CharacterHub />);
+    await screen.findByText("Artemis");
+    expect(screen.queryByTestId("mock-share-link")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Compartilhar personagem" }));
     expect(await screen.findByTestId("mock-share-link")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /fechar/i }));
 
     fireEvent.click(screen.getByTestId("edit-bio-button"));
     const textarea = screen.getByTestId("bio-textarea");
@@ -96,6 +114,57 @@ describe("CharacterHub (Issue #79)", () => {
     const [url, init] = patchSpy.mock.calls[0];
     expect(url).toBe("/api/characters/char-1");
     expect(JSON.parse(init.body as string)).toEqual({ description: "Nova biografia da Artemis." });
+  });
+
+  it("edita nome e banner pelo menu do cabeçalho", async () => {
+    render(<CharacterHub />);
+    await screen.findByText("Artemis");
+    fireEvent.click(screen.getByRole("button", { name: "Editar personagem" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Nome" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Nome" }), {
+      target: { value: "Artemis Nova" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await screen.findByText("Artemis Nova");
+    fireEvent.click(screen.getByRole("button", { name: "Editar personagem" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Banner" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Banner" }), {
+      target: { value: "https://example.com/banner.webp" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() =>
+      expect(screen.getByAltText("Banner do personagem")).toHaveAttribute(
+        "src",
+        "https://example.com/banner.webp",
+      ),
+    );
+    expect(JSON.parse(patchSpy.mock.calls[1][1].body)).toEqual({
+      bannerUrl: "https://example.com/banner.webp",
+    });
+  });
+
+  it("envia upload do banner com o destino correto", async () => {
+    render(<CharacterHub />);
+    await screen.findByText("Artemis");
+    fireEvent.click(screen.getByRole("button", { name: "Editar personagem" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Banner" }));
+    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+    const file = new File(["image"], "banner.webp", { type: "image/webp" });
+    fireEvent.change(screen.getByLabelText("Banner", { selector: "input" }), {
+      target: { files: [file] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(patchSpy).toHaveBeenCalled());
+    const [url, init] = patchSpy.mock.calls[0];
+    expect(url).toBe("/api/characters/char-1/image");
+    expect(init.body.get("target")).toBe("banner");
+    expect(init.body.get("image").name).toBe("banner.webp");
+    await waitFor(() =>
+      expect(screen.getByAltText("Banner do personagem")).toHaveAttribute(
+        "src",
+        "/api/uploads/characters/banner.webp",
+      ),
+    );
   });
 
   it("visitante não vê compartilhar nem edição de biografia", async () => {

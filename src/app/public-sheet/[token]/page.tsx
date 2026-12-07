@@ -69,6 +69,7 @@ export default function PublicSheetPage() {
         <CharacterHeroCard
           name={sheet.name}
           imageUrl={sheet.imageUrl}
+          bannerUrl={sheet.bannerUrl}
           description={sheet.description}
           level={sheet.level}
           xp={sheet.xp}

@@ -496,7 +496,7 @@ export function ActiveChatRoom({
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
             data-testid="chat-input-textarea"
-            className="block h-10 min-h-[2.5rem] w-full resize-none rounded-xl border border-secondary-border bg-secondary-input px-3.5 py-2.5 text-xs leading-5 text-secondary-pure placeholder-secondary-muted focus:outline-none focus:ring-1 focus:ring-accent max-h-32 disabled:cursor-not-allowed disabled:opacity-60"
+            className="block h-10 min-h-[2.5rem] w-full resize-none rounded-xl border border-secondary-border bg-secondary-input px-3.5 py-2.5 text-base md:text-sm leading-5 text-secondary-pure placeholder-secondary-muted focus:outline-none focus:ring-1 focus:ring-accent max-h-32 disabled:cursor-not-allowed disabled:opacity-60"
           />
         </div>
 

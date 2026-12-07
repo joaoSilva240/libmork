@@ -21,8 +21,8 @@ describe("MasterSettingsPage Tabs & Theme Control", () => {
   it("renders tab navigation with 'Tema e Aparência' and 'Tela do Mestre & Módulos'", () => {
     renderComponent();
 
-    const themeTab = screen.getByRole("tab", { name: /Tema e Aparência/i });
-    const screenTab = screen.getByRole("tab", { name: /Tela do Mestre & Módulos/i });
+    const themeTab = screen.getByRole("tab", { name: /Aparência/i });
+    const screenTab = screen.getByRole("tab", { name: /Escudo/i });
 
     expect(themeTab).toBeInTheDocument();
     expect(screenTab).toBeInTheDocument();
@@ -33,11 +33,11 @@ describe("MasterSettingsPage Tabs & Theme Control", () => {
   it("switches to 'Tela do Mestre & Módulos' tab when clicked", () => {
     renderComponent();
 
-    const screenTab = screen.getByRole("tab", { name: /Tela do Mestre & Módulos/i });
+    const screenTab = screen.getByRole("tab", { name: /Escudo/i });
     fireEvent.click(screenTab);
 
     expect(screenTab).toHaveAttribute("aria-selected", "true");
-    const themeTab = screen.getByRole("tab", { name: /Tema e Aparência/i });
+    const themeTab = screen.getByRole("tab", { name: /Aparência/i });
     expect(themeTab).toHaveAttribute("aria-selected", "false");
   });
 

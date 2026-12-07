@@ -1,18 +1,8 @@
 "use client";
 
 import { useState, type ComponentType } from "react";
-import {
-  GripVertical,
-  ArrowUp,
-  ArrowDown,
-  ArrowLeftRight,
-  Music,
-  Image,
-  MapPin,
-  Users,
-  UserCheck,
-  ScrollText,
-} from "lucide-react";
+import { GripVertical, ArrowUp, ArrowDown, ArrowLeftRight, Music, Image } from "lucide-react";
+import { LmCharactersIcon, LmNotesIcon, LmPlayersIcon, LmScenesIcon } from "@/components/icons";
 import type { MasterScreenConfig, ShieldModuleId } from "@/hooks/useMasterScreenConfig";
 
 type MasterScreenConfigPanelProps = {
@@ -36,14 +26,14 @@ const MODULE_META: Record<
   { label: string; icon: ComponentType<{ size?: number; className?: string }> }
 > = {
   // Blocos consolidados da issue #89
-  mediaPanel: { label: "Cenário & Mídia (Mundos/Assets/Jukebox)", icon: MapPin },
-  actorsPanel: { label: "Participantes (Personagens/Jogadores)", icon: Users },
-  worlds: { label: "Mundos & Cenas", icon: MapPin },
+  mediaPanel: { label: "Cenário & Mídia (Mundos/Assets/Jukebox)", icon: LmScenesIcon },
+  actorsPanel: { label: "Participantes (Personagens/Jogadores)", icon: LmPlayersIcon },
+  worlds: { label: "Mundos & Cenas", icon: LmScenesIcon },
   assets: { label: "Assets & Handouts", icon: Image },
   jukebox: { label: "Jukebox de Áudio", icon: Music },
-  charactersNpcs: { label: "Personagens & NPCs", icon: Users },
-  players: { label: "Jogadores Conectados", icon: UserCheck },
-  sessionLog: { label: "Log da Sessão", icon: ScrollText },
+  charactersNpcs: { label: "Personagens & NPCs", icon: LmCharactersIcon },
+  players: { label: "Jogadores Conectados", icon: LmPlayersIcon },
+  sessionLog: { label: "Log da Sessão", icon: LmNotesIcon },
 };
 
 // Flag de visibilidade que controla cada módulo no escudo. "worlds" é exibido

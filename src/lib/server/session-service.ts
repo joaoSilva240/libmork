@@ -397,7 +397,7 @@ export async function getSessionFeed(userId: string, page = 1) {
   const items: SessionSummary[] = [];
   for (const row of rows.slice(0, limit)) {
     const summary = await buildSummary(row, userId);
-    if (summary.remainingSlots > 0) {
+    if (summary.remainingSlots > 0 || summary.userApplication) {
       items.push(summary);
     }
   }
@@ -476,7 +476,7 @@ export async function applyToSession(
       preferredStart: allDay ? null : input.preferredStart,
       preferredEnd: allDay ? null : input.preferredEnd,
       allDay,
-      status: "interested",
+      status: existing?.status === "accepted" ? "accepted" : "interested",
       appliedAt: new Date(),
     };
 

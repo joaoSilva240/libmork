@@ -4,12 +4,36 @@
 // Executado no CLIENTE para velocidade (D-43).
 // =============================================================================
 
-import { ATTRIBUTE_BASE_VALUE, ATTRIBUTE_FREE_POINTS, ATTRIBUTES } from "@/lib/utils/constants";
-import type { Attribute } from "@/lib/utils/constants";
+import {
+  ATTRIBUTE_BASE_VALUE,
+  ATTRIBUTE_FREE_POINTS,
+  ATTRIBUTES,
+  PF2E_ATTRIBUTES,
+} from "@/lib/utils/constants";
+import type { Attribute, Pf2eAttribute } from "@/lib/utils/constants";
 
 /** Mapa de atributos do personagem; Sorte é opcional para personagens legados. */
 export type AttributeMap = Record<Exclude<Attribute, "sorte">, number> &
   Partial<Record<"sorte", number>>;
+
+/** Atributos aceitos na normalização: chaves do Libmork ou canônicas do PF2e. */
+export type NormalizableAttributes = Partial<Record<Attribute, number>> &
+  Partial<Record<Pf2eAttribute, number>>;
+
+/** Tradução dos atributos canônicos do Pathfinder 2e para os do Libmork. */
+const PF2E_TO_LIBMORK_ATTRIBUTE = {
+  strength: "forca",
+  dexterity: "destreza",
+  constitution: "vigor",
+  intelligence: "inteligencia",
+  wisdom: "empatia",
+  charisma: "sorte",
+} satisfies Record<(typeof PF2E_ATTRIBUTES)[number], Attribute>;
+
+/** Índice reverso (Libmork → PF2e) usado na normalização. */
+const LIBMORK_TO_PF2E_ATTRIBUTE = Object.fromEntries(
+  Object.entries(PF2E_TO_LIBMORK_ATTRIBUTE).map(([pf2e, libmork]) => [libmork, pf2e]),
+) as Record<Attribute, Pf2eAttribute>;
 
 type RaceAttributeBonusKey = Exclude<Attribute, "sorte">;
 export type RaceAttributeBonuses = Partial<Record<RaceAttributeBonusKey, number>>;
@@ -34,16 +58,16 @@ export type HeritageBonuses = {
 };
 
 export function normalizeAttributeMap(
-  attributes: Partial<Record<Attribute, number>>,
+  attributes: NormalizableAttributes,
 ): Record<Attribute, number> {
-  return {
-    forca: attributes.forca ?? ATTRIBUTE_BASE_VALUE,
-    destreza: attributes.destreza ?? ATTRIBUTE_BASE_VALUE,
-    vigor: attributes.vigor ?? ATTRIBUTE_BASE_VALUE,
-    inteligencia: attributes.inteligencia ?? ATTRIBUTE_BASE_VALUE,
-    empatia: attributes.empatia ?? ATTRIBUTE_BASE_VALUE,
-    sorte: attributes.sorte ?? ATTRIBUTE_BASE_VALUE,
-  };
+  return Object.fromEntries(
+    ATTRIBUTES.map((attribute) => [
+      attribute,
+      attributes[attribute] ??
+        attributes[LIBMORK_TO_PF2E_ATTRIBUTE[attribute]] ??
+        ATTRIBUTE_BASE_VALUE,
+    ]),
+  ) as Record<Attribute, number>;
 }
 
 const HERITAGE_ATTRIBUTES = ["forca", "destreza", "vigor", "inteligencia", "empatia"] as const;

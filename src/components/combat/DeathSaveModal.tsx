@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { getGameSystem } from "@/lib/engine";
+import { getGameSystemForRulesEngine } from "@/lib/engine";
 import { d20s, showDice3D } from "@/lib/dice3d";
 
 interface DeathSaveModalProps {
@@ -9,6 +9,7 @@ interface DeathSaveModalProps {
   level: number;
   vigor: number;
   inteligencia: number;
+  rulesEngine?: string | null;
   onRollDeathSave: (success: boolean, die: number, dc: number, details: string) => void;
   onPhoenixRebirth: (newLevel: number, newHpMax: number, newManaMax: number) => void;
   onPermanentDeath: (shadowPointsGained: number) => void;
@@ -20,6 +21,7 @@ export function DeathSaveModal({
   level,
   vigor,
   inteligencia,
+  rulesEngine,
   onRollDeathSave,
   onPhoenixRebirth,
   onPermanentDeath,
@@ -30,7 +32,7 @@ export function DeathSaveModal({
   const [lastRollDetails, setLastRollDetails] = useState<string | null>(null);
   const [mode, setMode] = useState<"saves" | "phoenix" | "dead">("saves");
 
-  const system = getGameSystem("libmork");
+  const system = getGameSystemForRulesEngine(rulesEngine);
   const vigorMod = system.getModifier(vigor);
   const dc = system.getDeathSaveDifficulty(vigor);
 

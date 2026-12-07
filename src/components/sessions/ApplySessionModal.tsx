@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/client/csrf";
 import React, { useEffect, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -21,11 +22,13 @@ type ApplySessionModalProps = {
 
 export function ApplySessionModal({ session, isOpen, onClose, onApplied }: ApplySessionModalProps) {
   const [characters, setCharacters] = useState<CharacterOption[]>([]);
-  const [characterId, setCharacterId] = useState("");
-  const [selectedDays, setSelectedDays] = useState<string[]>([]);
-  const [allDay, setAllDay] = useState(true);
-  const [timeStart, setTimeStart] = useState("");
-  const [timeEnd, setTimeEnd] = useState("");
+  const [characterId, setCharacterId] = useState(session.userApplication?.characterId ?? "");
+  const [selectedDays, setSelectedDays] = useState<string[]>(
+    session.userApplication?.availableDays ?? [],
+  );
+  const [allDay, setAllDay] = useState(session.userApplication?.allDay ?? true);
+  const [timeStart, setTimeStart] = useState(session.userApplication?.preferredStart ?? "");
+  const [timeEnd, setTimeEnd] = useState(session.userApplication?.preferredEnd ?? "");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -86,7 +89,7 @@ export function ApplySessionModal({ session, isOpen, onClose, onApplied }: Apply
 
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/sessions/${session.id}/candidates`, {
+      const res = await apiFetch(`/api/sessions/${session.id}/candidates`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -118,7 +121,9 @@ export function ApplySessionModal({ session, isOpen, onClose, onApplied }: Apply
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/20 text-accent">
               <Sparkles className="h-4 w-4" />
             </div>
-            <h3 className="text-base font-bold text-secondary-pure">Tenho Interesse</h3>
+            <h3 className="text-base font-bold text-secondary-pure">
+              Disponibilidade para a sessão
+            </h3>
           </div>
           <Modal.CloseButton />
         </Modal.Header>

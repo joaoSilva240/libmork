@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Sparkles } from "lucide-react";
 import {
   ATTRIBUTES,
   ATTRIBUTE_BASE_VALUE,
@@ -14,13 +15,17 @@ import { getDerivedStats, getModifier } from "@/lib/engine/attributes";
 import { Button, Input, Spinner } from "@/components/ui";
 import { Toast } from "@/components/ui/Toast";
 import { generateUUID } from "@/lib/utils/uuid";
-import { HeartAwakeningModal } from "@/components/characters/HeartAwakeningModal";
-import type { HeartAwakeningResult } from "@/components/characters/HeartAwakeningModal";
+import { CharacterAICreationOverlay } from "@/components/characters/CharacterAICreationOverlay";
+import type {
+  AICreationDraft,
+  AICreationPreview,
+} from "@/components/characters/CharacterAICreationOverlay";
 import {
   useClassesQuery,
   useContentByTypeQuery,
   useRacesQuery,
 } from "@/hooks/queries/useMetadataQueries";
+import { LmAttributeIcon } from "@/components/assets";
 
 // =============================================================================
 // Types
@@ -306,11 +311,7 @@ export function CharacterWizard() {
     Array<{ id: string; message: string; type?: "error" | "success" | "info" | "warning" }>
   >([]);
   const [hydrated, setHydrated] = useState(false);
-  const [showAwakeningModal, setShowAwakeningModal] = useState(false);
-  const { data: classesResponse } = useClassesQuery();
-  const { data: racesResponse } = useRacesQuery();
-  const classes = classesResponse?.data ?? [];
-  const races = racesResponse?.data ?? [];
+  const [isAICreationOpen, setIsAICreationOpen] = useState(false);
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
   const [pendingImagePreview, setPendingImagePreview] = useState<string | null>(null);
 
@@ -333,53 +334,6 @@ export function CharacterWizard() {
   const removeToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
-
-  const handleAwakeningComplete = useCallback(
-    (result: HeartAwakeningResult) => {
-      let matchedClassId: string | null = null;
-      if (result.suggestedClass) {
-        const suggestedLower = result.suggestedClass.trim().toLowerCase();
-        const foundClass = classes.find((c) => c.name.trim().toLowerCase() === suggestedLower);
-        if (foundClass) {
-          matchedClassId = foundClass.id;
-        }
-      }
-
-      let matchedRaceId: string | null = null;
-      if (result.suggestedRace) {
-        const suggestedRaceLower = result.suggestedRace.trim().toLowerCase();
-        const foundRace = races.find((r) => r.name.trim().toLowerCase() === suggestedRaceLower);
-        if (foundRace) {
-          matchedRaceId = foundRace.id;
-        }
-      }
-
-      setWizardData((prev) => {
-        let newDescription = prev.description;
-        if (result.prophecy) {
-          newDescription = prev.description
-            ? `${prev.description}\n\n${result.prophecy}`
-            : result.prophecy;
-        }
-
-        return {
-          ...prev,
-          attributes: { ...prev.attributes, ...result.attributes },
-          description: newDescription,
-          ...(matchedClassId ? { classId: matchedClassId } : {}),
-          ...(matchedRaceId ? { raceId: matchedRaceId } : {}),
-        };
-      });
-
-      addToast(
-        "O ritual despertou o seu destino! Suas opções foram selecionadas e você avançou para a revisão final.",
-        "info",
-      );
-      setCurrentStep(6);
-      setShowAwakeningModal(false);
-    },
-    [classes, races, addToast],
-  );
 
   // Clear legacy localStorage draft if present
   useEffect(() => {
@@ -568,7 +522,12 @@ export function CharacterWizard() {
 
       {/* Cabeçalho e Stepper Fixos no Topo */}
       <div className="sticky top-0 z-30 bg-gray-950/95 backdrop-blur-md pt-4 pb-3 border-b border-purple-900/30 mb-6">
-        <h2 className="mb-4 text-2xl font-bold text-white font-serif">Criar Personagem</h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-2xl font-bold text-white font-serif">Criar Personagem</h2>
+          <Button onClick={() => setIsAICreationOpen(true)} className="gap-2">
+            <Sparkles size={16} /> Conversar com a IA
+          </Button>
+        </div>
         <WizardStepper
           currentStep={currentStep}
           onStepClick={setCurrentStep}
@@ -585,7 +544,6 @@ export function CharacterWizard() {
             <WizardStepBasicInfo
               data={wizardData}
               updateData={updateData}
-              onOpenAwakeningModal={() => setShowAwakeningModal(true)}
               pendingImagePreview={pendingImagePreview}
               onImageFileChange={(file: File | null) => {
                 if (pendingImagePreview && pendingImagePreview.startsWith("blob:")) {
@@ -639,12 +597,35 @@ export function CharacterWizard() {
         </div>
       </div>
 
-      {/* Heart Awakening Modal */}
-      <HeartAwakeningModal
-        isOpen={showAwakeningModal}
-        onClose={() => setShowAwakeningModal(false)}
-        onComplete={handleAwakeningComplete}
-      />
+      {isAICreationOpen && (
+        <CharacterAICreationOverlay
+          draft={wizardData}
+          onClose={() => setIsAICreationOpen(false)}
+          onAcceptSuggestion={(suggestion: AICreationDraft) => {
+            setWizardData((current) => ({
+              ...current,
+              ...suggestion,
+              attributes: suggestion.attributes
+                ? { ...current.attributes, ...suggestion.attributes }
+                : current.attributes,
+            }));
+          }}
+          onApplyPreview={(preview: AICreationPreview) => {
+            setWizardData((current) => ({
+              ...current,
+              name: preview.name,
+              description: preview.description,
+              raceId: preview.raceId,
+              classId: preview.classId,
+              attributes: preview.attributes,
+              skills: preview.skills,
+              spells: preview.spells,
+            }));
+            setCurrentStep(6);
+            setIsAICreationOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -760,190 +741,17 @@ function WizardStepper({
 function WizardStepBasicInfo({
   data,
   updateData,
-  onOpenAwakeningModal,
   pendingImagePreview,
   onImageFileChange,
 }: {
   data: WizardData;
   updateData: (partial: Partial<WizardData>) => void;
-  onOpenAwakeningModal: () => void;
   pendingImagePreview: string | null;
   onImageFileChange: (file: File | null) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   return (
     <div className="space-y-5 rounded-xl border border-gray-800 bg-gray-900/60 p-5 sm:p-6 shadow-xl backdrop-blur-sm">
-      {/* Botão Místico Flutuante - O Despertar do Coração */}
-      <div className="fixed bottom-6 right-6 z-50 group flex flex-col items-end pointer-events-auto [margin-bottom:env(safe-area-inset-bottom)] [margin-right:env(safe-area-inset-right)]">
-        {/* Tooltip no hover para telas maiores */}
-        <div className="pointer-events-none mb-2 hidden sm:group-hover:block whitespace-nowrap rounded-lg border border-purple-500/60 bg-purple-950/95 px-3 py-1.5 text-xs font-semibold text-purple-200 shadow-[0_0_15px_rgba(168,85,247,0.3)] backdrop-blur-md transition-all animate-fade-in">
-          O Despertar do Coração (Criar com IA) ✨
-        </div>
-        <button
-          type="button"
-          onClick={onOpenAwakeningModal}
-          className="relative h-14 w-14 sm:h-16 sm:w-16 flex items-center justify-center transition-all duration-300 hover:scale-110 hover:rotate-6 active:scale-95 cursor-pointer group shrink-0 drop-shadow-[0_0_15px_rgba(168,85,247,0.6)] focus:outline-none"
-          aria-label="O Despertar do Coração (Criar com IA)"
-        >
-          {/* Glow pulsante místico com clip-path de D20 */}
-          <div className="absolute inset-0 bg-purple-500/30 animate-pulse pointer-events-none [clip-path:polygon(50%_0%,93.3%_25%,93.3%_75%,50%_100%,6.7%_75%,6.7%_25%)]" />
-
-          {/* SVG D20 (Icosaedro de RPG) */}
-          <svg viewBox="0 0 100 100" className="w-full h-full relative z-10 overflow-visible">
-            <defs>
-              {/* Gradiente de fundo de cristal/gema mística roxa/indigo */}
-              <linearGradient id="d20-bg-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#3b0764" />
-                <stop offset="50%" stopColor="#581c87" />
-                <stop offset="100%" stopColor="#1e1b4b" />
-              </linearGradient>
-
-              {/* Gradiente dourado místico para facetas e o número 20 */}
-              <linearGradient id="d20-gold-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#fef08a" />
-                <stop offset="50%" stopColor="#f59e0b" />
-                <stop offset="100%" stopColor="#b45309" />
-              </linearGradient>
-
-              {/* Reflexo cristalino superior */}
-              <linearGradient id="d20-shine-gradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.35" />
-                <stop offset="100%" stopColor="#ffffff" stopOpacity="0.0" />
-              </linearGradient>
-            </defs>
-
-            {/* Hexágono Base / Silhueta do D20 */}
-            <polygon
-              points="50,4 92,26 92,74 50,96 8,74 8,26"
-              fill="url(#d20-bg-gradient)"
-              stroke="url(#d20-gold-gradient)"
-              strokeWidth="2.5"
-              strokeLinejoin="round"
-            />
-
-            {/* Sombras e Reflexos 3D das Facetas de Cristal */}
-            <polygon points="50,4 92,26 70,36" fill="rgba(236, 72, 153, 0.15)" />
-            <polygon points="50,4 8,26 30,36" fill="rgba(192, 132, 252, 0.25)" />
-            <polygon points="50,4 70,36 30,36" fill="url(#d20-shine-gradient)" />
-            <polygon points="92,26 92,74 70,36" fill="rgba(126, 34, 206, 0.2)" />
-            <polygon points="92,74 50,70 70,36" fill="rgba(88, 28, 135, 0.3)" />
-            <polygon points="92,74 50,96 50,70" fill="rgba(58, 12, 115, 0.4)" />
-            <polygon points="50,96 8,74 50,70" fill="rgba(46, 16, 101, 0.5)" />
-            <polygon points="8,74 30,36 50,70" fill="rgba(88, 28, 135, 0.3)" />
-            <polygon points="8,74 8,26 30,36" fill="rgba(126, 34, 206, 0.2)" />
-            <polygon points="30,36 70,36 50,70" fill="rgba(168, 85, 247, 0.35)" />
-
-            {/* Linhas Finas Douradas/Roxas das Facetas do D20 */}
-            <polygon
-              points="30,36 70,36 50,70"
-              fill="none"
-              stroke="url(#d20-gold-gradient)"
-              strokeWidth="1.5"
-              strokeLinejoin="round"
-            />
-            <line
-              x1="50"
-              y1="4"
-              x2="30"
-              y2="36"
-              stroke="url(#d20-gold-gradient)"
-              strokeWidth="1.2"
-              strokeOpacity="0.85"
-            />
-            <line
-              x1="50"
-              y1="4"
-              x2="70"
-              y2="36"
-              stroke="url(#d20-gold-gradient)"
-              strokeWidth="1.2"
-              strokeOpacity="0.85"
-            />
-            <line
-              x1="92"
-              y1="26"
-              x2="70"
-              y2="36"
-              stroke="url(#d20-gold-gradient)"
-              strokeWidth="1.2"
-              strokeOpacity="0.85"
-            />
-            <line
-              x1="92"
-              y1="74"
-              x2="70"
-              y2="36"
-              stroke="url(#d20-gold-gradient)"
-              strokeWidth="1.2"
-              strokeOpacity="0.85"
-            />
-            <line
-              x1="92"
-              y1="74"
-              x2="50"
-              y2="70"
-              stroke="url(#d20-gold-gradient)"
-              strokeWidth="1.2"
-              strokeOpacity="0.85"
-            />
-            <line
-              x1="50"
-              y1="96"
-              x2="50"
-              y2="70"
-              stroke="url(#d20-gold-gradient)"
-              strokeWidth="1.2"
-              strokeOpacity="0.85"
-            />
-            <line
-              x1="8"
-              y1="74"
-              x2="50"
-              y2="70"
-              stroke="url(#d20-gold-gradient)"
-              strokeWidth="1.2"
-              strokeOpacity="0.85"
-            />
-            <line
-              x1="8"
-              y1="74"
-              x2="30"
-              y2="36"
-              stroke="url(#d20-gold-gradient)"
-              strokeWidth="1.2"
-              strokeOpacity="0.85"
-            />
-            <line
-              x1="8"
-              y1="26"
-              x2="30"
-              y2="36"
-              stroke="url(#d20-gold-gradient)"
-              strokeWidth="1.2"
-              strokeOpacity="0.85"
-            />
-
-            {/* Número 20 Gravado no Centro */}
-            <text
-              x="50"
-              y="49"
-              textAnchor="middle"
-              dominantBaseline="central"
-              fill="url(#d20-gold-gradient)"
-              className="font-black text-[20px] tracking-wider select-none font-serif"
-              style={{
-                filter: "drop-shadow(0px 1px 3px rgba(0, 0, 0, 0.9))",
-              }}
-            >
-              20
-            </text>
-
-            {/* Detalhe místico pulsante no topo */}
-            <circle cx="50" cy="30" r="1.5" fill="#fef08a" className="animate-pulse" />
-          </svg>
-        </button>
-      </div>
-
       <div>
         <h3 className="text-lg font-bold text-white tracking-wide">Informações Básicas</h3>
         <p className="text-xs text-gray-400 mt-0.5">
@@ -1417,9 +1225,14 @@ function WizardStepAttributes({
               key={attr}
               className="flex items-center justify-between rounded-xl border border-gray-800 bg-gray-900 px-4 py-3"
             >
-              <div>
-                <span className="text-sm font-semibold text-white">{ATTRIBUTE_LABELS[attr]}</span>
-                <span className="ml-2 text-xs text-gray-400">mod {mod >= 0 ? `+${mod}` : mod}</span>
+              <div className="flex items-center gap-2.5">
+                <LmAttributeIcon attribute={attr} size={28} className="shrink-0" />
+                <div>
+                  <span className="text-sm font-semibold text-white">{ATTRIBUTE_LABELS[attr]}</span>
+                  <span className="ml-2 text-xs text-gray-400">
+                    mod {mod >= 0 ? `+${mod}` : mod}
+                  </span>
+                </div>
               </div>
 
               <div className="flex items-center gap-3">
@@ -1879,7 +1692,10 @@ function WizardStepReview({
               const mod = derived.modifiers[attr];
               return (
                 <div key={attr} className="flex justify-between border-b border-gray-800/50 py-1">
-                  <span className="text-gray-300">{ATTRIBUTE_LABELS[attr]}:</span>
+                  <span className="flex items-center gap-2 text-gray-300">
+                    <LmAttributeIcon attribute={attr} size={20} className="shrink-0" />
+                    {ATTRIBUTE_LABELS[attr]}:
+                  </span>
                   <span className="font-bold text-white">
                     {val} (mod {mod >= 0 ? `+${mod}` : mod})
                   </span>

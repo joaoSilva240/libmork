@@ -7,6 +7,7 @@ import { generateUUID } from "@/lib/utils/uuid";
 import { formatPrice } from "@/lib/content/pf2e-item-formatter";
 import { COIN_CONFIG, COIN_KEYS, CurrencySummary } from "./CurrencySummary";
 import { totalInBronze } from "@/lib/currency";
+import { COIN_ICONS } from "@/components/assets";
 
 export interface WealthCharacter {
   id: string;
@@ -520,6 +521,7 @@ export function WealthManager({
           <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
             {sessionLogs.map((log) => {
               const conf = COIN_CONFIG[log.coinType];
+              const LogCoinIcon = COIN_ICONS[log.coinType];
               return (
                 <div
                   key={log.id}
@@ -533,7 +535,7 @@ export function WealthManager({
                   </div>
                   <div className="flex items-center gap-1 font-bold">
                     <span className={conf.color}>+{log.amount.toLocaleString("pt-BR")}</span>
-                    <span>{conf.icon}</span>
+                    <LogCoinIcon size={16} className="shrink-0" />
                   </div>
                 </div>
               );
@@ -665,7 +667,7 @@ export function WealthManager({
                   >
                     {COIN_KEYS.map((key) => (
                       <option key={key} value={key}>
-                        {COIN_CONFIG[key].icon} {COIN_CONFIG[key].name}
+                        {COIN_CONFIG[key].name}
                       </option>
                     ))}
                   </select>
@@ -917,6 +919,7 @@ export function WealthManager({
                       {charLogs.map((log) => {
                         const isSource = log.sourceName === detailChar.name;
                         const conf = COIN_CONFIG[log.coinType];
+                        const LogCoinIcon = COIN_ICONS[log.coinType];
 
                         return (
                           <div
@@ -942,7 +945,9 @@ export function WealthManager({
                                 {isSource ? "-" : "+"}
                                 {log.amount.toLocaleString("pt-BR")}
                               </span>
-                              <span title={conf.name}>{conf.icon}</span>
+                              <span title={conf.name}>
+                                <LogCoinIcon size={16} className="shrink-0" />
+                              </span>
                             </div>
                           </div>
                         );

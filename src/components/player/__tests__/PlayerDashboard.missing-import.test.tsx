@@ -151,6 +151,7 @@ describe("PlayerDashboard - MISSING Campaign Import and Sheet Integration", () =
     // Alternar para aba de Campanhas
     const campaignsTab = screen.getByRole("button", { name: "Campanhas" });
     fireEvent.click(campaignsTab);
+    fireEvent.click(screen.getByRole("tab", { name: "Minhas Campanhas" }));
 
     await waitFor(() => {
       expect(screen.getByText("Névoa sobre Innsmouth")).toBeInTheDocument();
@@ -219,6 +220,7 @@ describe("PlayerDashboard - MISSING Campaign Import and Sheet Integration", () =
 
     const campaignsTab = screen.getByRole("button", { name: "Campanhas" });
     fireEvent.click(campaignsTab);
+    fireEvent.click(screen.getByRole("tab", { name: "Minhas Campanhas" }));
 
     await waitFor(() => {
       expect(screen.getByText("Névoa sobre Innsmouth")).toBeInTheDocument();
@@ -320,6 +322,7 @@ describe("PlayerDashboard - MISSING Campaign Import and Sheet Integration", () =
 
     const campaignsTab = screen.getByRole("button", { name: "Campanhas" });
     fireEvent.click(campaignsTab);
+    fireEvent.click(screen.getByRole("tab", { name: "Minhas Campanhas" }));
 
     await waitFor(() => {
       expect(screen.getByText("Névoa sobre Innsmouth")).toBeInTheDocument();
@@ -414,6 +417,7 @@ describe("PlayerDashboard - MISSING Campaign Import and Sheet Integration", () =
 
     const campaignsTab = screen.getByRole("button", { name: "Campanhas" });
     fireEvent.click(campaignsTab);
+    fireEvent.click(screen.getByRole("tab", { name: "Minhas Campanhas" }));
 
     await waitFor(() => {
       expect(screen.getByText("Névoa sobre Innsmouth")).toBeInTheDocument();
@@ -484,6 +488,7 @@ describe("PlayerDashboard - MISSING Campaign Import and Sheet Integration", () =
 
     const campaignsTab = screen.getByRole("button", { name: "Campanhas" });
     fireEvent.click(campaignsTab);
+    fireEvent.click(screen.getByRole("tab", { name: "Minhas Campanhas" }));
 
     await waitFor(() => {
       expect(screen.getByText("Névoa sobre Innsmouth")).toBeInTheDocument();

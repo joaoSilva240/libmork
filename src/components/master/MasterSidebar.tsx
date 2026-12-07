@@ -1,23 +1,17 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, type ComponentType } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { useDesktopClient } from "@/hooks/useDesktopClient";
-import {
-  Dices,
-  Library,
-  Globe2,
-  Settings,
-  ChevronLeft,
-  ChevronRight,
-  Menu,
-  Server,
-  X,
-} from "lucide-react";
+import { LmDiceIcon, LmSettingsIcon } from "@/components/icons";
+import { LmEmblem } from "@/components/brand/LmEmblem";
+import { Library, Globe2, ChevronLeft, ChevronRight, Menu, Server, X } from "lucide-react";
 
 const STORAGE_KEY = "libmork-master-sidebar-collapsed";
+
+type NavIcon = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 
 export function MasterSidebar() {
   const pathname = usePathname();
@@ -67,11 +61,11 @@ export function MasterSidebar() {
     });
   };
 
-  const navItems = [
+  const navItems: { label: string; href: string; Icon: NavIcon }[] = [
     {
       label: "Campanhas",
       href: "/master",
-      Icon: Dices,
+      Icon: LmDiceIcon,
     },
     {
       label: "Biblioteca",
@@ -86,7 +80,7 @@ export function MasterSidebar() {
     {
       label: "Configurações",
       href: "/master/settings",
-      Icon: Settings,
+      Icon: LmSettingsIcon,
     },
   ];
 
@@ -107,9 +101,12 @@ export function MasterSidebar() {
           aria-expanded={mobileMenuOpen}
           className="inline-flex items-center justify-center rounded-md p-1.5 text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure transition-colors cursor-pointer"
         >
-          <Menu className="h-5 w-5" aria-hidden="true" />
+          <Menu className="h-5 w-5" aria-hidden={true} />
         </button>
-        <span className="text-sm font-bold text-secondary-pure truncate">Área do Mestre</span>
+        <span className="flex min-w-0 items-center gap-2 text-sm font-bold text-secondary-pure">
+          <LmEmblem size={22} className="shrink-0 text-accent-primary" />
+          <span className="truncate">Área do Mestre</span>
+        </span>
         <div className="w-8" aria-hidden="true" />
       </div>
 
@@ -129,14 +126,17 @@ export function MasterSidebar() {
           >
             <div className="flex flex-col">
               <div className="flex items-center justify-between border-b border-dominant-border p-4">
-                <span className="font-bold text-secondary-pure truncate">Área do Mestre</span>
+                <span className="flex min-w-0 items-center gap-2 font-bold text-secondary-pure">
+                  <LmEmblem size={28} className="shrink-0 text-accent-primary" />
+                  <span className="truncate">Área do Mestre</span>
+                </span>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="Fechar menu de navegação"
                   className="rounded p-1.5 text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure transition-colors cursor-pointer"
                 >
-                  <X className="h-4 w-4" aria-hidden="true" />
+                  <X className="h-4 w-4" aria-hidden={true} />
                 </button>
               </div>
               <nav className="flex flex-col gap-1 p-2">
@@ -155,7 +155,7 @@ export function MasterSidebar() {
                           : "hover:bg-dominant-container text-secondary-muted hover:text-secondary-pure"
                       }`}
                     >
-                      <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                      <Icon className="h-5 w-5 shrink-0" aria-hidden={true} />
                       <span className="truncate">{item.label}</span>
                     </Link>
                   );
@@ -174,7 +174,7 @@ export function MasterSidebar() {
                   title="Trocar Servidor (Gateway)"
                   aria-label="Trocar Servidor (Gateway)"
                 >
-                  <Server className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <Server className="h-4 w-4 shrink-0" aria-hidden={true} />
                   <span className="truncate">Trocar Servidor</span>
                 </button>
               )}
@@ -194,7 +194,10 @@ export function MasterSidebar() {
           {/* Top Header & Toggle Button */}
           <div className="flex items-center justify-between p-4 border-b border-dominant-border">
             {!isCollapsed && (
-              <span className="font-bold text-secondary-pure truncate">Área do Mestre</span>
+              <span className="flex min-w-0 items-center gap-2 font-bold text-secondary-pure">
+                <LmEmblem size={28} className="shrink-0 text-accent-primary" />
+                <span className="truncate">Área do Mestre</span>
+              </span>
             )}
             <button
               onClick={toggleCollapse}
@@ -205,9 +208,9 @@ export function MasterSidebar() {
               aria-controls="master-sidebar-nav"
             >
               {isCollapsed ? (
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                <ChevronRight className="h-4 w-4" aria-hidden={true} />
               ) : (
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                <ChevronLeft className="h-4 w-4" aria-hidden={true} />
               )}
             </button>
           </div>
@@ -232,7 +235,7 @@ export function MasterSidebar() {
                 >
                   <Icon
                     className={`h-5 w-5 shrink-0 ${isActive ? "motion-pop" : ""}`}
-                    aria-hidden="true"
+                    aria-hidden={true}
                   />
                   {!isCollapsed && <span className="truncate">{item.label}</span>}
                 </Link>
@@ -253,7 +256,7 @@ export function MasterSidebar() {
               title="Trocar Servidor (Gateway)"
               aria-label="Trocar Servidor (Gateway)"
             >
-              <Server className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <Server className="h-4 w-4 shrink-0" aria-hidden={true} />
               {!isCollapsed && <span className="truncate">Trocar Servidor</span>}
             </button>
           )}

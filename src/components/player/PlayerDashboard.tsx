@@ -11,17 +11,25 @@ import { CharacterCard } from "@/components/characters/CharacterCard";
 import { MissingHabitantCard } from "@/components/systems/missing/MissingHabitantCard";
 import { MissingHabitantSheet } from "@/components/systems/missing/MissingHabitantSheet";
 import { PipBoySheet } from "@/components/systems/fallout";
-import { LogoutButton } from "@/components/auth/LogoutButton";
+import { NotificationCenter } from "./NotificationCenter";
 import { Spinner, Button } from "@/components/ui";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { ToastContainer } from "@/components/ui/Toast";
+import { LmDiceIcon } from "@/components/icons";
 import {
-  CampaignsFilledIcon,
-  CharactersFilledIcon,
-  SettingsFilledIcon,
-  TreasuryIcon,
-} from "@/components/ui/Icons";
-import { MessageSquare, Dices, CalendarDays, Radiation, Palette, SlidersHorizontal } from "lucide-react";
+  LmNavCampanhasIcon,
+  LmNavConfiguracoesIcon,
+  LmNavMeusPersonagensIcon,
+  LmNavRiquezasIcon,
+} from "@/components/assets";
+import {
+  Menu,
+  MessageSquare,
+  CalendarDays,
+  Radiation,
+  Palette,
+  SlidersHorizontal,
+} from "lucide-react";
 import { PlayerCommunityHub } from "@/components/sessions/PlayerCommunityHub";
 import { SessionInviteFeed } from "@/components/sessions/SessionInviteFeed";
 import { Dice3DSettingsPanel } from "@/components/dice/Dice3DSettingsPanel";
@@ -69,8 +77,9 @@ export function PlayerDashboard() {
   const [activeTab, setActiveTab] = useState<
     "characters" | "campaigns" | "community" | "wealth" | "settings"
   >("characters");
-  const [campaignsView, setCampaignsView] = useState<"campanhas" | "sessoes">("campanhas");
+  const [campaignsView, setCampaignsView] = useState<"campanhas" | "sessoes">("sessoes");
   const [hasNewInvites, setHasNewInvites] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [communityFullscreen, setCommunityFullscreen] = useState(false);
   const [viewMode, setViewMode] = useState<"gallery" | "list">("gallery");
   const [displayName, setDisplayName] = useState("Jogador");
@@ -109,9 +118,9 @@ export function PlayerDashboard() {
   const [importingCampaignId, setImportingCampaignId] = useState<string | null>(null);
   const [importableCharacters, setImportableCharacters] = useState<Character[]>([]);
   const [importableHabitants, setImportableHabitants] = useState<MissingHabitant[]>([]);
-  const [importableFalloutCharacters, setImportableFalloutCharacters] = useState<FalloutCharacter[]>(
-    [],
-  );
+  const [importableFalloutCharacters, setImportableFalloutCharacters] = useState<
+    FalloutCharacter[]
+  >([]);
   const [isLoadingImport, setIsLoadingImport] = useState(false);
   const [importSearch, setImportSearch] = useState("");
 
@@ -129,6 +138,8 @@ export function PlayerDashboard() {
 
   useEffect(() => {
     const tabParam = searchParams?.get("tab");
+    const viewParam = searchParams?.get("view");
+    if (viewParam === "sessoes") setCampaignsView("sessoes");
     if (
       tabParam === "characters" ||
       tabParam === "campaigns" ||
@@ -642,8 +653,10 @@ export function PlayerDashboard() {
   return (
     <div
       className={
-        isCommunityFullscreen
-          ? ""
+        activeTab === "community"
+          ? isCommunityFullscreen
+            ? ""
+            : "pt-[calc(5.5rem+env(safe-area-inset-top,0px))]"
           : `${activeTab === "settings" ? "pt-[calc(8.25rem+env(safe-area-inset-top,0px))]" : "pt-[calc(5.5rem+env(safe-area-inset-top,0px))]"} pb-[calc(6rem+env(safe-area-inset-bottom,0px))]`
       }
     >
@@ -654,7 +667,59 @@ export function PlayerDashboard() {
               <h1 className="text-xl font-bold text-secondary-pure">{displayName}</h1>
               <p className="text-xs text-secondary-muted">Gerencie seus heróis e campanhas</p>
             </div>
-            <LogoutButton />
+            <div className="relative flex items-center gap-2">
+              <NotificationCenter />
+              <button
+                type="button"
+                aria-label="Menu do jogador"
+                aria-expanded={menuOpen}
+                aria-controls="player-menu"
+                onClick={() => setMenuOpen((v) => !v)}
+                className="rounded-lg p-3 text-secondary-pure hover:bg-dominant-container"
+              >
+                <Menu className="h-6 w-6" />
+              </button>
+              {menuOpen && (
+                <nav
+                  id="player-menu"
+                  aria-label="Menu do jogador"
+                  className="absolute right-0 top-full z-50 min-w-48 rounded-xl border border-secondary-border bg-secondary-card p-2 shadow-xl"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("community");
+                      setCommunityFullscreen(false);
+                      setMenuOpen(false);
+                    }}
+                    className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-secondary-pure hover:bg-dominant-container"
+                  >
+                    <MessageSquare className="h-6 w-6" />
+                    Chat
+                  </button>
+                  {(
+                    [
+                      ["characters", "Meus Personagens"],
+                      ["campaigns", "Campanhas"],
+                      ["wealth", "Tesouraria"],
+                      ["settings", "Configurações"],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(id);
+                        setMenuOpen(false);
+                      }}
+                      className="block w-full rounded-lg px-4 py-3 text-left text-secondary-pure hover:bg-dominant-container"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </nav>
+              )}
+            </div>
           </div>
 
           {activeTab === "settings" && (
@@ -903,21 +968,6 @@ export function PlayerDashboard() {
               <button
                 type="button"
                 role="tab"
-                aria-selected={campaignsView === "campanhas"}
-                data-testid="campaigns-view-campanhas"
-                onClick={() => setCampaignsView("campanhas")}
-                className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  campaignsView === "campanhas"
-                    ? "bg-accent text-white shadow-sm ring-1 ring-accent"
-                    : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
-                }`}
-              >
-                <Dices className="h-4 w-4" />
-                Minhas Campanhas
-              </button>
-              <button
-                type="button"
-                role="tab"
                 aria-selected={campaignsView === "sessoes"}
                 data-testid="campaigns-view-sessions"
                 onClick={() => {
@@ -936,10 +986,29 @@ export function PlayerDashboard() {
                   <span className="h-2 w-2 rounded-full bg-accent-vibrant" />
                 )}
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={campaignsView === "campanhas"}
+                data-testid="campaigns-view-campanhas"
+                onClick={() => setCampaignsView("campanhas")}
+                className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  campaignsView === "campanhas"
+                    ? "bg-accent text-white shadow-sm ring-1 ring-accent"
+                    : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
+                }`}
+              >
+                <LmDiceIcon className="h-4 w-4" />
+                Minhas Campanhas
+              </button>
             </div>
 
             {campaignsView === "sessoes" ? (
-              <SessionInviteFeed currentUserId={userId} onApplied={handleSessionApplied} />
+              <SessionInviteFeed
+                currentUserId={userId}
+                onApplied={handleSessionApplied}
+                initialSessionId={searchParams?.get("session") ?? undefined}
+              />
             ) : (
               <>
                 {isLoadingCampaigns ? (
@@ -1140,7 +1209,9 @@ export function PlayerDashboard() {
         {activeTab === "community" && (
           <div
             className={`motion-page -mx-4 ${
-              isCommunityFullscreen ? "h-[100dvh]" : "h-[calc(100vh-11.5rem)]"
+              isCommunityFullscreen
+                ? "h-[100dvh]"
+                : "h-[calc(100dvh-5.5rem-env(safe-area-inset-top,0px))]"
             }`}
           >
             <PlayerCommunityHub
@@ -1185,7 +1256,7 @@ export function PlayerDashboard() {
           onRemove={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
         />
 
-        {!isCommunityFullscreen && (
+        {activeTab !== "community" && (
           <BottomNav
             activeId={activeTab}
             onChange={(id) => setActiveTab(id as typeof activeTab)}
@@ -1193,27 +1264,22 @@ export function PlayerDashboard() {
               {
                 id: "characters",
                 label: "Meus Personagens",
-                icon: <CharactersFilledIcon className="h-6 w-6" />,
+                icon: <LmNavMeusPersonagensIcon className="h-6 w-6" />,
               },
               {
                 id: "campaigns",
                 label: "Campanhas",
-                icon: <CampaignsFilledIcon className="h-6 w-6" />,
-              },
-              {
-                id: "community",
-                label: "Comunidade",
-                icon: <MessageSquare className="h-6 w-6" />,
+                icon: <LmNavCampanhasIcon className="h-6 w-6" />,
               },
               {
                 id: "wealth",
                 label: "Tesouraria",
-                icon: <TreasuryIcon className="h-6 w-6" />,
+                icon: <LmNavRiquezasIcon className="h-6 w-6" />,
               },
               {
                 id: "settings",
                 label: "Configurações",
-                icon: <SettingsFilledIcon className="h-6 w-6" />,
+                icon: <LmNavConfiguracoesIcon className="h-6 w-6" />,
               },
             ]}
           />

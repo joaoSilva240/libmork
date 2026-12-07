@@ -114,9 +114,9 @@ describe("Theme & WCAG AAA Contrast Engine (src/lib/theme.ts)", () => {
   });
 
   describe("Built-in Themes WCAG AAA Verification", () => {
-    it("all 11 built-in presets pass WCAG AAA contrast standard on primary text surfaces", () => {
+    it("all 12 built-in presets pass WCAG AAA contrast standard on primary text surfaces", () => {
       const themeNames = Object.keys(themes) as Array<keyof typeof themes>;
-      expect(themeNames.filter((name) => name !== "custom")).toHaveLength(11);
+      expect(themeNames.filter((name) => name !== "custom")).toHaveLength(12);
 
       for (const name of themeNames) {
         if (name === "custom") continue;

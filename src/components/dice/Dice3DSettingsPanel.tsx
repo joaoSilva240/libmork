@@ -8,7 +8,7 @@ export function Dice3DSettingsPanel() {
 
   return (
     <section
-      className="rounded-lg border border-secondary-border bg-secondary-card p-5 space-y-4"
+      className="rounded-lg border border-secondary-border bg-secondary-card p-3 space-y-3"
       data-testid="dice3d-settings"
     >
       <div className="flex items-start justify-between gap-4">
@@ -20,10 +20,6 @@ export function Dice3DSettingsPanel() {
             <h2 id="dice3d-settings-title" className="text-base font-bold text-secondary-pure">
               Dados 3D
             </h2>
-            <p className="text-xs text-secondary-muted">
-              Mostra os dados rolando com física na sua tela, nas cores do tema atual. Apenas você
-              vê a animação; os resultados não mudam. Desligue para economizar desempenho.
-            </p>
           </div>
         </div>
         <button
