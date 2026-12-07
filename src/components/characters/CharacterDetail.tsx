@@ -1469,10 +1469,14 @@ export function CharacterDetail() {
 
         {/* TAB 3: INVENTÁRIO */}
         {activeTab === "inventory" && (
-          <div className="space-y-4 animate-in fade-in duration-200 flex-1 flex flex-col">
+          <div
+            className={`animate-in fade-in duration-200 flex-1 flex flex-col ${
+              inventorySubTab === "skill-tree" ? "space-y-2.5 sm:space-y-4" : "space-y-4"
+            }`}
+          >
             {/* Sub-abas do Inventário: Mochila & Poderes | Árvore de Habilidades */}
             <div
-              className="grid grid-cols-2 gap-1.5 rounded-xl border border-dominant-border bg-secondary-card p-1"
+              className="grid grid-cols-2 gap-1 rounded-xl border border-dominant-border bg-secondary-card p-1"
               role="tablist"
               aria-label="Sub-abas do inventário"
             >
@@ -1482,14 +1486,15 @@ export function CharacterDetail() {
                 data-testid="inventory-subtab-backpack"
                 aria-selected={inventorySubTab === "backpack"}
                 onClick={() => setInventorySubTab("backpack")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 text-xs font-bold transition-colors sm:px-3 cursor-pointer ${
                   inventorySubTab === "backpack"
                     ? "bg-accent text-white shadow-xs"
                     : "text-secondary-muted hover:text-secondary-pure"
                 }`}
               >
-                <Backpack size={14} aria-hidden="true" />
-                <span>Mochila &amp; Poderes</span>
+                <Backpack size={14} className="shrink-0" aria-hidden="true" />
+                <span className="sm:hidden">Mochila</span>
+                <span className="hidden sm:inline">Mochila &amp; Poderes</span>
               </button>
 
               <button
@@ -1498,18 +1503,19 @@ export function CharacterDetail() {
                 data-testid="inventory-subtab-skill-tree"
                 aria-selected={inventorySubTab === "skill-tree"}
                 onClick={() => setInventorySubTab("skill-tree")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 text-xs font-bold transition-colors sm:px-3 cursor-pointer ${
                   inventorySubTab === "skill-tree"
                     ? "bg-accent text-white shadow-xs"
                     : "text-secondary-muted hover:text-secondary-pure"
                 }`}
               >
-                <GitBranch size={14} aria-hidden="true" />
-                <span>Árvore de Habilidades</span>
+                <GitBranch size={14} className="shrink-0" aria-hidden="true" />
+                <span className="sm:hidden">Árvore</span>
+                <span className="hidden sm:inline">Árvore de Habilidades</span>
                 {availableSkillPoints > 0 && (
                   <span
                     data-testid="inventory-subtab-skill-points-badge"
-                    className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-extrabold leading-none text-slate-950 animate-pulse tabular-nums"
+                    className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-extrabold leading-none text-slate-950 animate-pulse tabular-nums"
                   >
                     {availableSkillPoints}
                   </span>

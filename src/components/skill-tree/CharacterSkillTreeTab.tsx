@@ -87,6 +87,16 @@ export function CharacterSkillTreeTab({
   const [isCommitting, setIsCommitting] = useState(false);
   const [activatingNodeId, setActivatingNodeId] = useState<string | null>(null);
 
+  // Trava scroll do body em modo Tela Cheia (zero scroll duplo no mobile)
+  useEffect(() => {
+    if (!isFullscreen || typeof document === "undefined") return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isFullscreen]);
+
   const loadSkillTree = useCallback(async () => {
     setIsLoading(true);
     setError(null);
@@ -227,18 +237,15 @@ export function CharacterSkillTreeTab({
         const baseCommitted = st.committedRank;
         const currentEffective = Math.max(baseCommitted, currentDraft);
 
-        // Se já está em rascunho e atingiu maxRank ou sem pontos para mais 1 rank -> desfaz do rascunho
         if (currentDraft > baseCommitted) {
           if (currentEffective < node.maxRank && snapshot.remainingPoints >= node.pointCost) {
             return { ...prev, [nodeId]: currentEffective + 1 };
           }
-          // Desfaz o rascunho deste nó e limpa eventuais dependentes em rascunho que perderam pai
           const next = { ...prev };
           delete next[nodeId];
           return next;
         }
 
-        // Disponível ou desbloqueado com espaço para próximo rank
         if (
           (st.state === "available" || (st.state === "unlocked" && st.canUpgrade)) &&
           snapshot.remainingPoints >= node.pointCost
@@ -310,6 +317,7 @@ export function CharacterSkillTreeTab({
       });
       setDraftRanks({});
       setShowExclusiveModal(false);
+      setSelectedNodeId(null);
       setFeedback({ text: "Escolhas confirmadas e bônus aplicados à ficha!" });
 
       if (responseData.character && onCharacterUpdate) {
@@ -416,7 +424,7 @@ export function CharacterSkillTreeTab({
         <button
           type="button"
           onClick={() => void loadSkillTree()}
-          className="rounded-md border border-rose-700 bg-rose-900/50 px-3 py-1 font-semibold text-white hover:bg-rose-800 cursor-pointer"
+          className="rounded-md border border-rose-700 bg-rose-900/50 px-3 py-1.5 font-semibold text-white hover:bg-rose-800 cursor-pointer"
         >
           Tentar novamente
         </button>
@@ -453,78 +461,88 @@ export function CharacterSkillTreeTab({
       bonusChips.push(`+${activeEffects.statBonuses.speed} Desl.`);
   }
 
-  const content = (
+  const pointsAriaLabel = `${snapshot.remainingPoints} ${
+    snapshot.remainingPoints === 1 ? "ponto disponível" : "pontos disponíveis"
+  } (${snapshot.spentPoints} de ${snapshot.totalPoints})`;
+
+  return (
     <div
       data-testid="character-skill-tree-tab"
-      className={`flex flex-col gap-3 ${
+      className={
         isFullscreen
-          ? "fixed inset-0 z-50 overflow-y-auto bg-dominant-deep p-4"
-          : ""
-      }`}
+          ? "fixed inset-0 z-[55] flex h-[100dvh] flex-col gap-2 overflow-hidden bg-dominant-deep p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4"
+          : "flex flex-col gap-2.5 sm:gap-3"
+      }
     >
-      {/* Header Compacto: Título, Pontos Disponíveis, Rascunho e Bônus */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dominant-border bg-secondary-card p-3">
-        <div className="min-w-0 space-y-0.5">
-          <div className="flex items-center gap-2 flex-wrap">
-            <GitBranch size={16} className="text-accent shrink-0" aria-hidden="true" />
-            <h3 className="text-sm font-bold text-secondary-pure truncate">{tree.name}</h3>
-            {data?.character?.className && (
-              <span className="rounded-full border border-secondary-border bg-dominant-deep px-2 py-0.5 text-[10px] font-semibold text-secondary-muted">
-                {data.character.className} · Nv {effectiveLevel}
+      {/* Header Ultra-Compacto Mobile-First */}
+      <div className="shrink-0 rounded-xl border border-dominant-border bg-secondary-card px-2.5 py-2 sm:p-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <GitBranch size={15} className="shrink-0 text-accent" aria-hidden="true" />
+            <h3 className="truncate text-xs font-bold text-secondary-pure sm:text-sm">
+              {tree.name}
+            </h3>
+            <span className="shrink-0 rounded-full border border-secondary-border bg-dominant-deep px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-secondary-muted">
+              Nv {effectiveLevel}
+            </span>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div
+              data-testid="skill-tree-points-badge"
+              aria-label={pointsAriaLabel}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-bold tabular-nums sm:px-2.5 ${
+                snapshot.remainingPoints > 0
+                  ? "border-amber-400/70 bg-amber-950/50 text-amber-200"
+                  : "border-secondary-border bg-dominant-deep text-secondary-muted"
+              }`}
+            >
+              <Sparkles size={12} aria-hidden="true" className="shrink-0 text-amber-400" />
+              <span>
+                {snapshot.remainingPoints}{" "}
+                <span className="sm:hidden">pts</span>
+                <span className="hidden sm:inline">
+                  {snapshot.remainingPoints === 1 ? "ponto disponível" : "pontos disponíveis"}
+                </span>
               </span>
+              <span className="hidden text-[10px] font-normal text-secondary-muted sm:inline">
+                ({snapshot.spentPoints}/{snapshot.totalPoints})
+              </span>
+            </div>
+
+            {isFullscreen && (
+              <button
+                type="button"
+                onClick={() => setIsFullscreen(false)}
+                aria-label="Fechar tela cheia"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-secondary-border bg-dominant-deep text-secondary-muted hover:text-secondary-pure cursor-pointer"
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
             )}
           </div>
-          {bonusChips.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1 pt-0.5">
-              {bonusChips.map((chip) => (
-                <span
-                  key={chip}
-                  className="rounded border border-emerald-700/50 bg-emerald-950/50 px-1.5 py-0.2 text-[10px] font-semibold tabular-nums text-emerald-300"
-                >
-                  {chip}
-                </span>
-              ))}
-            </div>
-          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            data-testid="skill-tree-points-badge"
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold tabular-nums ${
-              snapshot.remainingPoints > 0
-                ? "border-amber-400/70 bg-amber-950/50 text-amber-200"
-                : "border-secondary-border bg-dominant-deep text-secondary-muted"
-            }`}
-          >
-            <Sparkles size={13} aria-hidden="true" className="text-amber-400" />
-            <span>
-              {snapshot.remainingPoints}{" "}
-              {snapshot.remainingPoints === 1 ? "ponto disponível" : "pontos disponíveis"}
-            </span>
-            <span className="text-[10px] font-normal text-secondary-muted">
-              ({snapshot.spentPoints}/{snapshot.totalPoints})
-            </span>
+        {/* Faixa horizontal rolável de 1 linha para chips de bônus */}
+        {bonusChips.length > 0 && (
+          <div className="mt-1.5 flex flex-nowrap items-center gap-1 overflow-x-auto border-t border-dominant-border/50 pt-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {bonusChips.map((chip) => (
+              <span
+                key={chip}
+                className="shrink-0 whitespace-nowrap rounded border border-emerald-700/50 bg-emerald-950/50 px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-emerald-300"
+              >
+                {chip}
+              </span>
+            ))}
           </div>
-
-          {isFullscreen && (
-            <button
-              type="button"
-              onClick={() => setIsFullscreen(false)}
-              aria-label="Fechar tela cheia"
-              className="rounded-lg border border-secondary-border bg-dominant-deep p-1.5 text-secondary-muted hover:text-secondary-pure cursor-pointer"
-            >
-              <X size={15} aria-hidden="true" />
-            </button>
-          )}
-        </div>
+        )}
       </div>
 
       {/* Feedback de sucesso/erro */}
       {feedback && (
         <div
           role="status"
-          className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-semibold ${
+          className={`flex shrink-0 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-semibold ${
             feedback.isError
               ? "border-rose-700/60 bg-rose-950/50 text-rose-200"
               : "border-emerald-700/60 bg-emerald-950/50 text-emerald-200"
@@ -542,161 +560,159 @@ export function CharacterSkillTreeTab({
         </div>
       )}
 
-      {/* Barra de Ações do Rascunho */}
-      {draftAllocations.length > 0 && (
-        <div
-          data-testid="skill-tree-draft-bar"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/60 bg-amber-950/35 px-3 py-2 text-xs"
-        >
-          <div className="flex items-center gap-2 text-amber-200">
-            <Sparkles size={14} className="shrink-0 text-amber-400" aria-hidden="true" />
-            <span>
-              <strong>Rascunho:</strong> {snapshot.draftDeltaPoints}{" "}
-              {snapshot.draftDeltaPoints === 1 ? "ponto" : "pontos"} em prévia
-              {snapshot.newlySealedByDraft.length > 0 && (
-                <span className="ml-1.5 font-semibold text-rose-300">
-                  · Selará {snapshot.newlySealedByDraft.length} nó(s) permanentemente
-                </span>
-              )}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              data-testid="skill-tree-discard-draft"
-              disabled={isCommitting}
-              onClick={() => setDraftRanks({})}
-              className="inline-flex items-center gap-1 rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1 text-xs font-semibold text-secondary-pure hover:border-rose-500 disabled:opacity-50 cursor-pointer"
-            >
-              <RotateCcw size={12} aria-hidden="true" />
-              <span>Descartar</span>
-            </button>
-            <button
-              type="button"
-              data-testid="skill-tree-confirm-draft"
-              disabled={isCommitting}
-              onClick={handleRequestCommit}
-              className="inline-flex items-center gap-1 rounded-lg bg-accent px-3 py-1 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
-            >
-              <Check size={13} aria-hidden="true" />
-              <span>
-                {isCommitting
-                  ? "Salvando..."
-                  : `Confirmar Escolhas (${snapshot.draftDeltaPoints} pts)`}
-              </span>
-            </button>
-          </div>
+      {/* Área Principal: Canvas + Inspector (Bottom Sheet no Mobile / Lateral no Desktop) */}
+      <div
+        className={`grid grid-cols-1 gap-2.5 lg:grid-cols-[1fr_290px] lg:gap-3 ${
+          isFullscreen ? "flex-1 min-h-0" : ""
+        }`}
+      >
+        <div className={`flex flex-col ${isFullscreen ? "min-h-0 flex-1" : ""}`}>
+          <SkillTreeCanvas
+            nodes={tree.nodes}
+            edges={tree.edges}
+            layoutMode={tree.layoutMode}
+            mode="player"
+            tapToInspectFirst={true}
+            nodeStates={snapshot.nodeStates}
+            selectedNodeId={selectedNodeId}
+            onSelectNode={(id) => setSelectedNodeId(id)}
+            onNodeAction={handleToggleOrIncrementDraft}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={() => setIsFullscreen((prev) => !prev)}
+          />
+
+          {/* Dica ultra-compacta de 1 linha no mobile quando nenhum nó está selecionado */}
+          {!selectedNode && !isFullscreen && (
+            <p className="mt-1.5 text-center text-[11px] text-secondary-muted lg:hidden">
+              Toque em um nó para ver detalhes · Arraste ou faça pinça
+            </p>
+          )}
         </div>
-      )}
 
-      {/* Grid Canvas + Painel Lateral de Inspeção do Nó */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_290px]">
-        <SkillTreeCanvas
-          nodes={tree.nodes}
-          edges={tree.edges}
-          layoutMode={tree.layoutMode}
-          mode="player"
-          nodeStates={snapshot.nodeStates}
-          selectedNodeId={selectedNodeId}
-          onSelectNode={(id) => setSelectedNodeId(id)}
-          onNodeAction={handleToggleOrIncrementDraft}
-          isFullscreen={isFullscreen}
-          onToggleFullscreen={() => setIsFullscreen((prev) => !prev)}
-        />
+        {/* Backdrop do Bottom Sheet no Mobile (< lg) */}
+        {selectedNode && selectedNodeState && (
+          <div
+            aria-hidden="true"
+            onClick={() => setSelectedNodeId(null)}
+            className="fixed inset-0 z-[59] bg-black/60 backdrop-blur-[1px] lg:hidden"
+          />
+        )}
 
-        {/* Painel de Inspeção do Nó Selecionado */}
-        <div
-          data-testid="skill-tree-inspector"
-          className="flex flex-col justify-between rounded-xl border border-dominant-border bg-secondary-card p-3 text-xs space-y-3"
-        >
-          {selectedNode && selectedNodeState ? (
-            <>
-              <div className="space-y-2.5">
-                <div className="flex items-start gap-2.5">
-                  <div
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 bg-dominant-deep"
-                    style={{ borderColor: selectedNode.branchColor }}
-                  >
-                    <SkillTreeIcon
-                      name={selectedNode.icon}
-                      size={20}
-                      className="text-secondary-pure"
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h4 className="font-bold text-sm text-secondary-pure leading-tight">
-                      {selectedNode.name}
-                    </h4>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-secondary-muted">
-                      {selectedNode.branchName && <span>{selectedNode.branchName}</span>}
-                      <span>· Nv {selectedNode.minLevel}+</span>
-                      <span>· Custo {selectedNode.pointCost} pt</span>
-                      {selectedNode.maxRank > 1 && (
-                        <span className="font-semibold text-accent-hover tabular-nums">
-                          · Rank {selectedNodeState.effectiveRank}/{selectedNode.maxRank}
-                        </span>
-                      )}
-                    </div>
+        {/* Inspector: Bottom Sheet no Mobile (< lg) | Painel Lateral no Desktop (lg:) */}
+        {selectedNode && selectedNodeState ? (
+          <div
+            data-testid="skill-tree-inspector"
+            className="fixed inset-x-0 bottom-0 z-[60] flex max-h-[76dvh] flex-col justify-between gap-3 overflow-y-auto rounded-t-2xl border-t border-dominant-border bg-secondary-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-xs shadow-2xl lg:static lg:inset-auto lg:z-auto lg:max-h-none lg:overflow-visible lg:rounded-xl lg:border lg:p-3 lg:pb-3 lg:shadow-none"
+          >
+            <div className="space-y-2.5">
+              {/* Alça visual do Bottom Sheet (apenas mobile) */}
+              <div
+                aria-hidden="true"
+                className="mx-auto mb-1 h-1 w-10 rounded-full bg-secondary-border lg:hidden"
+              />
+
+              <div className="flex items-start gap-2.5">
+                <div
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 bg-dominant-deep"
+                  style={{ borderColor: selectedNode.branchColor }}
+                >
+                  <SkillTreeIcon
+                    name={selectedNode.icon}
+                    size={20}
+                    className="text-secondary-pure"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h4 className="font-bold text-sm text-secondary-pure leading-tight">
+                    {selectedNode.name}
+                  </h4>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-secondary-muted">
+                    {selectedNode.branchName && <span>{selectedNode.branchName}</span>}
+                    <span>· Nv {selectedNode.minLevel}+</span>
+                    <span>· Custo {selectedNode.pointCost} pt</span>
+                    {selectedNode.maxRank > 1 && (
+                      <span className="font-semibold text-accent-hover tabular-nums">
+                        · Rank {selectedNodeState.effectiveRank}/{selectedNode.maxRank}
+                      </span>
+                    )}
                   </div>
                 </div>
-
-                {selectedNode.description && (
-                  <p className="text-xs text-secondary-offwhite leading-relaxed">
-                    {selectedNode.description}
-                  </p>
-                )}
-
-                {/* Efeitos estruturados */}
-                {selectedNode.effects.length > 0 && (
-                  <div className="space-y-1 rounded-lg border border-dominant-border bg-dominant-deep/70 p-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-muted">
-                      Efeitos Mecânicos
-                    </span>
-                    <ul className="space-y-1">
-                      {selectedNode.effects.map((ef, idx) => (
-                        <li key={idx} className="flex items-start gap-1.5 text-[11px] text-emerald-300">
-                          <Sparkles size={11} className="mt-0.5 shrink-0" aria-hidden="true" />
-                          <span>
-                            {formatSkillEffectLabel(
-                              ef,
-                              Math.max(1, selectedNodeState.effectiveRank),
-                            )}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {/* Aviso de Escolha Exclusiva */}
-                {selectedNode.exclusiveGroup && (
-                  <div className="flex items-start gap-1.5 rounded-lg border border-amber-500/40 bg-amber-950/35 p-2 text-[11px] text-amber-200">
-                    <AlertTriangle size={13} className="mt-0.5 shrink-0 text-amber-400" aria-hidden="true" />
-                    <div>
-                      <p className="font-bold">Escolha Mutuamente Exclusiva</p>
-                      <p className="text-[10px] text-amber-200/85">
-                        Confirmar este caminho bloqueia permanentemente as rotas concorrentes.
-                        Apenas o Mestre pode conceder Respec.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Razões de bloqueio */}
-                {selectedNodeState.lockReasons.length > 0 && (
-                  <div className="space-y-1 rounded-lg border border-rose-800/40 bg-rose-950/30 p-2 text-[11px] text-rose-300">
-                    {selectedNodeState.lockReasons.map((reason, idx) => (
-                      <div key={idx} className="flex items-start gap-1.5">
-                        <Lock size={11} className="mt-0.5 shrink-0" aria-hidden="true" />
-                        <span>{reason}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <button
+                  type="button"
+                  data-testid="skill-inspector-close"
+                  aria-label="Fechar detalhes"
+                  onClick={() => setSelectedNodeId(null)}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-secondary-border bg-dominant-deep text-secondary-muted hover:text-secondary-pure cursor-pointer"
+                >
+                  <X size={15} aria-hidden="true" />
+                </button>
               </div>
 
-              {/* Botões de Ação no Nó Selecionado */}
-              <div className="flex items-center gap-1.5 pt-2 border-t border-dominant-border">
+              {selectedNode.description && (
+                <p className="text-xs text-secondary-offwhite leading-relaxed">
+                  {selectedNode.description}
+                </p>
+              )}
+
+              {/* Efeitos estruturados */}
+              {selectedNode.effects.length > 0 && (
+                <div className="space-y-1 rounded-lg border border-dominant-border bg-dominant-deep/70 p-2.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-muted">
+                    Efeitos Mecânicos
+                  </span>
+                  <ul className="space-y-1">
+                    {selectedNode.effects.map((ef, idx) => (
+                      <li
+                        key={idx}
+                        className="flex items-start gap-1.5 text-[11px] text-emerald-300"
+                      >
+                        <Sparkles size={11} className="mt-0.5 shrink-0" aria-hidden="true" />
+                        <span>
+                          {formatSkillEffectLabel(ef, Math.max(1, selectedNodeState.effectiveRank))}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Aviso de Escolha Exclusiva */}
+              {selectedNode.exclusiveGroup && (
+                <div className="flex items-start gap-1.5 rounded-lg border border-amber-500/40 bg-amber-950/35 p-2.5 text-[11px] text-amber-200">
+                  <AlertTriangle
+                    size={13}
+                    className="mt-0.5 shrink-0 text-amber-400"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="font-bold">Escolha Mutuamente Exclusiva</p>
+                    <p className="text-[10px] text-amber-200/85">
+                      Confirmar este caminho bloqueia permanentemente as rotas concorrentes. Apenas
+                      o Mestre pode conceder Respec.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Razões de bloqueio */}
+              {selectedNodeState.lockReasons.length > 0 && (
+                <div className="space-y-1 rounded-lg border border-rose-800/40 bg-rose-950/30 p-2.5 text-[11px] text-rose-300">
+                  {selectedNodeState.lockReasons.map((reason, idx) => (
+                    <div key={idx} className="flex items-start gap-1.5">
+                      <Lock size={11} className="mt-0.5 shrink-0" aria-hidden="true" />
+                      <span>{reason}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Botões de Ação Táteis (>= 44px no mobile) */}
+            {(selectedNodeState.state === "available" ||
+              ((selectedNodeState.state === "unlocked" || selectedNodeState.state === "draft") &&
+                selectedNodeState.canUpgrade) ||
+              selectedNodeState.draftRank > selectedNodeState.committedRank) && (
+              <div className="flex flex-col gap-2 border-t border-dominant-border pt-2.5 sm:flex-row sm:items-center">
                 {(selectedNodeState.state === "available" ||
                   ((selectedNodeState.state === "unlocked" ||
                     selectedNodeState.state === "draft") &&
@@ -705,9 +721,9 @@ export function CharacterSkillTreeTab({
                     type="button"
                     data-testid="skill-inspector-add-draft"
                     onClick={() => handleToggleOrIncrementDraft(selectedNode.id)}
-                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-bold text-white hover:opacity-90 cursor-pointer"
+                    className="inline-flex min-h-[44px] w-full flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent px-3 py-2 text-xs font-bold text-white hover:opacity-90 sm:min-h-[36px] sm:rounded-lg cursor-pointer"
                   >
-                    <Plus size={13} aria-hidden="true" />
+                    <Plus size={14} aria-hidden="true" />
                     <span>
                       {selectedNodeState.effectiveRank > 0
                         ? `Subir Rank (${selectedNodeState.effectiveRank + 1}/${selectedNode.maxRank})`
@@ -721,39 +737,88 @@ export function CharacterSkillTreeTab({
                     type="button"
                     data-testid="skill-inspector-remove-draft"
                     onClick={() => handleDecrementDraft(selectedNode.id)}
-                    className="inline-flex items-center justify-center gap-1 rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1.5 text-xs font-semibold text-secondary-pure hover:border-rose-500 cursor-pointer"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-secondary-border bg-dominant-deep px-3 py-2 text-xs font-semibold text-secondary-pure hover:border-rose-500 sm:min-h-[36px] sm:w-auto sm:rounded-lg cursor-pointer"
                   >
-                    <Minus size={13} aria-hidden="true" />
+                    <Minus size={14} aria-hidden="true" />
                     <span>Desfazer</span>
                   </button>
                 )}
               </div>
-            </>
-          ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center text-secondary-muted">
-              <GitBranch size={22} className="text-accent/60" aria-hidden="true" />
-              <p className="font-semibold text-secondary-pure">Explore sua Constelação</p>
-              <p className="text-[11px]">
-                Clique em qualquer nó disponível para adicioná-lo ao rascunho ou inspecionar seus
-                bônus e pré-requisitos.
-              </p>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        ) : (
+          /* Placeholder vazio visível SOMENTE no desktop (lg:), nunca roubando tela no mobile */
+          <div
+            data-testid="skill-tree-inspector"
+            className="hidden flex-col items-center justify-center gap-2 rounded-xl border border-dominant-border bg-secondary-card p-6 text-center text-xs text-secondary-muted lg:flex"
+          >
+            <GitBranch size={22} className="text-accent/60" aria-hidden="true" />
+            <p className="font-semibold text-secondary-pure">Explore sua Constelação</p>
+            <p className="text-[11px]">
+              Clique em um nó para inspecionar seus bônus e pré-requisitos, ou clique novamente para
+              adicionar ao rascunho.
+            </p>
+          </div>
+        )}
       </div>
 
-      {/* Habilidades Ativas & Reações Desbloqueadas */}
-      {committedEffects && committedEffects.activeAbilities.length > 0 && (
+      {/* Barra de Rascunho Fixa para Polegar (sticky bottom-2 z-30) */}
+      {draftAllocations.length > 0 && (
+        <div
+          data-testid="skill-tree-draft-bar"
+          className="sticky bottom-2 z-30 flex shrink-0 flex-col gap-2 rounded-xl border border-amber-500/70 bg-secondary-card/95 p-2.5 text-xs shadow-xl backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:px-3 sm:py-2"
+        >
+          <div className="flex items-center gap-1.5 text-amber-200">
+            <Sparkles size={14} className="shrink-0 text-amber-400" aria-hidden="true" />
+            <span className="leading-snug">
+              <strong>Rascunho:</strong> {snapshot.draftDeltaPoints}{" "}
+              {snapshot.draftDeltaPoints === 1 ? "ponto" : "pontos"}
+              {snapshot.newlySealedByDraft.length > 0 && (
+                <span className="ml-1 font-semibold text-rose-300">
+                  · Selará {snapshot.newlySealedByDraft.length} nó(s)
+                </span>
+              )}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-1.5">
+            <button
+              type="button"
+              data-testid="skill-tree-discard-draft"
+              disabled={isCommitting}
+              onClick={() => setDraftRanks({})}
+              className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-lg border border-secondary-border bg-dominant-deep px-3 py-1.5 text-xs font-semibold text-secondary-pure hover:border-rose-500 disabled:opacity-50 sm:min-h-[34px] cursor-pointer"
+            >
+              <RotateCcw size={13} aria-hidden="true" />
+              <span>Descartar</span>
+            </button>
+            <button
+              type="button"
+              data-testid="skill-tree-confirm-draft"
+              disabled={isCommitting}
+              onClick={handleRequestCommit}
+              className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50 sm:min-h-[34px] cursor-pointer"
+            >
+              <Check size={13} aria-hidden="true" />
+              <span>
+                {isCommitting
+                  ? "Salvando..."
+                  : `Confirmar (${snapshot.draftDeltaPoints} pts)`}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Habilidades Ativas & Reações Desbloqueadas (oculto no fullscreen para foco total na constelação) */}
+      {!isFullscreen && committedEffects && committedEffects.activeAbilities.length > 0 && (
         <div
           data-testid="skill-tree-active-abilities"
           className="rounded-xl border border-dominant-border bg-secondary-card p-3 space-y-2"
         >
-          <div className="flex items-center justify-between gap-2">
-            <h4 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-secondary-muted">
-              <Zap size={13} className="text-amber-400" aria-hidden="true" />
-              <span>Habilidades Ativas &amp; Reações Desbloqueadas</span>
-            </h4>
-          </div>
+          <h4 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-secondary-muted">
+            <Zap size={13} className="text-amber-400" aria-hidden="true" />
+            <span>Habilidades Ativas &amp; Reações Desbloqueadas</span>
+          </h4>
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {committedEffects.activeAbilities.map((ability) => {
@@ -765,10 +830,10 @@ export function CharacterSkillTreeTab({
                 >
                   <div className="flex items-start gap-2 min-w-0">
                     <div
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
                       style={{ borderColor: ability.branchColor }}
                     >
-                      <SkillTreeIcon name={ability.icon} size={15} className="text-secondary-pure" />
+                      <SkillTreeIcon name={ability.icon} size={16} className="text-secondary-pure" />
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
@@ -798,7 +863,7 @@ export function CharacterSkillTreeTab({
                     data-testid={`skill-activate-${ability.nodeId}`}
                     disabled={activatingNodeId === ability.nodeId}
                     onClick={() => void handleActivateAbility(ability.nodeId)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-accent px-2.5 py-1.5 text-[11px] font-bold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                    className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-[11px] font-bold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
                   >
                     <Flame size={12} aria-hidden="true" />
                     <span>{activatingNodeId === ability.nodeId ? "..." : "Ativar"}</span>
@@ -810,16 +875,20 @@ export function CharacterSkillTreeTab({
         </div>
       )}
 
-      {/* Modal de Confirmação de Trava Permanente em Escolhas Exclusivas */}
+      {/* Modal de Confirmação de Trava Permanente (Bottom Sheet no Mobile / Modal Central no Desktop) */}
       {showExclusiveModal && draftValidation && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Confirmar escolha permanente"
           data-testid="skill-tree-exclusive-modal"
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/80 p-0 backdrop-blur-xs sm:items-center sm:p-4"
         >
-          <div className="w-full max-w-md rounded-2xl border border-amber-500/60 bg-secondary-card p-5 shadow-2xl space-y-4">
+          <div className="w-full max-w-md max-h-[85dvh] overflow-y-auto rounded-t-2xl border-t border-amber-500/60 bg-secondary-card p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl space-y-4 sm:rounded-2xl sm:border sm:p-5">
+            <div
+              aria-hidden="true"
+              className="mx-auto h-1 w-10 rounded-full bg-secondary-border sm:hidden"
+            />
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/50 bg-amber-950/60 text-amber-300">
                 <ShieldAlert size={20} aria-hidden="true" />
@@ -862,12 +931,12 @@ export function CharacterSkillTreeTab({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-dominant-border">
+            <div className="flex flex-col-reverse gap-2 border-t border-dominant-border pt-3 sm:flex-row sm:items-center sm:justify-end">
               <button
                 type="button"
                 disabled={isCommitting}
                 onClick={() => setShowExclusiveModal(false)}
-                className="rounded-lg border border-secondary-border bg-dominant-deep px-3 py-1.5 text-xs font-semibold text-secondary-pure hover:border-accent cursor-pointer"
+                className="min-h-[44px] w-full rounded-xl border border-secondary-border bg-dominant-deep px-3 py-2 text-xs font-semibold text-secondary-pure hover:border-accent sm:min-h-[36px] sm:w-auto sm:rounded-lg cursor-pointer"
               >
                 Voltar ao Rascunho
               </button>
@@ -876,7 +945,7 @@ export function CharacterSkillTreeTab({
                 data-testid="skill-tree-confirm-permanent-btn"
                 disabled={isCommitting}
                 onClick={() => void executeCommit()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-500 disabled:opacity-50 cursor-pointer"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-500 disabled:opacity-50 sm:min-h-[36px] sm:w-auto sm:rounded-lg cursor-pointer"
               >
                 <Lock size={13} aria-hidden="true" />
                 <span>{isCommitting ? "Confirmando..." : "Confirmar Escolha Permanente"}</span>
@@ -887,6 +956,4 @@ export function CharacterSkillTreeTab({
       )}
     </div>
   );
-
-  return content;
 }

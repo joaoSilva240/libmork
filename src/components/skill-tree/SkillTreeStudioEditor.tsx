@@ -606,12 +606,14 @@ export function SkillTreeStudioEditor({
   return (
     <div
       data-testid="skill-tree-studio"
-      className={`flex flex-col gap-3 ${
-        isFullscreen ? "fixed inset-0 z-50 overflow-y-auto bg-dominant-deep p-4" : ""
-      }`}
+      className={
+        isFullscreen
+          ? "fixed inset-0 z-50 flex h-[100dvh] flex-col gap-2 overflow-hidden bg-dominant-deep p-2 sm:p-4"
+          : "flex flex-col gap-3"
+      }
     >
-      {/* Toolbar Superior do Estúdio */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dominant-border bg-secondary-card p-3">
+      {/* Toolbar Superior do Estúdio (responsiva com scroll horizontal suave no mobile) */}
+      <div className="flex shrink-0 flex-col gap-2 rounded-xl border border-dominant-border bg-secondary-card p-2.5 sm:p-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5">
             <GitBranch size={15} className="text-accent shrink-0" aria-hidden="true" />
@@ -657,14 +659,14 @@ export function SkillTreeStudioEditor({
           </select>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-wrap lg:overflow-visible lg:pb-0">
           {!isSimulating && (
             <>
               <button
                 type="button"
                 data-testid="studio-add-node-btn"
                 onClick={() => handleAddBlankNode()}
-                className="inline-flex items-center gap-1 rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1.5 text-xs font-semibold text-secondary-pure hover:border-accent cursor-pointer"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1.5 text-xs font-semibold text-secondary-pure hover:border-accent cursor-pointer"
               >
                 <Plus size={13} aria-hidden="true" />
                 <span>Novo Nó</span>
@@ -674,7 +676,7 @@ export function SkillTreeStudioEditor({
                 type="button"
                 data-testid="studio-catalog-btn"
                 onClick={() => void handleOpenCatalogPicker()}
-                className="inline-flex items-center gap-1 rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1.5 text-xs font-semibold text-secondary-pure hover:border-accent cursor-pointer"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1.5 text-xs font-semibold text-secondary-pure hover:border-accent cursor-pointer"
               >
                 <BookOpen size={13} aria-hidden="true" />
                 <span>Do Catálogo</span>
@@ -686,7 +688,7 @@ export function SkillTreeStudioEditor({
                 disabled={selectedNodeIds.length < 2}
                 onClick={handleMakeExclusiveGroup}
                 title="Selecione 2+ nós com Shift+Click para torná-los mutuamente exclusivos"
-                className="inline-flex items-center gap-1 rounded-lg border border-amber-500/50 bg-amber-950/40 px-2.5 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-900/50 disabled:opacity-40 cursor-pointer"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-amber-500/50 bg-amber-950/40 px-2.5 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-900/50 disabled:opacity-40 cursor-pointer"
               >
                 <ShieldAlert size={13} aria-hidden="true" />
                 <span>Tornar Exclusivos (OU)</span>
@@ -696,7 +698,7 @@ export function SkillTreeStudioEditor({
                 type="button"
                 data-testid="studio-auto-layout-btn"
                 onClick={handleAutoLayout}
-                className="inline-flex items-center gap-1 rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1.5 text-xs font-semibold text-secondary-pure hover:border-accent cursor-pointer"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1.5 text-xs font-semibold text-secondary-pure hover:border-accent cursor-pointer"
               >
                 <LayoutGrid size={13} aria-hidden="true" />
                 <span>Auto-Organizar</span>
@@ -707,7 +709,7 @@ export function SkillTreeStudioEditor({
                 data-testid="studio-generate-btn"
                 disabled={isGenerating || !selectedClassId}
                 onClick={() => void handleGenerateFromBenefits()}
-                className="inline-flex items-center gap-1 rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1.5 text-xs font-semibold text-secondary-pure hover:border-accent disabled:opacity-50 cursor-pointer"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1.5 text-xs font-semibold text-secondary-pure hover:border-accent disabled:opacity-50 cursor-pointer"
               >
                 <Wand2 size={13} aria-hidden="true" />
                 <span>{isGenerating ? "Gerando..." : "Gerar dos Níveis"}</span>
@@ -724,7 +726,7 @@ export function SkillTreeStudioEditor({
               setIsSimulating((prev) => !prev);
               setSimRanks({});
             }}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+            className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
               isSimulating
                 ? "border-amber-400 bg-amber-500/20 text-amber-200"
                 : "border-secondary-border bg-dominant-deep text-secondary-pure hover:border-accent"
@@ -739,7 +741,7 @@ export function SkillTreeStudioEditor({
             type="button"
             data-testid="studio-integrity-badge"
             onClick={() => setShowIntegrityDetails((prev) => !prev)}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
+            className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
               !integrity.valid
                 ? "border-rose-600/70 bg-rose-950/60 text-rose-200"
                 : integrity.warnings.length > 0
@@ -769,7 +771,7 @@ export function SkillTreeStudioEditor({
             data-testid="studio-save-btn"
             disabled={isSaving || !selectedClassId}
             onClick={() => void handleSaveTree()}
-            className="inline-flex items-center gap-1 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-accent px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
           >
             <Save size={13} aria-hidden="true" />
             <span>{isSaving ? "Salvando..." : "Salvar Árvore"}</span>

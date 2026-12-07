@@ -134,7 +134,7 @@ describe("CharacterSkillTreeTab & SkillTreeCanvas", () => {
     vi.restoreAllMocks();
   });
 
-  it("executa fluxo Rascunho → Modal de Trava Permanente em nó exclusivo → Confirmação e atualização da ficha", async () => {
+  it("executa fluxo Mobile-First: 1º toque inspeciona → Selecionar entra em Rascunho → Modal de Trava Permanente → Confirmação", async () => {
     const onCharacterUpdate = vi.fn();
     const onAvailablePointsChange = vi.fn();
 
@@ -214,13 +214,26 @@ describe("CharacterSkillTreeTab & SkillTreeCanvas", () => {
       />,
     );
 
-    expect(await screen.findByTestId("skill-tree-points-badge")).toHaveTextContent(
-      "2 pontos disponíveis",
-    );
+    const pointsBadge = await screen.findByTestId("skill-tree-points-badge");
+    expect(pointsBadge).toHaveAttribute("aria-label", expect.stringContaining("2 pontos disponíveis"));
     expect(onAvailablePointsChange).toHaveBeenCalledWith(2);
 
-    // Clica no nó exclusivo Evocação -> entra em Rascunho e sela Abjuração na prévia
+    // Controles flutuantes de zoom presentes no canvas
+    expect(screen.getByTestId("skill-tree-zoom-controls")).toBeInTheDocument();
+
+    // 1º toque no nó exclusivo Evocação -> apenas inspeciona (não gasta ponto nem abre barra de rascunho ainda)
     fireEvent.click(screen.getByTestId("skill-node-node-fire"));
+    expect(screen.getByTestId("skill-tree-inspector")).toHaveTextContent("Escola da Evocação");
+    expect(screen.queryByTestId("skill-tree-draft-bar")).not.toBeInTheDocument();
+    expect(screen.getByTestId("skill-node-node-fire")).toHaveAttribute("data-node-state", "available");
+
+    // Fechar e reabrir inspector pelo botão X
+    fireEvent.click(screen.getByTestId("skill-inspector-close"));
+    expect(screen.queryByTestId("skill-inspector-add-draft")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("skill-node-node-fire"));
+
+    // Clique em "Selecionar (1 pt)" dentro do Bottom Sheet -> entra em Rascunho e sela Abjuração na prévia
+    fireEvent.click(screen.getByTestId("skill-inspector-add-draft"));
 
     expect(screen.getByTestId("skill-tree-draft-bar")).toBeInTheDocument();
     expect(screen.getByTestId("skill-node-node-fire")).toHaveAttribute("data-node-state", "draft");

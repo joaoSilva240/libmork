@@ -13,6 +13,7 @@ import {
   Minimize2,
   Search,
   Trash2,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -31,6 +32,11 @@ export interface SkillTreeCanvasProps {
   edges: SkillTreeEdgeDTO[];
   layoutMode?: SkillTreeLayoutMode;
   mode: "player" | "editor";
+  /**
+   * Quando true (padrão mobile-first na ficha do jogador), o 1º toque seleciona o nó
+   * para leitura no Bottom Sheet/Inspector e o 2º toque no nó já selecionado dispara `onNodeAction`.
+   */
+  tapToInspectFirst?: boolean;
   nodeStates?: Record<string, ComputedSkillNodeState>;
   selectedNodeId?: string | null;
   selectedNodeIds?: string[];
@@ -51,6 +57,7 @@ export interface SkillTreeCanvasProps {
 const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 2.2;
 const SNAP_GRID = 20;
+const PAN_THRESHOLD_PX = 6;
 
 const NODE_SIZE: Record<SkillNodeType, number> = {
   root: 74,
@@ -97,6 +104,7 @@ export function SkillTreeCanvas({
   edges,
   layoutMode = "radial",
   mode,
+  tapToInspectFirst = false,
   nodeStates,
   selectedNodeId,
   selectedNodeIds = [],
@@ -110,28 +118,43 @@ export function SkillTreeCanvas({
   onCanvasDoubleClick,
   isFullscreen = false,
   onToggleFullscreen,
-  minHeightClass = "h-[460px]",
+  minHeightClass = "h-[56dvh] min-h-[340px] max-h-[540px] sm:h-[480px] sm:max-h-none",
   emptyMessage = "Nenhum nó cadastrado nesta árvore.",
 }: SkillTreeCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [viewMode, setViewMode] = useState<"canvas" | "list">("canvas");
   const [search, setSearch] = useState("");
+  const [showMobileSearch, setShowMobileSearch] = useState(false);
   const [branchFilter, setBranchFilter] = useState<string>("all");
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
 
   // Transformação da câmera (pan/zoom)
-  const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 0.85 });
+  const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 0.82 });
+  const cameraRef = useRef(camera);
+  cameraRef.current = camera;
+
   const [viewportSize, setViewportSize] = useState({ width: 760, height: 460 });
 
-  // Interações de arrasto (pan, drag de nó no editor, drag de conexão no editor)
+  // Rastreamento multi-touch (pan 1 dedo + pinch-to-zoom 2 dedos)
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchStateRef = useRef<{
+    initialDistance: number;
+    initialZoom: number;
+    midWorldX: number;
+    midWorldY: number;
+  } | null>(null);
+
   const panStateRef = useRef<{
     active: boolean;
+    pointerId: number;
     startClientX: number;
     startClientY: number;
     originCamX: number;
     originCamY: number;
     moved: boolean;
   } | null>(null);
+
+  const [isPanningVisual, setIsPanningVisual] = useState(false);
 
   const nodeDragRef = useRef<{
     nodeId: string;
@@ -162,7 +185,7 @@ export function SkillTreeCanvas({
     return Array.from(map.entries()).map(([name, color]) => ({ name, color }));
   }, [nodes]);
 
-  // Calcula bounding box dos nós para Fit-to-View e Minimapa
+  // Bounding box dos nós para Fit-to-View e Minimapa
   const bounds = useMemo(() => {
     if (nodes.length === 0) {
       return { minX: -240, maxX: 240, minY: -240, maxY: 240, width: 480, height: 480 };
@@ -196,8 +219,8 @@ export function SkillTreeCanvas({
     const rect = containerRef.current?.getBoundingClientRect();
     const w = rect?.width || viewportSize.width || 720;
     const h = rect?.height || viewportSize.height || 440;
-    const scaleX = (w - 48) / bounds.width;
-    const scaleY = (h - 72) / bounds.height;
+    const scaleX = (w - 40) / bounds.width;
+    const scaleY = (h - 56) / bounds.height;
     const zoom = clamp(Math.min(scaleX, scaleY, 1.05), MIN_ZOOM, 1.25);
     const centerX = (bounds.minX + bounds.maxX) / 2;
     const centerY = (bounds.minY + bounds.maxY) / 2;
@@ -209,7 +232,26 @@ export function SkillTreeCanvas({
     });
   }, [bounds, viewportSize.height, viewportSize.width]);
 
-  // Mede container e ajusta câmera inicial quando nós carregam
+  // Foco inicial inteligente: no mobile (< 520px), centraliza na Raiz com zoom legível (~0.76x)
+  const focusInitialView = useCallback(() => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    const w = rect?.width || (typeof window !== "undefined" ? window.innerWidth : 720);
+    const h = rect?.height || viewportSize.height || 400;
+
+    if (w > 0 && w < 520 && nodes.length > 0) {
+      const rootNode = nodes.find((n) => n.nodeType === "root") ?? nodes[0];
+      const mobileZoom = clamp(0.76, MIN_ZOOM, MAX_ZOOM);
+      setCamera({
+        x: w / 2 - rootNode.x * mobileZoom,
+        y: h / 2 - rootNode.y * mobileZoom,
+        zoom: mobileZoom,
+      });
+      return;
+    }
+
+    fitView();
+  }, [fitView, nodes, viewportSize.height]);
+
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -233,11 +275,11 @@ export function SkillTreeCanvas({
   useEffect(() => {
     if (nodes.length > 0 && !initialFitDoneRef.current) {
       initialFitDoneRef.current = true;
-      fitView();
+      focusInitialView();
     }
-  }, [nodes.length, fitView]);
+  }, [nodes.length, focusInitialView]);
 
-  // Destaque de caminho (ancestrais + descendentes) ao passar cursor
+  // Destaque de caminho (ancestrais + descendentes) no hover
   const highlightedIds = useMemo(() => {
     if (!hoveredNodeId) return null;
     const incoming = new Map<string, string[]>();
@@ -273,7 +315,7 @@ export function SkillTreeCanvas({
     return set;
   }, [edges, hoveredNodeId]);
 
-  // Agrupamento de arcos de exclusividade ("OU")
+  // Arcos de exclusividade ("OU")
   const exclusiveArcs = useMemo(() => {
     const groups = new Map<string, SkillTreeNodeDTO[]>();
     for (const n of nodes) {
@@ -296,12 +338,9 @@ export function SkillTreeCanvas({
 
     for (const [group, list] of groups.entries()) {
       if (list.length < 2) continue;
-      // Ordena angularmente ou por X para conectar pares adjacentes sem poluir
-      const sorted = [...list].sort((n1, n2) => {
-        const a1 = Math.atan2(n1.y, n1.x);
-        const a2 = Math.atan2(n2.y, n2.x);
-        return a1 - a2;
-      });
+      const sorted = [...list].sort(
+        (n1, n2) => Math.atan2(n1.y, n1.x) - Math.atan2(n2.y, n2.x),
+      );
       for (let i = 0; i < sorted.length - 1; i++) {
         const a = sorted[i];
         const b = sorted[i + 1];
@@ -328,7 +367,6 @@ export function SkillTreeCanvas({
     return arcs;
   }, [nodes, nodeStates]);
 
-  // Filtro de busca e caminho
   const matchesFilter = useCallback(
     (node: SkillTreeNodeDTO) => {
       if (branchFilter !== "all" && node.nodeType !== "root" && node.branchName !== branchFilter) {
@@ -347,21 +385,18 @@ export function SkillTreeCanvas({
     [branchFilter, search],
   );
 
-  // Conversão tela -> mundo
-  const clientToWorld = useCallback(
-    (clientX: number, clientY: number) => {
-      const rect = containerRef.current?.getBoundingClientRect();
-      const localX = clientX - (rect?.left ?? 0);
-      const localY = clientY - (rect?.top ?? 0);
-      return {
-        x: (localX - camera.x) / camera.zoom,
-        y: (localY - camera.y) / camera.zoom,
-      };
-    },
-    [camera.x, camera.y, camera.zoom],
-  );
+  const clientToWorld = useCallback((clientX: number, clientY: number) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    const localX = clientX - (rect?.left ?? 0);
+    const localY = clientY - (rect?.top ?? 0);
+    const cam = cameraRef.current;
+    return {
+      x: (localX - cam.x) / cam.zoom,
+      y: (localY - cam.y) / cam.zoom,
+    };
+  }, []);
 
-  // Zoom centrado no cursor
+  // Zoom por roda do mouse centrado no cursor
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     if (viewMode !== "canvas") return;
     e.preventDefault();
@@ -397,20 +432,78 @@ export function SkillTreeCanvas({
     });
   };
 
-  const handleBackgroundPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    onSelectEdge?.(null);
-    panStateRef.current = {
-      active: true,
-      startClientX: e.clientX,
-      startClientY: e.clientY,
-      originCamX: camera.x,
-      originCamY: camera.y,
-      moved: false,
+  const startPinchFromPointers = () => {
+    const pts = Array.from(activePointersRef.current.values());
+    if (pts.length < 2) return;
+    const [p1, p2] = pts;
+    const dist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+    const midClientX = (p1.x + p2.x) / 2;
+    const midClientY = (p1.y + p2.y) / 2;
+    const rect = containerRef.current?.getBoundingClientRect();
+    const midLocalX = midClientX - (rect?.left ?? 0);
+    const midLocalY = midClientY - (rect?.top ?? 0);
+    const cam = cameraRef.current;
+
+    pinchStateRef.current = {
+      initialDistance: dist,
+      initialZoom: cam.zoom,
+      midWorldX: (midLocalX - cam.x) / cam.zoom,
+      midWorldY: (midLocalY - cam.y) / cam.zoom,
     };
+    panStateRef.current = null;
+    setIsPanningVisual(false);
   };
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Em mouse, aceita apenas botão esquerdo; em touch/pen, aceita todos
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointersRef.current.size === 2) {
+      startPinchFromPointers();
+      return;
+    }
+
+    if (activePointersRef.current.size === 1) {
+      onSelectEdge?.(null);
+      panStateRef.current = {
+        active: true,
+        pointerId: e.pointerId,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        originCamX: cameraRef.current.x,
+        originCamY: cameraRef.current.y,
+        moved: false,
+      };
+    }
+  };
+
+  const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    // Gesto Pinch-to-Zoom (2 dedos)
+    if (activePointersRef.current.size >= 2 && pinchStateRef.current) {
+      const pts = Array.from(activePointersRef.current.values());
+      const [p1, p2] = pts;
+      const dist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+      const pinch = pinchStateRef.current;
+      const nextZoom = clamp(pinch.initialZoom * (dist / pinch.initialDistance), MIN_ZOOM, MAX_ZOOM);
+
+      const rect = containerRef.current?.getBoundingClientRect();
+      const midLocalX = (p1.x + p2.x) / 2 - (rect?.left ?? 0);
+      const midLocalY = (p1.y + p2.y) / 2 - (rect?.top ?? 0);
+
+      setCamera({
+        zoom: nextZoom,
+        x: midLocalX - pinch.midWorldX * nextZoom,
+        y: midLocalY - pinch.midWorldY * nextZoom,
+      });
+      return;
+    }
+
     if (connectingFrom) {
       const worldPos = clientToWorld(e.clientX, e.clientY);
       setConnectingFrom((prev) =>
@@ -421,8 +514,8 @@ export function SkillTreeCanvas({
 
     if (nodeDragRef.current && mode === "editor" && onMoveNode) {
       const drag = nodeDragRef.current;
-      const dx = (e.clientX - drag.startClientX) / camera.zoom;
-      const dy = (e.clientY - drag.startClientY) / camera.zoom;
+      const dx = (e.clientX - drag.startClientX) / cameraRef.current.zoom;
+      const dy = (e.clientY - drag.startClientY) / cameraRef.current.zoom;
       if (Math.hypot(dx, dy) > 4) {
         drag.moved = true;
         onMoveNode(drag.nodeId, snap(drag.originX + dx), snap(drag.originY + dy));
@@ -430,12 +523,16 @@ export function SkillTreeCanvas({
       return;
     }
 
-    if (panStateRef.current?.active) {
+    if (panStateRef.current?.active && panStateRef.current.pointerId === e.pointerId) {
       const pan = panStateRef.current;
       const dx = e.clientX - pan.startClientX;
       const dy = e.clientY - pan.startClientY;
-      if (Math.hypot(dx, dy) > 3) {
+      if (!pan.moved && Math.hypot(dx, dy) <= PAN_THRESHOLD_PX) {
+        return;
+      }
+      if (!pan.moved) {
         pan.moved = true;
+        setIsPanningVisual(true);
       }
       setCamera((prev) => ({
         ...prev,
@@ -445,9 +542,31 @@ export function SkillTreeCanvas({
     }
   };
 
-  const handlePointerUp = () => {
+  const handleStagePointerUpOrCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+
+    if (activePointersRef.current.size < 2) {
+      pinchStateRef.current = null;
+    }
+
+    if (activePointersRef.current.size === 1) {
+      // Re-ancora pan suavemente ao dedo remanescente após soltar um dos dedos do pinch
+      const [[remainingId, pos]] = Array.from(activePointersRef.current.entries());
+      panStateRef.current = {
+        active: true,
+        pointerId: remainingId,
+        startClientX: pos.x,
+        startClientY: pos.y,
+        originCamX: cameraRef.current.x,
+        originCamY: cameraRef.current.y,
+        moved: true,
+      };
+      return;
+    }
+
     panStateRef.current = null;
     nodeDragRef.current = null;
+    setIsPanningVisual(false);
     if (connectingFrom) {
       setConnectingFrom(null);
     }
@@ -458,6 +577,25 @@ export function SkillTreeCanvas({
     if ((e.target as HTMLElement).closest("[data-skill-node]")) return;
     const worldPos = clientToWorld(e.clientX, e.clientY);
     onCanvasDoubleClick({ x: snap(worldPos.x), y: snap(worldPos.y) });
+  };
+
+  const handleNodeInteraction = (nodeId: string, shiftKey = false) => {
+    if (mode === "editor") {
+      onSelectNode?.(nodeId, { shiftKey });
+      return;
+    }
+
+    if (tapToInspectFirst) {
+      if (selectedNodeId === nodeId) {
+        onNodeAction?.(nodeId);
+      } else {
+        onSelectNode?.(nodeId, { shiftKey });
+      }
+      return;
+    }
+
+    onSelectNode?.(nodeId, { shiftKey });
+    onNodeAction?.(nodeId);
   };
 
   // Agrupamento para o modo Lista (acessível + mobile)
@@ -477,7 +615,6 @@ export function SkillTreeCanvas({
 
   const multiSelectedSet = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
 
-  // Minimapa clique -> centraliza câmera no ponto
   const handleMinimapClick = (e: React.MouseEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const rx = (e.clientX - rect.left) / rect.width;
@@ -494,69 +631,16 @@ export function SkillTreeCanvas({
   return (
     <div
       data-testid="skill-tree-canvas-wrapper"
-      className="flex flex-col overflow-hidden rounded-xl border border-dominant-border bg-dominant-deep"
+      className={`flex flex-col overflow-hidden rounded-xl border border-dominant-border bg-dominant-deep ${
+        isFullscreen ? "flex-1 min-h-0" : ""
+      }`}
     >
-      {/* Barra HUD Superior: Busca, Filtro de Caminhos, Canvas/Lista e Zoom */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dominant-border bg-secondary-card/90 px-2.5 py-2">
-        <div className="flex flex-1 flex-wrap items-center gap-1.5 min-w-[200px]">
-          <div className="relative flex-1 min-w-[140px] max-w-[220px]">
-            <Search
-              size={13}
-              aria-hidden="true"
-              className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-secondary-muted"
-            />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar nó ou efeito..."
-              aria-label="Buscar nó na árvore de habilidades"
-              className="w-full rounded-md border border-secondary-border bg-dominant-deep py-1 pl-7 pr-2 text-xs text-secondary-pure placeholder:text-secondary-muted focus:border-accent focus:outline-none"
-            />
-          </div>
-
-          {branches.length > 1 && (
-            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filtrar caminho">
-              <button
-                type="button"
-                onClick={() => setBranchFilter("all")}
-                className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
-                  branchFilter === "all"
-                    ? "border-accent bg-accent/20 text-accent-hover"
-                    : "border-secondary-border bg-dominant-deep text-secondary-muted hover:text-secondary-pure"
-                }`}
-              >
-                Todos
-              </button>
-              {branches.map((branch) => {
-                const active = branchFilter === branch.name;
-                return (
-                  <button
-                    key={branch.name}
-                    type="button"
-                    onClick={() => setBranchFilter(active ? "all" : branch.name)}
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
-                      active
-                        ? "border-accent bg-accent/20 text-secondary-pure"
-                        : "border-secondary-border bg-dominant-deep text-secondary-muted hover:text-secondary-pure"
-                    }`}
-                  >
-                    <span
-                      className="h-2 w-2 rounded-full shrink-0"
-                      style={{ backgroundColor: branch.color }}
-                    />
-                    <span className="truncate max-w-[110px]">{branch.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1 shrink-0">
+      {/* HUD Superior Compacto (Mobile-First: 1 linha principal + busca retrátil + faixa horizontal) */}
+      <div className="shrink-0 border-b border-dominant-border bg-secondary-card/95">
+        <div className="flex items-center justify-between gap-1.5 px-2 py-1.5">
           {/* Toggle Canvas / Lista */}
           <div
-            className="inline-flex rounded-md border border-secondary-border bg-dominant-deep p-0.5"
+            className="inline-flex shrink-0 rounded-lg border border-secondary-border bg-dominant-deep p-0.5"
             role="group"
             aria-label="Modo de visualização da árvore"
           >
@@ -566,13 +650,13 @@ export function SkillTreeCanvas({
               aria-pressed={viewMode === "canvas"}
               onClick={() => setViewMode("canvas")}
               title="Visualização em constelação"
-              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex min-h-[30px] items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                 viewMode === "canvas"
                   ? "bg-accent text-white"
                   : "text-secondary-muted hover:text-secondary-pure"
               }`}
             >
-              <LayoutGrid size={12} aria-hidden="true" />
+              <LayoutGrid size={13} aria-hidden="true" />
               <span>Canvas</span>
             </button>
             <button
@@ -581,66 +665,152 @@ export function SkillTreeCanvas({
               aria-pressed={viewMode === "list"}
               onClick={() => setViewMode("list")}
               title="Visualização em lista acessível"
-              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex min-h-[30px] items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                 viewMode === "list"
                   ? "bg-accent text-white"
                   : "text-secondary-muted hover:text-secondary-pure"
               }`}
             >
-              <List size={12} aria-hidden="true" />
+              <List size={13} aria-hidden="true" />
               <span>Lista</span>
             </button>
           </div>
 
-          {viewMode === "canvas" && (
-            <>
-              <button
-                type="button"
-                onClick={() => zoomBy(0.85)}
-                aria-label="Reduzir zoom"
-                title="Reduzir zoom"
-                className="rounded-md border border-secondary-border bg-dominant-deep p-1 text-secondary-muted hover:border-accent hover:text-secondary-pure cursor-pointer"
-              >
-                <ZoomOut size={13} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => zoomBy(1.15)}
-                aria-label="Aumentar zoom"
-                title="Aumentar zoom"
-                className="rounded-md border border-secondary-border bg-dominant-deep p-1 text-secondary-muted hover:border-accent hover:text-secondary-pure cursor-pointer"
-              >
-                <ZoomIn size={13} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={fitView}
-                aria-label="Centralizar árvore"
-                title="Centralizar e ajustar visão"
-                className="rounded-md border border-secondary-border bg-dominant-deep p-1 text-secondary-muted hover:border-accent hover:text-secondary-pure cursor-pointer"
-              >
-                <Maximize2 size={13} aria-hidden="true" />
-              </button>
-            </>
-          )}
+          {/* Busca Inline no Desktop (sm:) */}
+          <div className="relative hidden flex-1 max-w-[240px] sm:block">
+            <Search
+              size={13}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-secondary-muted"
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar nó ou efeito..."
+              aria-label="Buscar nó na árvore de habilidades"
+              className="w-full rounded-lg border border-secondary-border bg-dominant-deep py-1.5 pl-7 pr-2 text-xs text-secondary-pure placeholder:text-secondary-muted focus:border-accent focus:outline-none"
+            />
+          </div>
 
-          {onToggleFullscreen && (
+          {/* Ações à Direita: Lupa Mobile + Tela Cheia */}
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              data-testid="skill-tree-fullscreen-btn"
-              onClick={onToggleFullscreen}
-              aria-label={isFullscreen ? "Sair da tela cheia" : "Abrir em tela cheia"}
-              title={isFullscreen ? "Sair da tela cheia" : "Tela cheia"}
-              className="rounded-md border border-secondary-border bg-dominant-deep p-1 text-secondary-muted hover:border-accent hover:text-secondary-pure cursor-pointer"
+              data-testid="skill-tree-mobile-search-toggle"
+              aria-label="Buscar habilidade"
+              aria-expanded={showMobileSearch}
+              onClick={() => {
+                setShowMobileSearch((prev) => {
+                  if (prev) setSearch("");
+                  return !prev;
+                });
+              }}
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors sm:hidden cursor-pointer ${
+                showMobileSearch || search
+                  ? "border-accent bg-accent/20 text-accent-hover"
+                  : "border-secondary-border bg-dominant-deep text-secondary-muted hover:text-secondary-pure"
+              }`}
             >
-              {isFullscreen ? (
-                <Minimize2 size={13} aria-hidden="true" />
+              {showMobileSearch ? (
+                <X size={15} aria-hidden="true" />
               ) : (
-                <Expand size={13} aria-hidden="true" />
+                <Search size={15} aria-hidden="true" />
               )}
             </button>
-          )}
+
+            {onToggleFullscreen && (
+              <button
+                type="button"
+                data-testid="skill-tree-fullscreen-btn"
+                onClick={onToggleFullscreen}
+                aria-label={isFullscreen ? "Sair da tela cheia" : "Abrir em tela cheia"}
+                title={isFullscreen ? "Sair da tela cheia" : "Tela cheia"}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-secondary-border bg-dominant-deep text-secondary-muted hover:border-accent hover:text-secondary-pure cursor-pointer"
+              >
+                {isFullscreen ? (
+                  <Minimize2 size={15} aria-hidden="true" />
+                ) : (
+                  <Expand size={15} aria-hidden="true" />
+                )}
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Barra de busca retrátil no Mobile */}
+        {showMobileSearch && (
+          <div className="border-t border-dominant-border/60 px-2 py-1.5 sm:hidden">
+            <div className="relative">
+              <Search
+                size={13}
+                aria-hidden="true"
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-secondary-muted"
+              />
+              <input
+                type="text"
+                autoFocus
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar nó, ramo ou efeito..."
+                aria-label="Buscar nó na árvore de habilidades (mobile)"
+                className="w-full rounded-lg border border-secondary-border bg-dominant-deep py-1.5 pl-8 pr-7 text-xs text-secondary-pure placeholder:text-secondary-muted focus:border-accent focus:outline-none"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label="Limpar busca"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-secondary-muted hover:text-secondary-pure cursor-pointer"
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Faixa horizontal rolável de 1 linha para Caminhos */}
+        {branches.length > 1 && (
+          <div
+            className="flex flex-nowrap items-center gap-1.5 overflow-x-auto border-t border-dominant-border/60 px-2 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            role="group"
+            aria-label="Filtrar caminho"
+          >
+            <button
+              type="button"
+              onClick={() => setBranchFilter("all")}
+              className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                branchFilter === "all"
+                  ? "border-accent bg-accent/20 text-accent-hover"
+                  : "border-secondary-border bg-dominant-deep text-secondary-muted hover:text-secondary-pure"
+              }`}
+            >
+              Todos
+            </button>
+            {branches.map((branch) => {
+              const active = branchFilter === branch.name;
+              return (
+                <button
+                  key={branch.name}
+                  type="button"
+                  onClick={() => setBranchFilter(active ? "all" : branch.name)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? "border-accent bg-accent/20 text-secondary-pure"
+                      : "border-secondary-border bg-dominant-deep text-secondary-muted hover:text-secondary-pure"
+                  }`}
+                >
+                  <span
+                    className="h-2 w-2 rounded-full shrink-0"
+                    style={{ backgroundColor: branch.color }}
+                  />
+                  <span>{branch.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Área Principal: Canvas Interativo OU Lista Acessível */}
@@ -652,14 +822,18 @@ export function SkillTreeCanvas({
       ) : viewMode === "list" ? (
         <div
           data-testid="skill-tree-list-view"
-          className="max-h-[520px] space-y-3 overflow-y-auto p-3"
+          className={`space-y-3 p-2.5 sm:p-3 ${
+            isFullscreen
+              ? "flex-1 min-h-0 overflow-y-auto"
+              : "sm:max-h-[520px] sm:overflow-y-auto"
+          }`}
         >
           {listGroups.map(([groupName, groupNodes]) => (
             <div key={groupName} className="space-y-1.5">
               <h4 className="text-[11px] font-bold uppercase tracking-wider text-secondary-muted">
                 {groupName}
               </h4>
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {groupNodes.map((node) => {
                   const st = nodeStates?.[node.id];
                   const visualState: SkillNodeVisualState = st?.state ?? "available";
@@ -670,11 +844,8 @@ export function SkillTreeCanvas({
                       key={node.id}
                       type="button"
                       data-testid={`skill-list-node-${node.id}`}
-                      onClick={(e) => {
-                        onSelectNode?.(node.id, { shiftKey: e.shiftKey });
-                        if (mode === "player") onNodeAction?.(node.id);
-                      }}
-                      className={`flex items-start gap-2.5 rounded-lg border p-2.5 text-left transition-colors cursor-pointer ${
+                      onClick={(e) => handleNodeInteraction(node.id, e.shiftKey)}
+                      className={`flex min-h-[56px] items-start gap-2.5 rounded-xl border p-3 text-left transition-colors cursor-pointer ${
                         visualState === "sealed_permanent"
                           ? "border-rose-900/60 bg-rose-950/20 opacity-60"
                           : visualState === "draft"
@@ -687,7 +858,7 @@ export function SkillTreeCanvas({
                       }`}
                     >
                       <div
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
                         style={{
                           borderColor:
                             visualState === "sealed_permanent"
@@ -696,7 +867,7 @@ export function SkillTreeCanvas({
                           backgroundColor: "rgba(15, 23, 42, 0.7)",
                         }}
                       >
-                        <SkillTreeIcon name={node.icon} size={16} className="text-secondary-pure" />
+                        <SkillTreeIcon name={node.icon} size={17} className="text-secondary-pure" />
                       </div>
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex items-center justify-between gap-1">
@@ -719,7 +890,7 @@ export function SkillTreeCanvas({
                           </span>
                           {node.exclusiveGroup && (
                             <span className="rounded border border-amber-500/40 bg-amber-950/40 px-1.5 py-0.5 text-[9px] font-semibold text-amber-300">
-                              Escolha Exclusiva
+                              Exclusiva
                             </span>
                           )}
                           {node.effects[0] && (
@@ -741,14 +912,15 @@ export function SkillTreeCanvas({
           ref={containerRef}
           data-testid="skill-tree-canvas-stage"
           onWheel={handleWheel}
-          onPointerDown={handleBackgroundPointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerLeave={handlePointerUp}
+          onPointerDown={handleStagePointerDown}
+          onPointerMove={handleStagePointerMove}
+          onPointerUp={handleStagePointerUpOrCancel}
+          onPointerCancel={handleStagePointerUpOrCancel}
+          onPointerLeave={handleStagePointerUpOrCancel}
           onDoubleClick={handleBackgroundDoubleClick}
           className={`relative w-full select-none overflow-hidden touch-none ${
-            isFullscreen ? "flex-1 min-h-[70vh]" : minHeightClass
-          } ${panStateRef.current?.active ? "cursor-grabbing" : "cursor-grab"}`}
+            isFullscreen ? "flex-1 min-h-0 h-full" : minHeightClass
+          } ${isPanningVisual ? "cursor-grabbing" : "cursor-grab"}`}
           style={{
             backgroundImage:
               "radial-gradient(circle, rgba(148, 163, 184, 0.16) 1px, transparent 1px)",
@@ -766,14 +938,13 @@ export function SkillTreeCanvas({
               transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})`,
             }}
           >
-            {/* Camada SVG: Anéis radiais, Arestas Bezier, Arcos OU e Linha de conexão temporária */}
+            {/* Camada SVG: Anéis radiais, Arestas Bezier, Arcos OU e Linha de conexão */}
             <svg
               className="pointer-events-none overflow-visible"
               width={1}
               height={1}
               style={{ position: "absolute", left: 0, top: 0 }}
             >
-              {/* Anéis concêntricos sutis de constelação no modo radial */}
               {layoutMode === "radial" &&
                 [175, 350, 525, 700].map((radius) => (
                   <circle
@@ -788,7 +959,6 @@ export function SkillTreeCanvas({
                   />
                 ))}
 
-              {/* Arcos de exclusividade mútua ("OU") */}
               {exclusiveArcs.map((arc) => {
                 const strokeColor =
                   arc.tone === "sealed"
@@ -831,7 +1001,6 @@ export function SkillTreeCanvas({
                 );
               })}
 
-              {/* Arestas Bezier entre nós */}
               {edges.map((edge) => {
                 const source = nodeMap.get(edge.sourceNodeId);
                 const target = nodeMap.get(edge.targetNodeId);
@@ -895,7 +1064,6 @@ export function SkillTreeCanvas({
                 );
               })}
 
-              {/* Linha temporária enquanto conecta dois nós no modo editor */}
               {connectingFrom && nodeMap.has(connectingFrom.sourceId) && (
                 <line
                   x1={nodeMap.get(connectingFrom.sourceId)!.x}
@@ -922,6 +1090,12 @@ export function SkillTreeCanvas({
               const isKeystone = node.nodeType === "keystone";
               const isRoot = node.nodeType === "root";
               const isNotable = node.nodeType === "notable";
+
+              const hideLabelAtLowZoom =
+                camera.zoom < 0.52 &&
+                node.nodeType === "minor" &&
+                !isSelected &&
+                visualState !== "draft";
 
               const borderColor =
                 visualState === "sealed_permanent"
@@ -977,8 +1151,8 @@ export function SkillTreeCanvas({
                     aria-label={`${node.name} (${STATE_LABEL_PT[visualState]})`}
                     title={`${node.name} — ${STATE_LABEL_PT[visualState]}`}
                     onPointerDown={(e) => {
-                      e.stopPropagation();
                       if (connectingFrom) {
+                        e.stopPropagation();
                         if (connectingFrom.sourceId !== node.id) {
                           onConnectNodes?.(connectingFrom.sourceId, node.id);
                         }
@@ -986,6 +1160,7 @@ export function SkillTreeCanvas({
                         return;
                       }
                       if (mode === "editor" && onMoveNode) {
+                        e.stopPropagation();
                         nodeDragRef.current = {
                           nodeId: node.id,
                           startClientX: e.clientX,
@@ -995,6 +1170,8 @@ export function SkillTreeCanvas({
                           moved: false,
                         };
                       }
+                      // No modo player, deixamos pointerDown subir para o stage permitir
+                      // pan/pinch iniciando inclusive sobre um nó no mobile!
                     }}
                     onPointerUp={(e) => {
                       if (connectingFrom && connectingFrom.sourceId !== node.id) {
@@ -1005,11 +1182,8 @@ export function SkillTreeCanvas({
                     }}
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (nodeDragRef.current?.moved) return;
-                      onSelectNode?.(node.id, { shiftKey: e.shiftKey });
-                      if (mode === "player") {
-                        onNodeAction?.(node.id);
-                      }
+                      if (nodeDragRef.current?.moved || panStateRef.current?.moved) return;
+                      handleNodeInteraction(node.id, e.shiftKey);
                     }}
                     className={`relative flex h-full w-full items-center justify-center transition-transform hover:scale-105 cursor-pointer focus:outline-none ${
                       isRoot
@@ -1045,14 +1219,12 @@ export function SkillTreeCanvas({
                       }
                     />
 
-                    {/* Overlay de selo permanente */}
                     {visualState === "sealed_permanent" && (
                       <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-rose-950/45">
                         <Ban size={18} className="text-rose-400" aria-hidden="true" />
                       </span>
                     )}
 
-                    {/* Cadeado sutil quando bloqueado por nível/pré-requisito */}
                     {visualState === "locked" && mode === "player" && (
                       <span className="pointer-events-none absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-slate-700 bg-slate-900 text-slate-400">
                         <Lock size={9} aria-hidden="true" />
@@ -1060,7 +1232,6 @@ export function SkillTreeCanvas({
                     )}
                   </button>
 
-                  {/* Badge Multi-Rank (ex: 1/3) */}
                   {node.maxRank > 1 && (
                     <span
                       data-testid={`skill-node-rank-${node.id}`}
@@ -1072,22 +1243,22 @@ export function SkillTreeCanvas({
                     </span>
                   )}
 
-                  {/* Rótulo compacto abaixo do nó */}
-                  <span
-                    className={`pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-dominant-deep/85 px-1.5 py-0.5 text-[10px] font-semibold shadow-xs ${
-                      node.maxRank > 1 ? "top-[calc(100%+12px)]" : "top-[calc(100%+4px)]"
-                    } ${
-                      visualState === "sealed_permanent"
-                        ? "text-rose-400/70 line-through"
-                        : visualState === "locked"
-                          ? "text-secondary-muted"
-                          : "text-secondary-pure"
-                    }`}
-                  >
-                    {node.name}
-                  </span>
+                  {!hideLabelAtLowZoom && (
+                    <span
+                      className={`pointer-events-none absolute left-1/2 max-w-[92px] -translate-x-1/2 truncate rounded bg-dominant-deep/85 px-1.5 py-0.5 text-center text-[9px] font-semibold shadow-xs sm:max-w-[130px] sm:text-[10px] ${
+                        node.maxRank > 1 ? "top-[calc(100%+12px)]" : "top-[calc(100%+4px)]"
+                      } ${
+                        visualState === "sealed_permanent"
+                          ? "text-rose-400/70 line-through"
+                          : visualState === "locked"
+                            ? "text-secondary-muted"
+                            : "text-secondary-pure"
+                      }`}
+                    >
+                      {node.name}
+                    </span>
+                  )}
 
-                  {/* Alça de conexão no modo Editor */}
                   {mode === "editor" && onConnectNodes && (
                     <button
                       type="button"
@@ -1112,9 +1283,47 @@ export function SkillTreeCanvas({
             })}
           </div>
 
+          {/* Controles de Zoom Flutuantes (pílula vertical canto inferior esquerdo — acessível ao polegar) */}
+          <div
+            data-testid="skill-tree-zoom-controls"
+            className="absolute bottom-3 left-3 z-20 flex flex-col gap-1.5"
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => zoomBy(1.18)}
+              aria-label="Aumentar zoom"
+              title="Aumentar zoom"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-dominant-border bg-secondary-card/90 text-secondary-pure shadow-lg backdrop-blur-sm hover:border-accent sm:h-8 sm:w-8 cursor-pointer"
+            >
+              <ZoomIn size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => zoomBy(0.84)}
+              aria-label="Reduzir zoom"
+              title="Reduzir zoom"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-dominant-border bg-secondary-card/90 text-secondary-pure shadow-lg backdrop-blur-sm hover:border-accent sm:h-8 sm:w-8 cursor-pointer"
+            >
+              <ZoomOut size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={fitView}
+              aria-label="Centralizar árvore"
+              title="Centralizar e enquadrar árvore"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-dominant-border bg-secondary-card/90 text-secondary-pure shadow-lg backdrop-blur-sm hover:border-accent sm:h-8 sm:w-8 cursor-pointer"
+            >
+              <Maximize2 size={15} aria-hidden="true" />
+            </button>
+          </div>
+
           {/* Ação contextual para apagar aresta selecionada no Editor */}
           {mode === "editor" && selectedEdgeId && onDeleteEdge && (
-            <div className="absolute left-3 top-3 z-20 flex items-center gap-2 rounded-lg border border-amber-500/50 bg-secondary-card/95 px-2.5 py-1.5 text-xs shadow-lg">
+            <div
+              className="absolute left-3 top-3 z-20 flex items-center gap-2 rounded-lg border border-amber-500/50 bg-secondary-card/95 px-2.5 py-1.5 text-xs shadow-lg"
+              onPointerDown={(e) => e.stopPropagation()}
+            >
               <span className="font-semibold text-amber-300">Conexão selecionada</span>
               <button
                 type="button"
@@ -1128,8 +1337,11 @@ export function SkillTreeCanvas({
             </div>
           )}
 
-          {/* Minimapa SVG clicável no canto inferior direito */}
-          <div className="absolute bottom-2.5 right-2.5 z-20 hidden overflow-hidden rounded-lg border border-dominant-border bg-secondary-card/90 p-1 shadow-lg backdrop-blur-xs sm:block">
+          {/* Minimapa SVG clicável no canto inferior direito (desktop/tablet) */}
+          <div
+            className="absolute bottom-3 right-3 z-20 hidden overflow-hidden rounded-lg border border-dominant-border bg-secondary-card/90 p-1 shadow-lg backdrop-blur-xs sm:block"
+            onPointerDown={(e) => e.stopPropagation()}
+          >
             <svg
               data-testid="skill-tree-minimap"
               width={118}
@@ -1175,7 +1387,6 @@ export function SkillTreeCanvas({
                   />
                 );
               })}
-              {/* Retângulo da câmera atual */}
               <rect
                 x={-camera.x / camera.zoom}
                 y={-camera.y / camera.zoom}
