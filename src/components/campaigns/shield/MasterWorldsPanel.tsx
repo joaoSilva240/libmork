@@ -1,6 +1,6 @@
 "use client";
 
-import { Settings } from "lucide-react";
+import { ChevronDown, ChevronRight, Map as MapIcon, Settings, Store } from "lucide-react";
 import type { Establishment, World } from "@/types";
 import { modulesForScene, type ActiveScene } from "@/lib/scenes/sceneConfig";
 
@@ -43,10 +43,10 @@ export function MasterWorldsPanel({
   return (
     <div
       className={`relative h-full w-full overflow-y-auto p-3 ${
-        isMissing ? "border-zinc-800 bg-[#0e0f12] font-mono" : "bg-gray-900"
+        isMissing ? "border-zinc-800 bg-[#0e0f12] font-mono" : "bg-secondary-card"
       } ${className}`}
     >
-      <h3 className="mb-2 font-semibold text-white">
+      <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-secondary-muted">
         {isMissing ? "Cenas / Locais de Investigação" : "Mundos"}
       </h3>
 
@@ -119,9 +119,12 @@ export function MasterWorldsPanel({
                   )}
                   {world.mapUrl && (
                     <p
-                      className={`mt-1 text-[10px] ${isMissing ? "text-rose-400" : "text-accent-hover"}`}
+                      className={`mt-1 inline-flex items-center gap-1 text-[10px] ${
+                        isMissing ? "text-rose-400" : "text-accent-hover"
+                      }`}
                     >
-                      🗺️ Possui mapa
+                      <MapIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>Possui mapa</span>
                     </p>
                   )}
                 </div>
@@ -141,9 +144,14 @@ export function MasterWorldsPanel({
               onClick={onToggleEstablishmentsExpanded}
               className="mb-2 flex w-full items-center justify-between font-semibold text-xs text-secondary-pure"
             >
-              <span className="flex items-center gap-1">
-                <span>{isEstablishmentsExpanded ? "▼" : "►"}</span>
-                <span>🏬 Estabelecimentos</span>
+              <span className="flex items-center gap-1.5">
+                {isEstablishmentsExpanded ? (
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <Store className="h-3.5 w-3.5 shrink-0 text-accent-hover" aria-hidden="true" />
+                <span>Estabelecimentos</span>
               </span>
               <span className="text-[10px] font-normal text-accent-hover">
                 ({selectedWorldEstablishments.length})
@@ -169,26 +177,32 @@ export function MasterWorldsPanel({
                         {selectedWorldEstablishments.map((est) => (
                           <div
                             key={est.id}
-                            className="flex items-center justify-between rounded-lg border border-gray-800 bg-gray-950 p-2 text-xs"
+                            className="flex items-center justify-between rounded-lg border border-dominant-border bg-dominant-deep p-2 text-xs"
                           >
                             <div className="min-w-0 flex-1 pr-2">
-                              <span className="font-semibold text-white block truncate">
+                              <span className="font-semibold text-secondary-pure block truncate">
                                 {est.name}
                               </span>
-                              <span className="text-[10px] text-gray-400 block truncate">
+                              <span className="text-[10px] text-secondary-muted block truncate">
                                 {est.type || "Geral"}
                               </span>
                             </div>
                             <button
                               type="button"
                               onClick={() => onToggleEstablishment(est)}
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+                              className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
                                 est.isOpen
                                   ? "bg-emerald-950/80 text-emerald-300 border border-emerald-800/80 hover:bg-emerald-900"
-                                  : "bg-gray-800 text-gray-400 border border-gray-700 hover:text-white"
+                                  : "bg-dominant-container text-secondary-muted border border-secondary-border hover:text-secondary-pure"
                               }`}
                             >
-                              {est.isOpen ? "🟢 Aberto" : "⚪ Fechado"}
+                              <span
+                                className={`h-2 w-2 rounded-full ${
+                                  est.isOpen ? "bg-emerald-400" : "bg-secondary-muted/60"
+                                }`}
+                                aria-hidden="true"
+                              />
+                              <span>{est.isOpen ? "Aberto" : "Fechado"}</span>
                             </button>
                           </div>
                         ))}

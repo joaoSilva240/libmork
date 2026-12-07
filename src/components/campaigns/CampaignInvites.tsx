@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { GripVertical, Radiation } from "lucide-react";
 import { useSocket } from "@/context/SocketContext";
 import type { Npc } from "@/types";
 import type { RosterPlayer, RosterActor } from "@/components/campaigns/ActorOverlay";
@@ -299,8 +300,12 @@ export function CampaignInvites({
                     }
                   >
                     <div className="flex items-center gap-2 overflow-hidden">
-                      <span className="text-gray-500 group-hover:text-purple-400">
-                        {isSurvivor ? "☢" : "⠿"}
+                      <span className="text-gray-500 group-hover:text-purple-400 shrink-0">
+                        {isSurvivor ? (
+                          <Radiation size={14} aria-hidden="true" />
+                        ) : (
+                          <GripVertical size={14} aria-hidden="true" />
+                        )}
                       </span>
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold text-white">{actor.name}</p>

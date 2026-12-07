@@ -14,7 +14,21 @@ import { advanceCombatTurn, spendCombatActions } from "@/lib/engine";
 import { Spinner } from "@/components/ui";
 import { ResizeHandle } from "@/components/ui";
 import { useResizableLayout } from "@/hooks/useResizableLayout";
-import { ExternalLink, Minimize2 } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  ClipboardList,
+  ExternalLink,
+  Flag,
+  Map as MapIcon,
+  Minimize2,
+  Palette,
+  Pin,
+  SkipForward,
+  Swords,
+  X,
+  Zap,
+} from "lucide-react";
 import { MissingHabitantSheet } from "@/components/systems/missing/MissingHabitantSheet";
 import type { MissingHabitant, EquipmentStatus } from "@/lib/systems/missing/types";
 import { NEUTRAL_MODULES, modulesForScene, type ActiveScene } from "@/lib/scenes/sceneConfig";
@@ -46,6 +60,8 @@ type RosterData = {
 type MasterRosterProps = {
   campaignId: string;
   selectedWorldId: string;
+  worlds?: World[];
+  onSelectWorld?: (worldId: string) => void;
   isPoppedOut?: boolean;
   onTogglePopOut?: () => void;
   rulesEngine?: string;
@@ -59,6 +75,8 @@ type MasterRosterProps = {
 export function MasterRoster({
   campaignId,
   selectedWorldId,
+  worlds: externalWorlds,
+  onSelectWorld,
   isPoppedOut = false,
   onTogglePopOut,
   rulesEngine,
@@ -71,8 +89,15 @@ export function MasterRoster({
   const isMissing = rulesEngine === "missing_zero";
   // Missing ignora a matriz; cena undefined/null = neutro (comportamento atual).
   const sceneMods = isMissing ? NEUTRAL_MODULES : modulesForScene(activeScene ?? null);
-  const { isConnected, presenceList, joinCampaign, subscribeActorStatus, subscribeCombatState } =
-    useSocket();
+  const {
+    isConnected,
+    presenceList,
+    joinCampaign,
+    subscribeActorStatus,
+    subscribeCombatState,
+    updateCombatState,
+    updateActorStatus,
+  } = useSocket();
   const [roster, setRoster] = useState<RosterData>({ players: [], npcs: [] });
   const [worlds, setWorlds] = useState<World[]>([]);
   const [activeEncounter, setActiveEncounter] = useState<Encounter | null>(null);
@@ -87,6 +112,8 @@ export function MasterRoster({
   );
   const [activeCenterView, setActiveCenterView] = useState<"canvas" | "map">("canvas");
   const [isDragOver, setIsDragOver] = useState(false);
+  const [confirmEndCombat, setConfirmEndCombat] = useState(false);
+  const [busyActorId, setBusyActorId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!showCanvas && activeCenterView === "canvas" && showMap) setActiveCenterView("map");
@@ -118,13 +145,6 @@ export function MasterRoster({
     initialHeight: 224,
     minHeight: 160,
     maxHeight: 520,
-  });
-
-  const canvasPanel = useResizableLayout({
-    storageKey: campaignId ? `libmork:campaign-canvas:${campaignId}` : undefined,
-    initialHeight: 400,
-    minHeight: 240,
-    maxHeight: 720,
   });
 
   const saveDeskActors = (newActors: RosterActor[]) => {
@@ -415,13 +435,31 @@ export function MasterRoster({
     setShowEncounterModal,
   ]);
 
-  const { updateCombatState } = useSocket();
+  useEffect(() => {
+    if (!confirmEndCombat) return;
+    const timer = window.setTimeout(() => setConfirmEndCombat(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [confirmEndCombat]);
 
-  const handleNextTurn = () => {
+  useEffect(() => {
+    if (!combatState?.active) {
+      setConfirmEndCombat(false);
+    }
+  }, [combatState?.active]);
+
+  const handleNextTurn = useCallback(() => {
     if (!combatState || !combatState.active) return;
     const nextState = advanceCombatTurn(combatState);
     updateCombatState(nextState);
-  };
+  }, [combatState, updateCombatState]);
+
+  useEffect(() => {
+    const onGlobalNextTurn = () => {
+      handleNextTurn();
+    };
+    window.addEventListener("libmork:combat-next-turn", onGlobalNextTurn);
+    return () => window.removeEventListener("libmork:combat-next-turn", onGlobalNextTurn);
+  }, [handleNextTurn]);
 
   const handleSpendAction = (cost: number = 1) => {
     if (!combatState || !combatState.active || combatState.combatants.length === 0) return;
@@ -435,6 +473,7 @@ export function MasterRoster({
 
   const handleEndEncounter = async () => {
     if (!activeEncounter && !combatState?.active) return;
+    setConfirmEndCombat(false);
     try {
       if (activeEncounter) {
         await fetch(`/api/campaigns/${campaignId}/encounters/${activeEncounter.id}`, {
@@ -456,6 +495,87 @@ export function MasterRoster({
       setError("Erro ao encerrar encontro");
     }
   };
+
+  const handleQuickHpDelta = useCallback(
+    async (actor: RosterActor, delta: number) => {
+      if (delta === 0) return;
+      setBusyActorId(actor.id);
+      setError(null);
+      try {
+        const endpoint =
+          actor.kind === "character"
+            ? `/api/campaigns/${campaignId}/roster/characters/${actor.id}`
+            : `/api/campaigns/${campaignId}/npcs/${actor.id}/session`;
+
+        const response = await fetch(endpoint, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ hpDelta: delta }),
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+          setError(data.error || "Erro ao ajustar HP");
+          return;
+        }
+
+        const updated = data.data ?? {};
+        const fallbackHp = Math.max(0, Math.min(actor.hitPointsMax, actor.hitPoints + delta));
+        const nextHp =
+          actor.kind === "character"
+            ? (updated.hitPointsCurrent ?? fallbackHp)
+            : (updated.hitPoints ?? fallbackHp);
+        const nextMaxHp = updated.hitPointsMax ?? actor.hitPointsMax;
+        const nextMana =
+          actor.kind === "character"
+            ? (updated.manaPointsCurrent ?? actor.manaPoints)
+            : (updated.manaPoints ?? actor.manaPoints);
+        const nextMaxMana = updated.manaPointsMax ?? actor.manaPointsMax;
+
+        setRoster((prev) => ({
+          players:
+            actor.kind === "character"
+              ? prev.players.map((p) =>
+                  p.id === actor.id
+                    ? { ...p, hitPointsCurrent: nextHp, hitPointsMax: nextMaxHp }
+                    : p,
+                )
+              : prev.players,
+          npcs:
+            actor.kind === "npc"
+              ? prev.npcs.map((n) =>
+                  n.id === actor.id ? { ...n, hitPoints: nextHp, hitPointsMax: nextMaxHp } : n,
+                )
+              : prev.npcs,
+        }));
+
+        setDeskActors((prev) =>
+          prev.map((a) =>
+            a.id === actor.id && a.kind === actor.kind
+              ? { ...a, hitPoints: nextHp, hitPointsMax: nextMaxHp }
+              : a,
+          ),
+        );
+
+        updateActorStatus?.({
+          campaignId,
+          actorId: actor.id,
+          currentHp: nextHp,
+          maxHp: nextMaxHp,
+          currentMana: nextMana,
+          maxMana: nextMaxMana,
+        });
+
+        void handleRosterChanged();
+      } catch {
+        setError("Erro de conexão ao ajustar HP.");
+      } finally {
+        setBusyActorId(null);
+      }
+    },
+    [campaignId, handleRosterChanged, updateActorStatus],
+  );
 
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
@@ -616,7 +736,19 @@ export function MasterRoster({
     [roster.npcs, roster.players],
   );
 
-  const selectedWorld = worlds.find((w) => w.id === selectedWorldId);
+  const selectedWorld =
+    worlds.find((w) => w.id === selectedWorldId) ??
+    externalWorlds?.find((w) => w.id === selectedWorldId);
+  const selectableWorlds =
+    externalWorlds && externalWorlds.length > 0 ? externalWorlds : worlds;
+  const isCarouselVisible =
+    showRoster &&
+    sceneMods.carousel !== "hidden" &&
+    (sceneMods.carousel === "visible" || !isCarouselCollapsed);
+  const currentCombatant =
+    combatState?.active && combatState.combatants.length > 0
+      ? (combatState.combatants[combatState.currentTurnIndex] ?? null)
+      : null;
   const npcWorldIds = useMemo(
     () => new Map(roster.npcs.map((npc) => [npc.id, npc.worldId])),
     [roster.npcs],
@@ -652,21 +784,52 @@ export function MasterRoster({
 
   return (
     <div className="flex flex-col h-full min-h-0">
-      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5 border-b border-gray-800 pb-1.5 shrink-0 text-xs">
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-bold text-white truncate">
+      <div
+        className={`mb-1.5 flex flex-wrap items-center justify-between gap-1.5 border-b pb-1.5 shrink-0 text-xs ${
+          isMissing ? "border-zinc-800" : "border-dominant-border"
+        }`}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <h2 className="text-sm font-bold text-secondary-pure truncate">
             {isMissing ? "Dossiê de Campo" : "Mesa"}
-            {selectedWorld ? ` — ${selectedWorld.name}` : ""}
+            {!(externalWorlds && externalWorlds.length > 1 && onSelectWorld) && selectedWorld
+              ? ` — ${selectedWorld.name}`
+              : ""}
           </h2>
+
+          {externalWorlds && externalWorlds.length > 1 && onSelectWorld && (
+            <select
+              aria-label="Selecionar mundo ativo"
+              value={selectedWorldId}
+              onChange={(e) => onSelectWorld(e.target.value)}
+              className={`max-w-[180px] truncate rounded-md border px-2 py-0.5 text-xs font-medium outline-none focus:border-accent cursor-pointer ${
+                isMissing
+                  ? "border-zinc-700 bg-zinc-900 text-zinc-200 font-mono"
+                  : "border-secondary-border bg-dominant-deep text-secondary-pure"
+              }`}
+            >
+              {selectableWorlds.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+          )}
 
           {/* Alternador de Vista Central: Canva / Mapa */}
           {(showCanvas || showMap) && (
-            <div className="flex shrink-0 items-center rounded-lg border border-gray-700 bg-gray-950 p-0.5 text-xs">
+            <div
+              className={`flex shrink-0 items-center rounded-lg border p-0.5 text-xs ${
+                isMissing
+                  ? "border-zinc-700 bg-zinc-950"
+                  : "border-secondary-border bg-dominant-deep"
+              }`}
+            >
               {showCanvas && (
                 <button
                   type="button"
                   onClick={() => setActiveCenterView("canvas")}
-                  className={`flex shrink-0 items-center whitespace-nowrap gap-1 rounded-md px-2 py-0.5 font-medium transition-colors ${
+                  className={`flex shrink-0 items-center whitespace-nowrap gap-1 rounded-md px-2 py-0.5 font-medium transition-colors cursor-pointer ${
                     activeCenterView === "canvas"
                       ? isMissing
                         ? "bg-zinc-800 text-amber-300 font-mono"
@@ -675,7 +838,11 @@ export function MasterRoster({
                   }`}
                   title={isMissing ? "Quadro de Pistas" : "Canva Infinito"}
                 >
-                  <span>{isMissing ? "📌" : "🎨"}</span>
+                  {isMissing ? (
+                    <Pin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Palette className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  )}
                   <span>{isMissing ? "Quadro de Pistas" : "Canva"}</span>
                 </button>
               )}
@@ -683,7 +850,7 @@ export function MasterRoster({
                 <button
                   type="button"
                   onClick={() => setActiveCenterView("map")}
-                  className={`flex shrink-0 items-center whitespace-nowrap gap-1 rounded-md px-2 py-0.5 font-medium transition-colors ${
+                  className={`flex shrink-0 items-center whitespace-nowrap gap-1 rounded-md px-2 py-0.5 font-medium transition-colors cursor-pointer ${
                     activeCenterView === "map"
                       ? isMissing
                         ? "bg-zinc-800 text-amber-300 font-mono"
@@ -692,44 +859,38 @@ export function MasterRoster({
                   }`}
                   title={isMissing ? "Mapa de Campo" : "Mapa do Mundo"}
                 >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="h-3.5 w-3.5"
-                  >
-                    <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
-                    <line x1="9" y1="3" x2="9" y2="18" />
-                    <line x1="15" y1="6" x2="15" y2="21" />
-                  </svg>
+                  <MapIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{isMissing ? "Mapa de Campo" : "Mapa"}</span>
                 </button>
               )}
             </div>
           )}
 
-          {/* Status Socket WebSocket em tempo real */}
-          <span
-            className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-              isConnected
-                ? "bg-emerald-950/80 text-emerald-400 border border-emerald-800"
-                : "bg-rose-950/80 text-rose-400 border border-rose-800"
-            }`}
-          >
+          {/* Status Socket WebSocket quando a Mesa está destacada em janela própria */}
+          {isPoppedOut && (
             <span
-              className={`h-1.5 w-1.5 rounded-full ${isConnected ? "bg-emerald-500 animate-pulse" : "bg-rose-500"}`}
-            />
-            {isConnected ? "Ao Vivo" : "Conectando..."}
-          </span>
+              className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                isConnected
+                  ? "bg-emerald-950/80 text-emerald-400 border border-emerald-800"
+                  : "bg-rose-950/80 text-rose-400 border border-rose-800"
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${isConnected ? "bg-emerald-500 animate-pulse" : "bg-rose-500"}`}
+              />
+              {isConnected ? "Ao Vivo" : "Conectando..."}
+            </span>
+          )}
 
           {onTogglePopOut && (isPoppedOut || showRoster) && (
             <button
+              type="button"
               onClick={onTogglePopOut}
-              className="flex shrink-0 items-center whitespace-nowrap gap-1 rounded-lg border border-gray-700 bg-gray-800 px-2 py-0.5 text-xs font-semibold text-gray-300 hover:bg-gray-700"
+              className={`flex shrink-0 items-center whitespace-nowrap gap-1 rounded-lg border px-2 py-0.5 text-xs font-semibold transition-colors cursor-pointer ${
+                isMissing
+                  ? "border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                  : "border-secondary-border bg-dominant-container text-secondary-offwhite hover:bg-dominant-dark hover:text-secondary-pure"
+              }`}
               title={
                 isPoppedOut ? "Reencaixar Mesa no painel principal" : "Destacar Mesa em nova janela"
               }
@@ -738,39 +899,41 @@ export function MasterRoster({
               }
             >
               {isPoppedOut ? (
-                <Minimize2 className="h-3.5 w-3.5" />
+                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
               ) : (
-                <ExternalLink className="h-3.5 w-3.5" />
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               )}
               <span>{isPoppedOut ? "Reencaixar" : "Destacar"}</span>
             </button>
           )}
         </div>
 
-        {/* Presença de Participantes da Mesa (RF-026, D-37) */}
+        {/* Presença de Participantes (quando destacada) e contagem de atores */}
         <div className="flex items-center gap-2">
-          <div className="flex items-center -space-x-1 overflow-hidden">
-            {presenceList
-              .filter((p) => p.online)
-              .map((p) => (
-                <div
-                  key={p.userId}
-                  title={`${p.userName} (${p.role === "master" ? "Mestre" : "Jogador"})`}
-                  className="relative"
-                >
+          {isPoppedOut && (
+            <div className="flex items-center -space-x-1 overflow-hidden">
+              {presenceList
+                .filter((p) => p.online)
+                .map((p) => (
                   <div
-                    className={`flex h-6 w-6 items-center justify-center rounded-full border border-gray-900 text-[10px] font-bold text-white ${
-                      p.role === "master" ? "bg-purple-700" : "bg-blue-600"
-                    }`}
+                    key={p.userId}
+                    title={`${p.userName} (${p.role === "master" ? "Mestre" : "Jogador"})`}
+                    className="relative"
                   >
-                    {p.userName.slice(0, 2).toUpperCase()}
+                    <div
+                      className={`flex h-6 w-6 items-center justify-center rounded-full border border-dominant-deep text-[10px] font-bold text-white ${
+                        p.role === "master" ? "bg-accent" : "bg-blue-600"
+                      }`}
+                    >
+                      {p.userName.slice(0, 2).toUpperCase()}
+                    </div>
+                    <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full border-2 border-dominant-deep bg-emerald-500" />
                   </div>
-                  <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full border-2 border-gray-950 bg-emerald-500" />
-                </div>
-              ))}
-          </div>
+                ))}
+            </div>
+          )}
 
-          <span className="text-[11px] text-secondary-muted">
+          <span className="text-[11px] tabular-nums text-secondary-muted">
             {roster.players.length} J ·{" "}
             {visibleActors.filter((actor) => actor.kind === "npc").length} N
           </span>
@@ -783,19 +946,23 @@ export function MasterRoster({
         </div>
       )}
 
-      {/* Contêiner Central: Canva Infinito ou Mapa do Mundo */}
+      {/* Contêiner Central: Canva Infinito ou Mapa do Mundo (fluido com flex-1) */}
       <div
-        className="relative overflow-hidden rounded-lg border border-gray-800 bg-gray-950 mb-1.5"
-        style={{ height: `${canvasPanel.height}px` }}
+        data-testid="mesa-canvas-container"
+        className={`relative flex-1 min-h-[220px] overflow-hidden rounded-lg border mb-1.5 ${
+          isMissing
+            ? "border-zinc-800 bg-[#0a0b0d]"
+            : "border-dominant-border bg-dominant-deep"
+        }`}
       >
         {!showCanvas && !showMap ? (
-          <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-gray-400">
+          <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-secondary-muted">
             <span>Canvas e mapa estão ocultos nas configurações.</span>
             {onResetConfig && (
               <button
                 type="button"
                 onClick={onResetConfig}
-                className="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-purple-500"
+                className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover cursor-pointer"
               >
                 Restaurar módulos
               </button>
@@ -805,7 +972,7 @@ export function MasterRoster({
           selectedWorldId ? (
             <InfiniteCanvas campaignId={`${campaignId}-${selectedWorldId}`} />
           ) : (
-            <div className="flex h-full items-center justify-center p-6 text-center text-sm text-gray-400">
+            <div className="flex h-full items-center justify-center p-6 text-center text-sm text-secondary-muted">
               Selecione um mundo para abrir o Canva.
             </div>
           )
@@ -817,13 +984,19 @@ export function MasterRoster({
             isMissing={isMissing}
           />
         ) : (
-          <div className="flex h-full items-center justify-center p-6 text-center text-sm text-gray-400">
+          <div className="flex h-full items-center justify-center p-6 text-center text-sm text-secondary-muted">
             Selecione um mundo para abrir o mapa.
           </div>
         )}
         <ResizeHandle
           direction="vertical"
-          onResize={(_, dy) => canvasPanel.handleResize(0, dy)}
+          variant="edge-horizontal"
+          onResize={(_, dy) => {
+            if (isCarouselVisible) {
+              carouselPanel.handleResize(0, -dy);
+            }
+          }}
+          onReset={() => carouselPanel.reset()}
           title="Redimensionar área da mesa"
           data-testid="resize-canvas-panel"
         />
@@ -833,54 +1006,31 @@ export function MasterRoster({
       {showRoster &&
         sceneMods.combatBar !== "hidden" &&
         (isMissing ? (
-          <div className="mb-1 flex items-center justify-between rounded-t-lg bg-[#111215] px-3 py-2 border border-b-0 border-zinc-800 text-xs flex-wrap gap-2">
+          <div className="mb-1 flex shrink-0 items-center justify-between rounded-t-lg bg-[#111215] px-3 py-2 border border-b-0 border-zinc-800 text-xs flex-wrap gap-2">
             <div className="flex items-center gap-2">
               <span className="font-mono text-[11px] font-bold text-zinc-400 tracking-wider">
                 [ REGISTRO CIVIL // HABITANTES DA REGIÃO ]
               </span>
-              <span className="font-mono text-[10px] text-zinc-500">
+              <span className="font-mono text-[10px] tabular-nums text-zinc-500">
                 ({carouselActors.length} registrados)
               </span>
             </div>
 
             <div className="flex items-center gap-2">
               <button
+                type="button"
                 onClick={toggleCarousel}
-                className="flex items-center gap-1 rounded border border-zinc-700 bg-zinc-800/80 px-2.5 py-1 text-xs font-mono font-medium text-zinc-300 hover:bg-zinc-700 transition-colors"
+                className="flex items-center gap-1 rounded border border-zinc-700 bg-zinc-800/80 px-2.5 py-1 text-xs font-mono font-medium text-zinc-300 hover:bg-zinc-700 transition-colors cursor-pointer"
                 title={isCarouselCollapsed ? "Expandir carrossel" : "Recolher carrossel"}
               >
                 {isCarouselCollapsed ? (
                   <>
-                    <svg
-                      className="h-3.5 w-3.5"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M5 15l7-7 7 7"
-                      />
-                    </svg>
+                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Expandir</span>
                   </>
                 ) : (
                   <>
-                    <svg
-                      className="h-3.5 w-3.5"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M19 9l-7 7-7-7"
-                      />
-                    </svg>
+                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Recolher</span>
                   </>
                 )}
@@ -888,10 +1038,10 @@ export function MasterRoster({
             </div>
           </div>
         ) : (
-          <div className="mb-1 flex items-center justify-between rounded-t-lg bg-gray-900 px-3 py-2 border border-b-0 border-gray-800 text-xs flex-wrap gap-2">
-            <div className="flex items-center gap-3">
+          <div className="mb-1 flex shrink-0 items-center justify-between rounded-t-lg bg-secondary-card px-3 py-2 border border-b-0 border-dominant-border text-xs flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               {combatState?.active || activeEncounter ? (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="relative flex h-2.5 w-2.5">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75"></span>
                     <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500"></span>
@@ -900,9 +1050,37 @@ export function MasterRoster({
                     COMBATE ATIVO {activeEncounter ? `: ${activeEncounter.name}` : ""}{" "}
                     {combatState?.active ? `(Rodada ${combatState.round})` : ""}
                   </span>
+                  {combatState?.active && currentCombatant && (
+                    <div
+                      data-testid="active-turn-banner"
+                      className="inline-flex items-center gap-2 rounded-md border border-accent/40 bg-accent/15 px-2 py-0.5 text-[11px] text-secondary-pure"
+                    >
+                      <span className="font-bold text-accent-hover truncate max-w-[140px]">
+                        Turno: {currentCombatant.name}
+                      </span>
+                      <span className="text-secondary-muted tabular-nums">
+                        Rodada {combatState.round}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold tabular-nums text-secondary-offwhite">
+                        <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+                          {[1, 2, 3].map((slot) => (
+                            <span
+                              key={slot}
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                slot <= currentCombatant.actionsRemaining
+                                  ? "bg-accent-vibrant"
+                                  : "bg-dominant-dark"
+                              }`}
+                            />
+                          ))}
+                        </span>
+                        <span>{currentCombatant.actionsRemaining}/3 ações</span>
+                      </span>
+                    </div>
+                  )}
                 </div>
               ) : (
-                <span className="text-gray-400">Nenhum combate ativo</span>
+                <span className="text-secondary-muted">Nenhum combate ativo</span>
               )}
               {activeScene === "combat" && !selectedWorldId && (
                 <span data-testid="scene-combat-world-hint" className="text-[11px] text-amber-300">
@@ -916,38 +1094,76 @@ export function MasterRoster({
                 <>
                   {/* Controles RÁPIDOS de Turno para o Mestre */}
                   <button
+                    type="button"
                     onClick={() => handleSpendAction(1)}
-                    className="rounded-lg border border-purple-600/60 bg-purple-950/60 px-2.5 py-1 text-xs font-bold text-purple-200 hover:bg-purple-900"
+                    className="inline-flex items-center gap-1 rounded-lg border border-accent/60 bg-accent/15 px-2.5 py-1 text-xs font-bold text-accent-hover hover:bg-accent/25 transition-colors cursor-pointer"
                   >
-                    ⚡ Gastar 1 Ação
+                    <Zap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Gastar 1 Ação</span>
                   </button>
                   <button
+                    type="button"
                     onClick={handleNextTurn}
-                    className="rounded-lg bg-purple-600 px-3 py-1 text-xs font-bold text-white shadow hover:bg-purple-500"
+                    className="inline-flex items-center gap-1 rounded-lg bg-accent px-3 py-1 text-xs font-bold text-white shadow hover:bg-accent-hover transition-colors cursor-pointer"
                   >
-                    Próximo Turno ⏩
+                    <span>Próximo Turno</span>
+                    <SkipForward className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   </button>
                   <button
+                    type="button"
                     onClick={() => setShowCombatTrackerModal(true)}
-                    className="rounded-lg border border-gray-700 bg-gray-800 px-2.5 py-1 text-xs font-semibold text-gray-200 hover:bg-gray-700"
+                    className="inline-flex items-center gap-1 rounded-lg border border-secondary-border bg-dominant-container px-2.5 py-1 text-xs font-semibold text-secondary-pure hover:bg-dominant-dark transition-colors cursor-pointer"
                   >
-                    📋 Detalhes
+                    <ClipboardList className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Detalhes</span>
                   </button>
-                  <button
-                    onClick={handleEndEncounter}
-                    className="rounded-lg bg-red-900/80 px-2.5 py-1 text-xs font-bold text-red-200 hover:bg-red-800"
-                  >
-                    🏁 Encerrar
-                  </button>
+                  {confirmEndCombat ? (
+                    <div
+                      className="inline-flex items-center gap-1"
+                      data-testid="end-combat-confirm-group"
+                    >
+                      <button
+                        type="button"
+                        data-testid="confirm-end-combat-btn"
+                        onClick={() => void handleEndEncounter()}
+                        className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1 text-xs font-bold text-white shadow hover:bg-red-500 transition-colors cursor-pointer"
+                      >
+                        <Flag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>Confirmar?</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="cancel-end-combat-btn"
+                        onClick={() => setConfirmEndCombat(false)}
+                        aria-label="Cancelar encerramento de combate"
+                        title="Cancelar"
+                        className="inline-flex items-center justify-center rounded-lg border border-secondary-border bg-dominant-container p-1 text-secondary-muted hover:text-secondary-pure transition-colors cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid="end-combat-btn"
+                      onClick={() => setConfirmEndCombat(true)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-red-900/80 px-2.5 py-1 text-xs font-bold text-red-200 hover:bg-red-800 transition-colors cursor-pointer"
+                    >
+                      <Flag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>Encerrar</span>
+                    </button>
+                  )}
                 </>
               ) : (
                 <>
                   <button
+                    type="button"
                     onClick={() => setShowEncounterModal(true)}
                     disabled={!selectedWorldId}
-                    className="rounded-lg bg-accent px-3 py-1.5 text-xs font-bold text-white shadow-md hover:bg-accent-vibrant disabled:opacity-50 transition"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-bold text-white shadow-md hover:bg-accent-vibrant disabled:opacity-50 transition cursor-pointer"
                   >
-                    ⚔️ Iniciar Encontro (Combate)
+                    <Swords className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Iniciar Encontro (Combate)</span>
                   </button>
 
                   {/* Botão recolher/expandir movido para cá.
@@ -956,42 +1172,19 @@ export function MasterRoster({
                       (ferramenta exclusiva do estado Livre). */}
                   {sceneMods.carousel !== "visible" && (
                     <button
+                      type="button"
                       onClick={toggleCarousel}
-                      className="flex items-center gap-1 rounded-lg border border-gray-700 bg-gray-800 px-2.5 py-1.5 text-xs font-semibold text-gray-300 hover:bg-gray-700 transition-colors"
+                      className="flex items-center gap-1 rounded-lg border border-secondary-border bg-dominant-container px-2.5 py-1.5 text-xs font-semibold text-secondary-offwhite hover:bg-dominant-dark hover:text-secondary-pure transition-colors cursor-pointer"
                       title={isCarouselCollapsed ? "Expandir carrossel" : "Recolher carrossel"}
                     >
                       {isCarouselCollapsed ? (
                         <>
-                          <svg
-                            className="h-3.5 w-3.5"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M5 15l7-7 7 7"
-                            />
-                          </svg>
+                          <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Expandir</span>
                         </>
                       ) : (
                         <>
-                          <svg
-                            className="h-3.5 w-3.5"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M19 9l-7 7-7-7"
-                            />
-                          </svg>
+                          <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Recolher</span>
                         </>
                       )}
@@ -1004,43 +1197,45 @@ export function MasterRoster({
         ))}
 
       {/* Carrossel de personagens fixo na parte inferior */}
-      {showRoster &&
-        sceneMods.carousel !== "hidden" &&
-        (sceneMods.carousel === "visible" || !isCarouselCollapsed) && (
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragOver(true);
-            }}
-            onDragLeave={() => setIsDragOver(false)}
-            onDrop={(e) => {
-              setIsDragOver(false);
-              handleDropActor(e);
-            }}
-            style={{ height: `${carouselPanel.height}px` }}
-            className={`relative transition-[height] duration-150 rounded-b-lg border p-2 overflow-visible ${
-              isMissing
-                ? "border-zinc-800 bg-[#0d0e11]/80"
-                : isDragOver
-                  ? "border-purple-500 bg-purple-950/40"
-                  : "border-gray-800 bg-gray-900/50"
-            }`}
-          >
-            <CharacterCarousel
-              actors={carouselActors}
-              combatState={combatState}
-              onSelect={handleSelectActor}
-              onRemove={handleRemoveDeskActor}
-              isMissing={isMissing}
-            />
-            <ResizeHandle
-              direction="vertical"
-              onResize={(_, dy) => carouselPanel.handleResize(0, dy)}
-              title="Redimensionar carrossel de personagens"
-              data-testid="resize-carousel-panel"
-            />
-          </div>
-        )}
+      {isCarouselVisible && (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragOver(true);
+          }}
+          onDragLeave={() => setIsDragOver(false)}
+          onDrop={(e) => {
+            setIsDragOver(false);
+            handleDropActor(e);
+          }}
+          style={{ height: `${carouselPanel.height}px` }}
+          className={`relative shrink-0 transition-[height] duration-150 rounded-b-lg border p-2 overflow-visible ${
+            isMissing
+              ? "border-zinc-800 bg-[#0d0e11]/80"
+              : isDragOver
+                ? "border-accent bg-accent/15"
+                : "border-dominant-border bg-secondary-card/60"
+          }`}
+        >
+          <CharacterCarousel
+            actors={carouselActors}
+            combatState={combatState}
+            onSelect={handleSelectActor}
+            onRemove={handleRemoveDeskActor}
+            onQuickHpDelta={isMissing ? undefined : handleQuickHpDelta}
+            busyActorId={busyActorId}
+            isMissing={isMissing}
+          />
+          <ResizeHandle
+            direction="vertical"
+            variant="edge-horizontal"
+            onResize={(_, dy) => carouselPanel.handleResize(0, dy)}
+            onReset={() => carouselPanel.reset()}
+            title="Redimensionar carrossel de personagens"
+            data-testid="resize-carousel-panel"
+          />
+        </div>
+      )}
 
       {selectedMissingHabitant ? (
         <div

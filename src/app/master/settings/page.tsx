@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Bot, Check, Dices, Eye, EyeOff, Palette, Shield, Sparkles } from "lucide-react";
 import { MasterScreenConfigPanel } from "@/components/campaigns/MasterScreenConfigPanel";
 import { MasterScreenPreview } from "@/components/campaigns/MasterScreenPreview";
 import { ThemeConfigPanel } from "@/components/theme/ThemeConfigPanel";
@@ -35,13 +36,14 @@ export default function MasterSettingsPage() {
           role="tab"
           aria-selected={activeTab === "theme"}
           onClick={() => setActiveTab("theme")}
-          className={`flex shrink-0 whitespace-nowrap items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 transition select-none ${
+          className={`flex shrink-0 whitespace-nowrap items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 transition select-none cursor-pointer ${
             activeTab === "theme"
               ? "border-accent text-secondary-pure"
               : "border-transparent text-secondary-muted hover:text-secondary-pure"
           }`}
         >
-          <span>🎨</span> Tema e Aparência
+          <Palette className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Tema e Aparência</span>
         </button>
 
         <button
@@ -49,13 +51,14 @@ export default function MasterSettingsPage() {
           role="tab"
           aria-selected={activeTab === "screen"}
           onClick={() => setActiveTab("screen")}
-          className={`flex shrink-0 whitespace-nowrap items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 transition select-none ${
+          className={`flex shrink-0 whitespace-nowrap items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 transition select-none cursor-pointer ${
             activeTab === "screen"
               ? "border-accent text-secondary-pure"
               : "border-transparent text-secondary-muted hover:text-secondary-pure"
           }`}
         >
-          <span>🛡️</span> Tela do Mestre & Módulos
+          <Shield className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Tela do Mestre & Módulos</span>
         </button>
 
         <button
@@ -63,13 +66,14 @@ export default function MasterSettingsPage() {
           role="tab"
           aria-selected={activeTab === "motion"}
           onClick={() => setActiveTab("motion")}
-          className={`flex shrink-0 whitespace-nowrap items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 transition select-none ${
+          className={`flex shrink-0 whitespace-nowrap items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 transition select-none cursor-pointer ${
             activeTab === "motion"
               ? "border-accent text-secondary-pure"
               : "border-transparent text-secondary-muted hover:text-secondary-pure"
           }`}
         >
-          <span>✨</span> Animações e Efeitos
+          <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Animações e Efeitos</span>
         </button>
 
         <button
@@ -77,13 +81,14 @@ export default function MasterSettingsPage() {
           role="tab"
           aria-selected={activeTab === "dice"}
           onClick={() => setActiveTab("dice")}
-          className={`flex shrink-0 whitespace-nowrap items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 transition select-none ${
+          className={`flex shrink-0 whitespace-nowrap items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 transition select-none cursor-pointer ${
             activeTab === "dice"
               ? "border-accent text-secondary-pure"
               : "border-transparent text-secondary-muted hover:text-secondary-pure"
           }`}
         >
-          <span>🎲</span> Dados 3D
+          <Dices className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Dados 3D</span>
         </button>
       </div>
 
@@ -138,7 +143,7 @@ export default function MasterSettingsPage() {
         <div className="rounded-lg border border-secondary-border bg-secondary-card p-5 mt-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-secondary-border pb-3">
             <div className="flex items-center gap-2.5">
-              <span className="text-xl">🤖</span>
+              <Bot className="h-5 w-5 shrink-0 text-accent-hover" aria-hidden="true" />
               <div>
                 <h2 className="text-base font-bold text-secondary-pure">
                   Inteligência Artificial & Tradução da Biblioteca
@@ -151,13 +156,20 @@ export default function MasterSettingsPage() {
             </div>
 
             <span
-              className={`text-[10px] font-mono px-2 py-0.5 rounded border self-start sm:self-auto ${
+              className={`inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded border self-start sm:self-auto ${
                 config.aiApiKey && config.aiApiEndpoint
                   ? "bg-emerald-950/60 border-emerald-800 text-emerald-400 font-bold"
                   : "bg-dominant-deep border-secondary-border text-secondary-muted"
               }`}
             >
-              {config.aiApiKey && config.aiApiEndpoint ? "✓ Configurado" : "Aguardando Dados"}
+              {config.aiApiKey && config.aiApiEndpoint ? (
+                <>
+                  <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Configurado</span>
+                </>
+              ) : (
+                "Aguardando Dados"
+              )}
             </span>
           </div>
 
@@ -195,10 +207,15 @@ export default function MasterSettingsPage() {
                 <button
                   type="button"
                   onClick={() => setShowAiKey(!showAiKey)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-secondary-muted hover:text-secondary-pure p-1"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-secondary-muted hover:text-secondary-pure p-1 cursor-pointer"
                   title={showAiKey ? "Ocultar chave" : "Mostrar chave"}
+                  aria-label={showAiKey ? "Ocultar chave" : "Mostrar chave"}
                 >
-                  {showAiKey ? "🙈" : "👁️"}
+                  {showAiKey ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
                 </button>
               </div>
               <span className="text-[11px] text-secondary-muted block">

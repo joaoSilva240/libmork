@@ -267,9 +267,9 @@ describe("CampaignDetail — troca de cena com combate ativo (issue #86, Fase 2)
       );
       await waitFor(() => expect(screen.getByText("Selecionado")).toBeInTheDocument());
       if (visible) {
-        expect(screen.getByText("🏬 Estabelecimentos")).toBeInTheDocument();
+        expect(screen.getByText("Estabelecimentos")).toBeInTheDocument();
       } else {
-        expect(screen.queryByText("🏬 Estabelecimentos")).toBeNull();
+        expect(screen.queryByText("Estabelecimentos")).toBeNull();
       }
       unmount();
     }
@@ -281,7 +281,7 @@ describe("CampaignDetail — troca de cena com combate ativo (issue #86, Fase 2)
       expect(screen.getByTestId("scene-mode-label").textContent).toBe("Cena: Livre"),
     );
     await waitFor(() => expect(screen.getByText("Selecionado")).toBeInTheDocument());
-    expect(screen.getByText("🏬 Estabelecimentos")).toBeInTheDocument();
+    expect(screen.getByText("Estabelecimentos")).toBeInTheDocument();
   });
 
   it("caso 6: sem combate ativo a troca vai direto, sem diálogo e sem encounterAction", async () => {

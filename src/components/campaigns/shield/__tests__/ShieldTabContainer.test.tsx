@@ -122,4 +122,56 @@ describe("ShieldTabContainer (issue #89)", () => {
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
     expect(screen.getByTestId("tab-worlds")).toBeInTheDocument();
   });
+
+  it("displays shortLabel only on the active tab and switches it on tab change", () => {
+    render(
+      <ShieldTabContainer
+        persistKey={PERSIST_KEY}
+        tabs={tabs({
+          worlds: { shortLabel: "Mundos" },
+          assets: { shortLabel: "Assets" },
+          jukebox: { shortLabel: "Jukebox" },
+        })}
+      />,
+    );
+
+    const worldsTab = screen.getByTestId("shield-tab-worlds");
+    const assetsTab = screen.getByTestId("shield-tab-assets");
+    expect(worldsTab).toHaveTextContent("Mundos");
+    expect(assetsTab).not.toHaveTextContent("Assets");
+
+    fireEvent.click(assetsTab);
+    expect(assetsTab).toHaveTextContent("Assets");
+    expect(worldsTab).not.toHaveTextContent("Mundos");
+  });
+
+  it("renders tabular badge and live indicator even when tab is inactive, using liveTitle", () => {
+    render(
+      <ShieldTabContainer
+        persistKey={PERSIST_KEY}
+        tabs={tabs({
+          worlds: { shortLabel: "Mundos", badge: 3 },
+          jukebox: {
+            shortLabel: "Jukebox",
+            badge: 2,
+            isLive: true,
+            liveTitle: "Jukebox de Áudio — 2 faixa(s) em reprodução",
+          },
+        })}
+      />,
+    );
+
+    // Aba jukebox está inativa, mas exibe badge, dot pulsante e liveTitle
+    const jukeboxTab = screen.getByTestId("shield-tab-jukebox");
+    expect(jukeboxTab).toHaveAttribute("aria-selected", "false");
+    expect(jukeboxTab).toHaveAttribute("title", "Jukebox de Áudio — 2 faixa(s) em reprodução");
+    expect(screen.getByTestId("shield-tab-live-jukebox")).toBeInTheDocument();
+
+    const jukeboxBadge = screen.getByTestId("shield-tab-badge-jukebox");
+    expect(jukeboxBadge).toHaveTextContent("2");
+    expect(jukeboxBadge.className).toContain("tabular-nums");
+
+    const worldsBadge = screen.getByTestId("shield-tab-badge-worlds");
+    expect(worldsBadge).toHaveTextContent("3");
+  });
 });

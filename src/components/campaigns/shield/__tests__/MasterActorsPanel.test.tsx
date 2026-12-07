@@ -93,4 +93,15 @@ describe("MasterActorsPanel (issue #89)", () => {
       expect(screen.getByTestId("shield-tab-players")).toHaveAttribute("aria-selected", "true");
     });
   });
+
+  it("displays shortLabel on the active actors tab", () => {
+    render(<MasterActorsPanel {...baseProps} />);
+
+    expect(screen.getByTestId("shield-tab-charactersNpcs")).toHaveTextContent("Atores");
+    expect(screen.getByTestId("shield-tab-players")).not.toHaveTextContent("Jogadores");
+
+    fireEvent.click(screen.getByTestId("shield-tab-players"));
+    expect(screen.getByTestId("shield-tab-players")).toHaveTextContent("Jogadores");
+    expect(screen.getByTestId("shield-tab-charactersNpcs")).not.toHaveTextContent("Atores");
+  });
 });

@@ -15,7 +15,15 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/components/campaigns/MasterRoster", () => ({
-  MasterRoster: () => <div data-testid="master-roster-mock" />,
+  MasterRoster: ({ onTogglePopOut }: { onTogglePopOut?: () => void }) => (
+    <div data-testid="master-roster-mock">
+      {onTogglePopOut && (
+        <button type="button" data-testid="trigger-popout" onClick={onTogglePopOut}>
+          Destacar mock
+        </button>
+      )}
+    </div>
+  ),
 }));
 vi.mock("@/components/campaigns/CampaignInvites", () => ({
   CampaignInvites: () => <div data-testid="campaign-invites" />,
@@ -167,5 +175,100 @@ describe("CampaignDetail — contenção do grid do escudo", () => {
     const worldsPanel = worldsHeading.parentElement as HTMLElement;
     expect(worldsPanel.style.height).toBe("");
     expect(worldsPanel.style.flexBasis).toBe("");
+  });
+
+  it("exibe status de conexão consolidado e link Voltar com ícone Lucide no shield-header", async () => {
+    await renderGrid();
+
+    const status = screen.getByTestId("shield-connection-status");
+    expect(status).toHaveTextContent("Ao Vivo");
+
+    const backLink = screen.getByRole("link", { name: "Voltar" });
+    expect(backLink).toHaveAttribute("href", "/master");
+    expect(backLink.querySelector("svg")).toBeInTheDocument();
+  });
+
+  it("ativa e desativa o Modo Foco ocultando colunas laterais sem desmontar painéis", async () => {
+    const grid = await renderGrid();
+
+    const focusBtn = screen.getByTestId("shield-focus-toggle");
+    expect(focusBtn).toHaveAttribute("aria-pressed", "false");
+
+    const leftCol = screen.getByTestId("shield-left-column");
+    const rightCol = screen.getByTestId("shield-right-column");
+    expect(leftCol.className).toContain("flex");
+    expect(rightCol.className).toContain("flex");
+
+    fireEvent.click(focusBtn);
+    expect(focusBtn).toHaveAttribute("aria-pressed", "true");
+    expect(grid.className).toContain("lg:grid-cols-[minmax(0,1fr)]");
+    // Colunas permanecem montadas no DOM (áudio da Jukebox não para) com classe hidden
+    expect(leftCol).toBeInTheDocument();
+    expect(rightCol).toBeInTheDocument();
+    expect(leftCol.className).toContain("hidden");
+    expect(rightCol.className).toContain("hidden");
+    expect(screen.getByTestId("mock-master-jukebox")).toBeInTheDocument();
+
+    // Sai do Modo Foco
+    fireEvent.click(focusBtn);
+    expect(focusBtn).toHaveAttribute("aria-pressed", "false");
+    expect(leftCol.className).not.toContain("hidden");
+    expect(rightCol.className).not.toContain("hidden");
+  });
+
+  it("abre o Drawer Layout do Escudo ao vivo, aplica visibilidade e fecha por Escape e botão X", async () => {
+    await renderGrid();
+
+    expect(screen.queryByTestId("shield-layout-drawer")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("shield-layout-btn"));
+    const drawer = screen.getByTestId("shield-layout-drawer");
+    expect(drawer).toBeInTheDocument();
+    expect(drawer).toHaveAttribute("role", "dialog");
+
+    // Desliga Log da Sessão ao vivo pelo Drawer
+    const logToggle = screen.getByLabelText("Log da Sessão") as HTMLInputElement;
+    expect(logToggle.checked).toBe(true);
+    fireEvent.click(logToggle);
+    expect(screen.queryByTestId("session-log-mock")).not.toBeInTheDocument();
+
+    // Fecha via Escape
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("shield-layout-drawer")).not.toBeInTheDocument();
+
+    // Reabre e fecha pelo botão X
+    fireEvent.click(screen.getByTestId("shield-layout-btn"));
+    expect(screen.getByTestId("shield-layout-drawer")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Fechar Layout do Escudo" }));
+    expect(screen.queryByTestId("shield-layout-drawer")).not.toBeInTheDocument();
+  });
+
+  it("exibe banner de Pop-out ao destacar a Mesa e permite reencaixar pelo banner", async () => {
+    await renderGrid();
+
+    expect(screen.queryByTestId("mesa-popped-banner")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("trigger-popout"));
+    const banner = screen.getByTestId("mesa-popped-banner");
+    expect(banner).toBeInTheDocument();
+    expect(banner).toHaveTextContent("Mesa destacada em janela externa");
+
+    // Botão de Modo Foco fica oculto enquanto a Mesa está destacada
+    expect(screen.queryByTestId("shield-focus-toggle")).not.toBeInTheDocument();
+
+    // Reencaixar pelo banner
+    fireEvent.click(screen.getByRole("button", { name: "Reencaixar Mesa" }));
+    expect(screen.queryByTestId("mesa-popped-banner")).not.toBeInTheDocument();
+    expect(screen.getByTestId("shield-focus-toggle")).toBeInTheDocument();
+  });
+
+  it("reseta a largura da coluna esquerda ao dar duplo clique no splitter", async () => {
+    const grid = await renderGrid();
+
+    drag(screen.getByTestId("resize-left-column"), 100);
+    expect(grid.style.getPropertyValue("--w-l")).toBe("340px");
+
+    fireEvent.doubleClick(screen.getByTestId("resize-left-column"));
+    expect(grid.style.getPropertyValue("--w-l")).toBe("240px");
   });
 });

@@ -5,6 +5,14 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 export type ShieldTabDef = {
   id: string;
   label: string;
+  /** Rótulo curto exibido ao lado do ícone apenas na aba ativa. */
+  shortLabel?: string;
+  /** Micro-badge numérico ou curto exibido na aba (tabular-nums). */
+  badge?: string | number;
+  /** Indicador pulsante semântico de atividade em tempo real (visível mesmo inativo). */
+  isLive?: boolean;
+  /** Tooltip dinâmico para estado vivo (fallback: label). */
+  liveTitle?: string;
   icon: ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>;
   visible: boolean;
   /** Conteúdo da aba. Fica sempre montado (oculto via CSS) para preservar estado interno. */
@@ -98,7 +106,7 @@ export function ShieldTabContainer({
     return (
       <div
         data-testid={`shield-tab-container-${persistKey.split(":").pop()}`}
-        className={`flex flex-col overflow-hidden rounded-lg border border-gray-800 bg-gray-900 ${minHClass} lg:flex-1 ${className}`}
+        className={`flex flex-col overflow-hidden rounded-lg border border-dominant-border bg-secondary-card ${minHClass} lg:flex-1 ${className}`}
       >
         <div
           className={`flex min-h-0 flex-1 flex-col ${activeTab === visibleTabs[0].id ? "" : "hidden"}`}
@@ -112,13 +120,13 @@ export function ShieldTabContainer({
   return (
     <div
       data-testid={`shield-tab-container-${persistKey.split(":").pop()}`}
-      className={`flex flex-col overflow-hidden rounded-lg border border-gray-800 bg-gray-900 ${minHClass} lg:flex-1 ${className}`}
+      className={`flex flex-col overflow-hidden rounded-lg border border-dominant-border bg-secondary-card ${minHClass} lg:flex-1 ${className}`}
     >
       <div
         role="tablist"
         aria-label="Painéis do escudo"
         onKeyDown={handleHeaderKeyDown}
-        className={`flex shrink-0 items-center gap-1 border-b border-gray-800 bg-gray-950/60 px-1.5 py-1 ${headerClassName}`}
+        className={`flex shrink-0 items-center gap-1 border-b border-dominant-border bg-dominant-deep/70 px-1.5 py-1 ${headerClassName}`}
       >
         {visibleTabs.map((tab) => {
           const Icon = tab.icon;
@@ -134,15 +142,39 @@ export function ShieldTabContainer({
               tabIndex={isActive ? 0 : -1}
               data-testid={`shield-tab-${tab.id}`}
               onClick={() => selectTab(tab.id)}
-              title={tab.label}
+              title={tab.liveTitle ?? tab.label}
               aria-label={tab.label}
-              className={`shield-tab-btn flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              className={`shield-tab-btn relative flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 isActive
                   ? "bg-accent/20 text-accent-hover"
                   : "text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure"
               }`}
             >
-              <Icon size={14} aria-hidden={true} />
+              <Icon size={14} className="shrink-0" aria-hidden={true} />
+              {isActive && tab.shortLabel && (
+                <span className="truncate text-[11px] font-semibold">{tab.shortLabel}</span>
+              )}
+              {tab.badge !== undefined && (
+                <span
+                  data-testid={`shield-tab-badge-${tab.id}`}
+                  className={`inline-flex shrink-0 items-center justify-center rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums leading-tight ${
+                    tab.isLive
+                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                      : isActive
+                        ? "bg-accent/25 text-accent-hover"
+                        : "bg-dominant-container text-secondary-muted"
+                  }`}
+                >
+                  {tab.badge}
+                </span>
+              )}
+              {tab.isLive && (
+                <span
+                  data-testid={`shield-tab-live-${tab.id}`}
+                  className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 animate-pulse"
+                  aria-hidden="true"
+                />
+              )}
             </button>
           );
         })}

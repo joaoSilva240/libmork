@@ -81,4 +81,50 @@ describe("ResizeHandle", () => {
     expect(releasePointerCapture).toHaveBeenCalledWith(7);
     expect(onResizeEnd).toHaveBeenCalledOnce();
   });
+
+  it("renders continuous edge-vertical splitter with ew-resize cursor and hover accent", () => {
+    render(
+      <ResizeHandle
+        variant="edge-vertical"
+        direction="horizontal"
+        position="bottom-right"
+        onResize={vi.fn()}
+        data-testid="edge-v"
+      />,
+    );
+
+    const handle = screen.getByTestId("edge-v");
+    expect(handle).toHaveClass("cursor-ew-resize", "inset-y-2", "right-0", "w-2");
+    expect(handle.className).toContain("hover:bg-accent/35");
+  });
+
+  it("renders continuous edge-horizontal splitter with ns-resize cursor and hover accent", () => {
+    render(
+      <ResizeHandle
+        variant="edge-horizontal"
+        direction="vertical"
+        onResize={vi.fn()}
+        data-testid="edge-h"
+      />,
+    );
+
+    const handle = screen.getByTestId("edge-h");
+    expect(handle).toHaveClass("cursor-ns-resize", "inset-x-2", "bottom-0", "h-2");
+    expect(handle.className).toContain("hover:bg-accent/35");
+  });
+
+  it("calls onReset when double-clicked", () => {
+    const onReset = vi.fn();
+    render(
+      <ResizeHandle
+        variant="edge-vertical"
+        onResize={vi.fn()}
+        onReset={onReset}
+        data-testid="resettable"
+      />,
+    );
+
+    fireEvent.doubleClick(screen.getByTestId("resettable"));
+    expect(onReset).toHaveBeenCalledTimes(1);
+  });
 });

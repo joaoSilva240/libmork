@@ -50,6 +50,7 @@ async function renderWithLogs(logs: CampaignLog[]) {
 describe("SessionLog — cards do log (Issue #72)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
   });
 
   describe("1. Avatar no canto superior esquerdo", () => {
@@ -286,6 +287,88 @@ describe("SessionLog — cards do log (Issue #72)", () => {
 
       fireEvent.click(screen.getByTestId("filter-conditions"));
       expect(screen.getByText("Nenhum evento neste filtro.")).toBeInTheDocument();
+    });
+  });
+
+  describe("6. Contraste de timestamps, tabular-nums e ícone Lucide", () => {
+    it("usa contraste adequado e tabular-nums nos timestamps e ícone SVG no botão Recarregar", async () => {
+      await renderWithLogs([
+        makeLog({
+          id: "log-ts",
+          action: "hp_change",
+          description: "Dano de teste",
+          payload: { delta: -5 },
+        }),
+      ]);
+
+      const entry = screen.getByTestId("session-log-entry");
+      const timestamp = entry.querySelector(".tabular-nums");
+      expect(timestamp).not.toBeNull();
+      expect(timestamp?.className).toContain("text-secondary-muted/80");
+
+      const hpBadge = screen.getByTestId("hp-badge");
+      expect(hpBadge.className).toContain("tabular-nums");
+
+      const reloadBtn = screen.getByRole("button", { name: "Recarregar logs" });
+      expect(reloadBtn.querySelector("svg")).toBeInTheDocument();
+    });
+
+    it("filtra eventos por ator em combinação com a categoria selecionada", async () => {
+      await renderWithLogs([
+        makeLog({
+          id: "log-a1",
+          actorName: "Lyra",
+          action: "hp_change",
+          description: "Lyra sofreu dano",
+          payload: { delta: -4 },
+        }),
+        makeLog({
+          id: "log-a2",
+          actorName: "Bram",
+          action: "hp_change",
+          description: "Bram sofreu dano",
+          payload: { delta: -3 },
+        }),
+        makeLog({
+          id: "log-a3",
+          actorName: "Lyra",
+          action: "xp_gain",
+          description: "Lyra ganhou XP",
+          payload: {},
+        }),
+      ]);
+
+      const actorSelect = screen.getByTestId("session-log-actor-filter") as HTMLSelectElement;
+      expect(actorSelect).toBeInTheDocument();
+
+      fireEvent.change(actorSelect, { target: { value: "Lyra" } });
+      expect(screen.getByText("Lyra sofreu dano")).toBeInTheDocument();
+      expect(screen.getByText("Lyra ganhou XP")).toBeInTheDocument();
+      expect(screen.queryByText("Bram sofreu dano")).not.toBeInTheDocument();
+
+      // Combina ator Lyra + categoria Dano e Mana
+      fireEvent.click(screen.getByTestId("filter-impact"));
+      expect(screen.getByText("Lyra sofreu dano")).toBeInTheDocument();
+      expect(screen.queryByText("Lyra ganhou XP")).not.toBeInTheDocument();
+    });
+
+    it("alterna Modo Compacto, persiste no localStorage e aplica classes densas nos cards", async () => {
+      await renderWithLogs([
+        makeLog({
+          id: "log-c1",
+          actorName: "Hero",
+          description: "Evento compacto",
+        }),
+      ]);
+
+      const toggle = screen.getByTestId("session-log-compact-toggle");
+      expect(toggle).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByTestId("session-log-entry").className).toContain("p-2");
+
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-pressed", "true");
+      expect(localStorage.getItem("libmork:session-log-compact")).toBe("true");
+      expect(screen.getByTestId("session-log-entry").className).toContain("p-1.5");
     });
   });
 });

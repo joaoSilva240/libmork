@@ -3,7 +3,19 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Boxes, Settings } from "lucide-react";
+import {
+  ArrowLeft,
+  Boxes,
+  ExternalLink,
+  Keyboard,
+  LayoutGrid,
+  Map as MapIcon,
+  Maximize2,
+  Minimize2,
+  Search,
+  Settings,
+  X,
+} from "lucide-react";
 import type { Campaign, Establishment, Encounter, World } from "@/types";
 import { ResizeHandle, Spinner, WindowPortal } from "@/components/ui";
 import { useResizableLayout } from "@/hooks/useResizableLayout";
@@ -14,14 +26,21 @@ import { MissingSessionLog } from "@/components/systems/missing/MissingSessionLo
 import { ContentOverlay } from "@/components/campaigns/ContentOverlay";
 import { WorldOverlay } from "@/components/campaigns/WorldOverlay";
 import { CampaignSettingsModal } from "./CampaignSettingsModal";
+import { MasterScreenConfigPanel } from "./MasterScreenConfigPanel";
 import { MasterMediaPanel } from "./shield/MasterMediaPanel";
 import { MasterActorsPanel } from "./shield/MasterActorsPanel";
+import { ShieldCommandPalette } from "./shield/ShieldCommandPalette";
 import { useMasterScreenConfig, type ShieldModuleId } from "@/hooks/useMasterScreenConfig";
 import { useTheme } from "@/context/ThemeContext";
 import { SceneBar } from "./SceneBar";
 import { SceneConfirmDialog } from "./SceneConfirmDialog";
 import { useCampaignScene } from "@/hooks/useCampaignScene";
-import { SCENES, modulesForScene, type ActiveScene } from "@/lib/scenes/sceneConfig";
+import {
+  SCENES,
+  SCENE_ORDER,
+  modulesForScene,
+  type ActiveScene,
+} from "@/lib/scenes/sceneConfig";
 import type { CombatSessionState } from "@/lib/engine";
 import {
   SHIELD_LEFT_MAX,
@@ -37,8 +56,14 @@ import {
 export function CampaignDetail() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { socket, updateCombatState, subscribeCombatState, setCampaignDice3DSettings } =
-    useSocket();
+  const {
+    socket,
+    isConnected,
+    presenceList,
+    updateCombatState,
+    subscribeCombatState,
+    setCampaignDice3DSettings,
+  } = useSocket();
   const { applyCampaignThemeOverride, clearCampaignThemeOverride } = useTheme();
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [worlds, setWorlds] = useState<World[]>([]);
@@ -60,6 +85,10 @@ export function CampaignDetail() {
   const [rosterVersion, setRosterVersion] = useState(0);
   const [isMesaPopped, setIsMesaPopped] = useState(false);
   const [popupBlockedWarning, setPopupBlockedWarning] = useState(false);
+  const [isFocusMode, setIsFocusMode] = useState(false);
+  const [showLayoutDrawer, setShowLayoutDrawer] = useState(false);
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
+  const [showShortcutsModal, setShowShortcutsModal] = useState(false);
 
   const leftPanel = useResizableLayout({
     storageKey: campaign ? `libmork:campaign-left-panel:${campaign.id}` : undefined,
@@ -297,6 +326,16 @@ export function CampaignDetail() {
   // deps sobre o id derivado (primitivo): `campaign?.id` como dep impede o
   // React Compiler de preservar a memoização (react-hooks/preserve-manual-memoization).
   const campaignId = campaign?.id;
+  const isMissingCampaign = campaign?.rulesEngine === "missing_zero";
+
+  useEffect(() => {
+    if (!campaignId) return;
+    try {
+      window.localStorage.setItem("libmork:last-campaign-id", campaignId);
+    } catch {
+      // ignora erros de storage
+    }
+  }, [campaignId]);
 
   const fetchActiveEncounter = useCallback(async (): Promise<Encounter | null> => {
     if (!campaignId || !selectedWorldId) return null;
@@ -359,6 +398,93 @@ export function CampaignDetail() {
     void setScene(target, "kept");
   }, [pendingScene, setScene]);
 
+  useEffect(() => {
+    const isEditableTarget = (target: EventTarget | null): boolean => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target.isContentEditable
+      );
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const key = event.key;
+
+      if ((event.ctrlKey || event.metaKey) && key.toLowerCase() === "k") {
+        event.preventDefault();
+        setShowCommandPalette((prev) => !prev);
+        return;
+      }
+
+      if (key === "Escape") {
+        if (showCommandPalette) {
+          setShowCommandPalette(false);
+          return;
+        }
+        if (showShortcutsModal) {
+          setShowShortcutsModal(false);
+          return;
+        }
+        if (showLayoutDrawer) {
+          setShowLayoutDrawer(false);
+          return;
+        }
+        return;
+      }
+
+      if (isEditableTarget(event.target)) return;
+
+      if (event.altKey && !event.ctrlKey && !event.metaKey) {
+        if (!isMissingCampaign && key >= "1" && key <= "5") {
+          const scene = SCENE_ORDER[Number(key) - 1];
+          if (scene) {
+            event.preventDefault();
+            void handleSceneChange(scene);
+          }
+          return;
+        }
+        if (!isMissingCampaign && key === "0") {
+          event.preventDefault();
+          void handleSceneChange(null);
+          return;
+        }
+        if (key.toLowerCase() === "f" && !isMesaPopped) {
+          event.preventDefault();
+          setIsFocusMode((prev) => !prev);
+          return;
+        }
+        if (key.toLowerCase() === "m") {
+          event.preventDefault();
+          window.dispatchEvent(new CustomEvent("libmork:jukebox-toggle-play"));
+          return;
+        }
+        if (key.toLowerCase() === "n") {
+          event.preventDefault();
+          window.dispatchEvent(new CustomEvent("libmork:combat-next-turn"));
+          return;
+        }
+      }
+
+      if (key === "?" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault();
+        setShowShortcutsModal((prev) => !prev);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    handleSceneChange,
+    isMesaPopped,
+    isMissingCampaign,
+    showCommandPalette,
+    showLayoutDrawer,
+    showShortcutsModal,
+  ]);
+
   const handleDelete = async () => {
     if (
       !window.confirm(
@@ -408,6 +534,11 @@ export function CampaignDetail() {
   }
 
   const isMissing = campaign.rulesEngine === "missing_zero";
+  const isFocusActive = isFocusMode && !isMesaPopped;
+  const onlinePresence = Array.isArray(presenceList)
+    ? presenceList.filter((p) => p.online)
+    : [];
+  const hasConnectionState = typeof isConnected === "boolean";
   // Missing neutraliza as cenas (fallback "neutral" = comportamento atual).
   const estVis = isMissing ? "neutral" : modulesForScene(activeScene).establishments;
 
@@ -478,7 +609,7 @@ export function CampaignDetail() {
         className={`relative overflow-hidden mb-2 rounded-xl border px-4 py-2.5 shrink-0 shadow-lg ${
           isMissing
             ? "border-zinc-800 bg-[#0d0e12] font-mono shadow-rose-950/20"
-            : "border-gray-800/80 bg-gray-900"
+            : "border-dominant-border bg-secondary-card"
         } ${activeScene && !isMissing ? `ring-1 ${SCENES[activeScene].accentClasses}` : ""}`}
         style={
           campaign.coverImageUrl
@@ -491,20 +622,21 @@ export function CampaignDetail() {
         }
       >
         {campaign.coverImageUrl && (
-          <div className="absolute inset-0 bg-gradient-to-r from-gray-950 via-gray-950/85 to-gray-950/60 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-dominant-deep via-dominant-deep/85 to-dominant-deep/60 pointer-events-none" />
         )}
 
         <div className="relative z-10 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <Link
               href="/master"
-              className={`text-xs font-semibold transition-colors drop-shadow ${
+              className={`inline-flex shrink-0 items-center gap-1 text-xs font-semibold transition-colors drop-shadow ${
                 isMissing
                   ? "text-rose-400 hover:text-rose-300"
                   : "text-accent-hover hover:text-accent"
               }`}
             >
-              ← Voltar
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>Voltar</span>
             </Link>
             <div
               className={`h-4 w-[1px] shrink-0 ${isMissing ? "bg-zinc-700" : "bg-dominant-border"}`}
@@ -513,8 +645,9 @@ export function CampaignDetail() {
               {campaign.name}
             </h1>
             {campaign.worldMapUrl && (
-              <span className="shrink-0 rounded-full bg-emerald-950/90 border border-emerald-700/60 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 drop-shadow">
-                🗺️ Mapa Mundi
+              <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-emerald-950/90 border border-emerald-700/60 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 drop-shadow">
+                <MapIcon size={12} aria-hidden="true" />
+                <span>Mapa Mundi</span>
               </span>
             )}
             {isMissing ? (
@@ -533,9 +666,56 @@ export function CampaignDetail() {
                 {campaign.rulesEngine === "dual_d20_sum" ? "2d20 somado" : "d20 + mod"}
               </span>
             )}
+            {hasConnectionState && (
+              <span
+                data-testid="shield-connection-status"
+                className={`hidden md:inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                  isConnected
+                    ? "border-emerald-700/60 bg-emerald-950/80 text-emerald-300"
+                    : "border-rose-700/60 bg-rose-950/80 text-rose-300"
+                }`}
+                title={isConnected ? "Conectado em tempo real" : "Reconectando ao servidor..."}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    isConnected ? "bg-emerald-400 animate-pulse" : "bg-rose-400"
+                  }`}
+                />
+                <span>{isConnected ? "Ao Vivo" : "Conectando..."}</span>
+              </span>
+            )}
+            {onlinePresence.length > 0 && (
+              <div
+                data-testid="shield-presence-avatars"
+                className="hidden xl:flex shrink-0 items-center -space-x-1"
+                aria-label={`${onlinePresence.length} participantes online`}
+              >
+                {onlinePresence.slice(0, 4).map((p) => (
+                  <div
+                    key={p.userId}
+                    title={`${p.userName} (${p.role === "master" ? "Mestre" : "Jogador"})`}
+                    className="relative"
+                  >
+                    <div
+                      className={`flex h-5 w-5 items-center justify-center rounded-full border border-dominant-deep text-[9px] font-bold text-white ${
+                        p.role === "master" ? "bg-accent" : "bg-blue-600"
+                      }`}
+                    >
+                      {p.userName.slice(0, 2).toUpperCase()}
+                    </div>
+                    <span className="absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full border border-dominant-deep bg-emerald-400" />
+                  </div>
+                ))}
+                {onlinePresence.length > 4 && (
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full border border-dominant-deep bg-dominant-container text-[9px] font-bold text-secondary-pure">
+                    +{onlinePresence.length - 4}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {!isMissing && (
               <SceneBar
                 activeScene={activeScene}
@@ -544,25 +724,83 @@ export function CampaignDetail() {
                 disabled={isSaving}
               />
             )}
+            <button
+              type="button"
+              data-testid="shield-command-btn"
+              onClick={() => setShowCommandPalette(true)}
+              className={`rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+                isMissing
+                  ? "border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-200"
+                  : "border border-secondary-border bg-dominant-container hover:bg-dominant-dark text-secondary-pure"
+              }`}
+              title="Paleta de comandos (Ctrl+K)"
+              aria-label="Abrir paleta de comandos"
+            >
+              <Search size={15} aria-hidden="true" />
+              <kbd className="hidden xl:inline rounded border border-secondary-border bg-dominant-deep px-1 text-[10px] font-mono text-secondary-muted">
+                Ctrl+K
+              </kbd>
+            </button>
+            {!isMesaPopped && (
+              <button
+                type="button"
+                data-testid="shield-focus-toggle"
+                aria-pressed={isFocusMode}
+                onClick={() => setIsFocusMode((prev) => !prev)}
+                className={`rounded-lg px-2.5 py-1.5 flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
+                  isFocusMode
+                    ? "bg-accent text-white hover:bg-accent-hover"
+                    : isMissing
+                      ? "border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-200"
+                      : "border border-secondary-border bg-dominant-container hover:bg-dominant-dark text-secondary-pure"
+                }`}
+                title={isFocusMode ? "Sair do Modo Foco" : "Modo Foco (ocultar laterais)"}
+                aria-label={isFocusMode ? "Sair do Modo Foco" : "Modo Foco (ocultar laterais)"}
+              >
+                {isFocusMode ? (
+                  <Minimize2 size={16} aria-hidden="true" />
+                ) : (
+                  <Maximize2 size={16} aria-hidden="true" />
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="shield-layout-btn"
+              onClick={() => setShowLayoutDrawer(true)}
+              className={`rounded-lg px-2.5 py-1.5 flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
+                isMissing
+                  ? "border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-200"
+                  : "border border-secondary-border bg-dominant-container hover:bg-dominant-dark text-secondary-pure"
+              }`}
+              title="Layout do Escudo"
+              aria-label="Layout do Escudo"
+            >
+              <LayoutGrid size={16} aria-hidden="true" />
+            </button>
             {!isMissing && (
               <button
                 type="button"
                 onClick={() => setShowContentOverlay(true)}
-                className="bg-purple-600 hover:bg-purple-700 text-white rounded px-3 py-1.5 flex items-center gap-1"
+                className="bg-accent hover:bg-accent-hover text-white rounded-lg px-2.5 py-1.5 flex items-center gap-1 transition-colors cursor-pointer shrink-0"
                 title="Gerenciar Conteúdo"
                 aria-label="Gerenciar Conteúdo"
               >
-                <Boxes size={16} />
+                <Boxes size={16} aria-hidden="true" />
               </button>
             )}
             <button
               type="button"
               onClick={() => setShowSettingsModal(true)}
-              className="bg-purple-600 hover:bg-purple-700 text-white rounded px-3 py-1.5 flex items-center gap-1 shrink-0"
+              className={`rounded-lg px-2.5 py-1.5 flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
+                isMissing
+                  ? "border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-200"
+                  : "border border-secondary-border bg-dominant-container hover:bg-dominant-dark text-secondary-pure"
+              }`}
               title="Configurações e Edição da Campanha"
               aria-label="Configurações e Edição da Campanha"
             >
-              <Settings size={16} />
+              <Settings size={16} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -583,12 +821,38 @@ export function CampaignDetail() {
         </div>
       )}
 
+      {isMesaPopped && (
+        <div
+          data-testid="mesa-popped-banner"
+          className="mb-2 flex items-center justify-between gap-3 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-xs text-secondary-pure shrink-0"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <ExternalLink className="h-4 w-4 shrink-0 text-accent-hover" aria-hidden="true" />
+            <span className="font-medium truncate">Mesa destacada em janela externa</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsMesaPopped(false)}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1 text-xs font-semibold text-white hover:bg-accent-hover transition-colors cursor-pointer"
+          >
+            <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Reencaixar Mesa</span>
+          </button>
+        </div>
+      )}
+
       <div
         ref={setShieldGridEl}
         data-testid="shield-grid"
-        className={`flex-1 grid grid-cols-1 gap-2.5 overflow-hidden min-h-0 min-w-0 w-full ${isMesaPopped ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" : "lg:grid-cols-[var(--libmork-columns)]"}`}
-        style={
+        className={`flex-1 grid grid-cols-1 gap-2.5 overflow-hidden min-h-0 min-w-0 w-full ${
           isMesaPopped
+            ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+            : isFocusActive
+              ? "lg:grid-cols-[minmax(0,1fr)]"
+              : "lg:grid-cols-[var(--libmork-columns)]"
+        }`}
+        style={
+          isMesaPopped || isFocusActive
             ? undefined
             : ({
                 "--w-l": `${shieldColumns.left}px`,
@@ -600,7 +864,9 @@ export function CampaignDetail() {
         {/* ===== Coluna esquerda — módulos ordenados dinamicamente ===== */}
         <div
           data-testid="shield-left-column"
-          className="relative flex flex-col gap-3 overflow-y-auto min-h-0 h-full min-w-0"
+          className={`relative flex-col gap-3 overflow-y-auto min-h-0 h-full min-w-0 ${
+            isFocusActive ? "hidden" : "flex"
+          }`}
         >
           {screenConfig.leftColumnOrder.map((modId) => (
             <Fragment key={`left-${modId}`}>{renderModule(modId)}</Fragment>
@@ -608,8 +874,10 @@ export function CampaignDetail() {
 
           <ResizeHandle
             direction="horizontal"
+            variant="edge-vertical"
             position="bottom-right"
             onResize={(dx) => resizeShieldSide("left", dx)}
+            onReset={() => leftPanel.reset()}
             title="Redimensionar coluna de gestão"
             data-testid="resize-left-column"
           />
@@ -618,13 +886,15 @@ export function CampaignDetail() {
         {!isMesaPopped && (
           <div
             className={`relative flex flex-col h-full min-h-0 min-w-0 overflow-hidden rounded-xl border p-2.5 ${
-              isMissing ? "border-zinc-800 bg-[#0d0e12]" : "border-gray-800 bg-gray-900"
+              isMissing ? "border-zinc-800 bg-[#0d0e12]" : "border-dominant-border bg-secondary-card"
             }`}
           >
             <MasterRoster
               key={`roster-${rosterVersion}`}
               campaignId={campaign.id}
               selectedWorldId={selectedWorldId}
+              worlds={worlds}
+              onSelectWorld={setSelectedWorldId}
               activeScene={activeScene}
               onTogglePopOut={() => setIsMesaPopped(true)}
               rulesEngine={campaign.rulesEngine}
@@ -634,11 +904,13 @@ export function CampaignDetail() {
               onResetConfig={resetScreenConfig}
             />
 
-            {hasRightColumn && (
+            {hasRightColumn && !isFocusActive && (
               <ResizeHandle
                 direction="horizontal"
+                variant="edge-vertical"
                 position="bottom-right"
                 onResize={(dx) => resizeShieldSide("right", -dx)}
+                onReset={() => rightPanel.reset()}
                 title="Redimensionar coluna da mesa"
                 data-testid="resize-center-column"
               />
@@ -650,7 +922,9 @@ export function CampaignDetail() {
         {hasRightColumn && (
           <div
             data-testid="shield-right-column"
-            className="relative flex flex-col gap-3 overflow-y-auto min-h-0 h-full min-w-0"
+            className={`relative flex-col gap-3 overflow-y-auto min-h-0 h-full min-w-0 ${
+              isFocusActive ? "hidden" : "flex"
+            }`}
           >
             {screenConfig.rightColumnOrder.map((modId) => (
               <Fragment key={`right-${modId}`}>{renderModule(modId)}</Fragment>
@@ -659,8 +933,10 @@ export function CampaignDetail() {
             {!isMesaPopped && (
               <ResizeHandle
                 direction="horizontal"
-                position="bottom-right"
+                variant="edge-vertical"
+                position="bottom-left"
                 onResize={(dx) => resizeShieldSide("right", -dx)}
+                onReset={() => rightPanel.reset()}
                 title="Redimensionar coluna de logs"
                 data-testid="resize-right-column"
               />
@@ -668,6 +944,45 @@ export function CampaignDetail() {
           </div>
         )}
       </div>
+
+      {showLayoutDrawer && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-[2px]"
+          onClick={() => setShowLayoutDrawer(false)}
+        >
+          <div
+            data-testid="shield-layout-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Layout do Escudo"
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-full w-full max-w-md flex-col border-l border-dominant-border bg-dominant-deep shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-dominant-border bg-secondary-card px-4 py-3 shrink-0">
+              <div className="flex items-center gap-2">
+                <LayoutGrid className="h-4 w-4 text-accent-hover" aria-hidden="true" />
+                <h2 className="text-sm font-bold text-secondary-pure">Layout do Escudo</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLayoutDrawer(false)}
+                aria-label="Fechar Layout do Escudo"
+                title="Fechar Layout do Escudo"
+                className="rounded-lg p-1.5 text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure transition-colors cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              <MasterScreenConfigPanel
+                config={screenConfig}
+                onUpdate={updateScreenConfig}
+                onReset={resetScreenConfig}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {showContentOverlay && (
         <ContentOverlay
@@ -706,6 +1021,92 @@ export function CampaignDetail() {
         />
       )}
 
+      <ShieldCommandPalette
+        isOpen={showCommandPalette}
+        onClose={() => setShowCommandPalette(false)}
+        isMissing={isMissing}
+        activeScene={activeScene}
+        onSelectScene={(next) => void handleSceneChange(next)}
+        worlds={worlds}
+        selectedWorldId={selectedWorldId}
+        onSelectWorld={setSelectedWorldId}
+        onOpenWorld={setOverlayWorld}
+        isFocusMode={isFocusMode}
+        onToggleFocus={() => setIsFocusMode((prev) => !prev)}
+        isMesaPopped={isMesaPopped}
+        onTogglePopOut={() => setIsMesaPopped((prev) => !prev)}
+        onToggleJukebox={() => {
+          window.dispatchEvent(new CustomEvent("libmork:jukebox-toggle-play"));
+        }}
+        onOpenLayoutDrawer={() => setShowLayoutDrawer(true)}
+        onOpenContentOverlay={() => setShowContentOverlay(true)}
+        onOpenSettingsModal={() => setShowSettingsModal(true)}
+        onOpenShortcutsModal={() => setShowShortcutsModal(true)}
+        combatActive={Boolean(combatState?.active)}
+        onNextTurn={() => {
+          window.dispatchEvent(new CustomEvent("libmork:combat-next-turn"));
+        }}
+      />
+
+      {showShortcutsModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
+          onClick={() => setShowShortcutsModal(false)}
+        >
+          <div
+            data-testid="shield-shortcuts-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Atalhos de teclado do Escudo"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md overflow-hidden rounded-xl border border-secondary-border bg-secondary-card text-secondary-pure shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-dominant-border bg-dominant-deep px-4 py-3">
+              <div className="flex items-center gap-2">
+                <Keyboard className="h-4 w-4 text-accent-hover" aria-hidden="true" />
+                <h2 className="text-sm font-bold text-secondary-pure">
+                  Atalhos de Teclado do Escudo
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowShortcutsModal(false)}
+                aria-label="Fechar atalhos de teclado"
+                className="rounded-lg p-1 text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure transition-colors cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="p-4 space-y-2 text-xs">
+              {[
+                { key: "Ctrl + K", desc: "Abrir / fechar paleta de comandos" },
+                ...(!isMissing
+                  ? [
+                      { key: "Alt + 1..5", desc: "Alternar cena (Combate, Interlúdio, Furtividade, Investigação, Fuga)" },
+                      { key: "Alt + 0", desc: "Voltar ao Modo Livre" },
+                    ]
+                  : []),
+                { key: "Alt + F", desc: "Alternar Modo Foco (ocultar laterais)" },
+                { key: "Alt + M", desc: "Tocar / Pausar Jukebox de Áudio" },
+                { key: "Alt + N", desc: "Avançar para o próximo turno do combate" },
+                { key: "?", desc: "Exibir / ocultar esta legenda de atalhos" },
+                { key: "Esc", desc: "Fechar modal, paleta ou drawer ativo" },
+              ].map((shortcut) => (
+                <div
+                  key={shortcut.key}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-dominant-border bg-dominant-deep/70 px-3 py-2"
+                >
+                  <span className="text-secondary-offwhite">{shortcut.desc}</span>
+                  <kbd className="shrink-0 rounded border border-secondary-border bg-secondary-card px-2 py-0.5 text-[10px] font-mono font-semibold text-accent-hover">
+                    {shortcut.key}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       <SceneConfirmDialog
         open={confirmOpen}
         targetLabel={pendingScene ? SCENES[pendingScene].label : ""}
@@ -725,11 +1126,13 @@ export function CampaignDetail() {
         height={800}
         onBlocked={handleBlockedMesaPopOut}
       >
-        <div className="flex flex-col h-full w-full overflow-hidden bg-gray-950 p-2.5">
+        <div className="flex flex-col h-full w-full overflow-hidden bg-dominant-deep p-2.5">
           <MasterRoster
             key={`roster-popped-${rosterVersion}`}
             campaignId={campaign.id}
             selectedWorldId={selectedWorldId}
+            worlds={worlds}
+            onSelectWorld={setSelectedWorldId}
             activeScene={activeScene}
             isPoppedOut={true}
             onTogglePopOut={() => setIsMesaPopped(false)}

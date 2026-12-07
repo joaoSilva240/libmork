@@ -8,6 +8,9 @@ import {
   Droplets,
   HeartCrack,
   HeartPulse,
+  List,
+  RefreshCw,
+  Rows3,
   Shield,
   Target,
   User,
@@ -116,7 +119,7 @@ function ActorAvatar({
   imageUrl?: string | null;
 }) {
   const frame =
-    "flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-700 bg-gray-800";
+    "flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-secondary-border bg-dominant-container";
 
   if (actorType === "system") {
     return (
@@ -138,14 +141,16 @@ function ActorAvatar({
   if (actorName) {
     return (
       <div className={frame} title={actorName} data-testid="log-avatar-initial">
-        <span className="text-xs font-bold text-gray-300">{actorName.charAt(0).toUpperCase()}</span>
+        <span className="text-xs font-bold text-secondary-pure">
+          {actorName.charAt(0).toUpperCase()}
+        </span>
       </div>
     );
   }
 
   return (
     <div className={frame} title="Sem autor" data-testid="log-avatar-unknown">
-      <User className="h-3.5 w-3.5 text-gray-400" />
+      <User className="h-3.5 w-3.5 text-secondary-muted" />
     </div>
   );
 }
@@ -162,7 +167,7 @@ function StatBadge({ kind, delta }: { kind: "hp" | "mana"; delta: number }) {
 
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold tracking-wide ${tone}`}
+      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold tracking-wide tabular-nums ${tone}`}
       data-testid={`${kind}-badge`}
     >
       <Icon className="h-3 w-3 shrink-0" />
@@ -332,6 +337,8 @@ function DieGlyph({ sides, value }: { sides: number | null; value: number | null
   );
 }
 
+const COMPACT_STORAGE_KEY = "libmork:session-log-compact";
+
 export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps) {
   const [logs, setLogs] = useState<CampaignLog[]>([]);
   const [liveRolls, setLiveRolls] = useState<RollDataPayload[]>([]);
@@ -340,6 +347,29 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
   const [rollInputs, setRollInputs] = useState<Record<string, string>>({});
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [filter, setFilter] = useState<LogFilter>("all");
+  const [selectedActor, setSelectedActor] = useState<string>("");
+  const [isCompact, setIsCompact] = useState<boolean>(false);
+
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setIsCompact(window.localStorage.getItem(COMPACT_STORAGE_KEY) === "true");
+    } catch {
+      // ignora erros de storage
+    }
+  }, []);
+
+  const toggleCompact = () => {
+    setIsCompact((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(COMPACT_STORAGE_KEY, String(next));
+      } catch {
+        // ignora erros de storage
+      }
+      return next;
+    });
+  };
 
   const {
     subscribeCampaignLogCreated,
@@ -513,28 +543,48 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
     return counts;
   }, [stream]);
 
+  const availableActors = useMemo(() => {
+    const names = new Set<string>();
+    for (const item of stream) {
+      const name = item.kind === "roll" ? item.roll.actorName : item.log.actorName;
+      if (typeof name === "string" && name.trim().length > 0) {
+        names.add(name.trim());
+      }
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [stream]);
+
   const visibleStream = useMemo(
     () =>
-      filter === "all"
-        ? stream
-        : stream.filter((item) =>
-            item.kind === "roll" ? filter === "rolls" : filterForAction(item.log.action) === filter,
-          ),
-    [filter, stream],
+      stream.filter((item) => {
+        const matchesCategory =
+          filter === "all"
+            ? true
+            : item.kind === "roll"
+              ? filter === "rolls"
+              : filterForAction(item.log.action) === filter;
+        if (!matchesCategory) return false;
+        if (!selectedActor) return true;
+        const itemActor = item.kind === "roll" ? item.roll.actorName : item.log.actorName;
+        return itemActor?.trim() === selectedActor;
+      }),
+    [filter, selectedActor, stream],
   );
 
   const renderLiveRoll = (roll: RollDataPayload, key: string) => (
     <div
       key={key}
       data-testid="session-log-roll"
-      className="rounded-lg border border-gray-800 bg-gray-950 p-2"
+      className={`rounded-lg border border-dominant-border bg-dominant-deep ${
+        isCompact ? "p-1.5" : "p-2"
+      }`}
     >
       <div className="flex items-start gap-2">
         <ActorAvatar actorType="character" actorName={roll.actorName} />
 
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <p className="text-sm text-amber-300">
+            <p className={`${isCompact ? "text-xs" : "text-sm"} text-amber-300`}>
               <span className="font-semibold">{roll.actorName}: </span>
               <span className="text-[10px] uppercase tracking-wide text-purple-300">
                 {roll.rollType}
@@ -543,7 +593,7 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
                 <span className="ml-1 text-[10px] font-semibold text-amber-400">[Físico]</span>
               )}
             </p>
-            <span className="shrink-0 text-[10px] text-gray-600">
+            <span className="shrink-0 text-[10px] text-secondary-muted/80 tabular-nums">
               {formatTime(roll.timestamp ?? "")}
             </span>
           </div>
@@ -567,9 +617,9 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
               <RollOutcomeChips roll={roll} />
             </div>
 
-            {roll.diceDetail && (
+            {!isCompact && roll.diceDetail && (
               <p
-                className="break-words text-[10px] leading-relaxed text-gray-500"
+                className="break-words text-[10px] leading-relaxed text-secondary-muted"
                 data-testid="roll-detail"
               >
                 {roll.diceDetail}
@@ -597,8 +647,10 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
       <div
         key={log.id}
         data-testid="session-log-entry"
-        className={`rounded-lg border bg-gray-950 p-2 ${
-          impact?.kind === "hp" && impact.delta < 0 ? "border-red-800/80" : "border-gray-800"
+        className={`rounded-lg border bg-dominant-deep ${isCompact ? "p-1.5" : "p-2"} ${
+          impact?.kind === "hp" && impact.delta < 0
+            ? "border-red-800/80"
+            : "border-dominant-border"
         }`}
       >
         <div className="flex items-start gap-2">
@@ -610,7 +662,7 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
 
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
-              <p className={`text-sm ${toneFor(log.action)}`}>
+              <p className={`${isCompact ? "text-xs" : "text-sm"} ${toneFor(log.action)}`}>
                 {log.actorName && log.actorType !== "system" ? (
                   <span className="font-semibold">{log.actorName}: </span>
                 ) : null}
@@ -624,7 +676,7 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
                   description
                 )}
               </p>
-              <span className="shrink-0 text-[10px] text-gray-600">
+              <span className="shrink-0 text-[10px] text-secondary-muted/80 tabular-nums">
                 {formatTime(log.createdAt as unknown as string)}
               </span>
             </div>
@@ -658,7 +710,7 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
                           setRollInputs((prev) => ({ ...prev, [log.id]: e.target.value }))
                         }
                         disabled={submittingId === log.id}
-                        className="w-28 rounded-lg border border-gray-700 bg-gray-900 px-2 py-1 text-sm text-white focus:ring-2 focus:ring-purple-600 focus:border-transparent"
+                        className="w-28 rounded-lg border border-secondary-border bg-secondary-card px-2 py-1 text-sm text-secondary-pure focus:ring-2 focus:ring-accent focus:border-transparent"
                       />
                       <button
                         onClick={() => void submitRollResult(log.id)}
@@ -680,42 +732,68 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
 
   return (
     <div
-      className="relative flex h-full min-h-0 flex-1 flex-col rounded-lg border border-gray-800 bg-gray-900 overflow-hidden"
+      className="relative flex h-full min-h-0 flex-1 flex-col rounded-lg border border-dominant-border bg-secondary-card overflow-hidden"
       data-testid="session-log"
     >
-      <div className="shrink-0 border-b border-gray-800">
+      <div className="shrink-0 border-b border-dominant-border">
         <div className="flex items-center justify-between p-2">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-bold text-white">Log da Sessão</h2>
-            <span
-              className={`inline-block h-2 w-2 rounded-full ${
-                isConnected ? "bg-emerald-500" : "bg-amber-500 animate-pulse"
-              }`}
-              title={isConnected ? "Conectado via WebSocket" : "Desconectado do WebSocket"}
-            />
+            <h2 className="text-sm font-bold text-secondary-pure">Log da Sessão</h2>
+            {!isConnected && (
+              <span
+                className="inline-block h-2 w-2 rounded-full bg-amber-500 animate-pulse"
+                title="Desconectado do WebSocket"
+                aria-label="Desconectado do WebSocket"
+              />
+            )}
           </div>
-          <button
-            onClick={() => void loadLogs()}
-            disabled={isLoading}
-            aria-label="Recarregar logs"
-            title="Recarregar logs"
-            className="rounded p-1 text-xs text-gray-400 hover:bg-gray-800 hover:text-white disabled:opacity-50 transition-colors"
-          >
-            <span className={isLoading ? "inline-block animate-spin" : "inline-block"}>⟳</span>
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              data-testid="session-log-compact-toggle"
+              aria-pressed={isCompact}
+              onClick={toggleCompact}
+              aria-label={isCompact ? "Modo Detalhado" : "Modo Compacto"}
+              title={isCompact ? "Modo Detalhado" : "Modo Compacto"}
+              className={`rounded p-1 text-xs transition-colors cursor-pointer ${
+                isCompact
+                  ? "bg-accent/20 text-accent-hover"
+                  : "text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure"
+              }`}
+            >
+              {isCompact ? (
+                <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <List className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => void loadLogs()}
+              disabled={isLoading}
+              aria-label="Recarregar logs"
+              title="Recarregar logs"
+              className="rounded p-1 text-xs text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
         </div>
 
-        {/* Filtros por categoria, no padrão de abas do Boletim de Ocorrências */}
+        {/* Filtros por categoria + seletor de ator */}
         <div className="flex items-center gap-1 overflow-x-auto px-2 pb-2 text-[10px]">
           {FILTER_TABS.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setFilter(tab.id)}
-              className={`shrink-0 cursor-pointer rounded px-2 py-0.5 transition-colors ${
+              className={`shrink-0 cursor-pointer rounded px-2 py-0.5 tabular-nums transition-colors ${
                 filter === tab.id
                   ? "bg-accent font-bold text-white"
-                  : "border border-gray-800 bg-gray-800/60 text-gray-400 hover:text-white"
+                  : "border border-dominant-border bg-dominant-container/60 text-secondary-muted hover:text-secondary-pure"
               }`}
               data-testid={`filter-${tab.id}`}
             >
@@ -723,6 +801,25 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
             </button>
           ))}
         </div>
+
+        {availableActors.length > 0 && (
+          <div className="px-2 pb-2">
+            <select
+              aria-label="Filtrar por ator"
+              data-testid="session-log-actor-filter"
+              value={selectedActor}
+              onChange={(e) => setSelectedActor(e.target.value)}
+              className="w-full rounded border border-dominant-border bg-dominant-deep px-2 py-1 text-[11px] text-secondary-pure outline-none focus:border-accent cursor-pointer"
+            >
+              <option value="">Todos os atores</option>
+              {availableActors.map((actorName) => (
+                <option key={actorName} value={actorName}>
+                  {actorName}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       <div className="max-h-[70vh] space-y-1.5 overflow-y-auto p-2 lg:max-h-none lg:min-h-0 lg:flex-1">
@@ -731,11 +828,11 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
             <Spinner size="md" />
           </div>
         ) : stream.length === 0 ? (
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-secondary-muted">
             Nenhum evento ainda. Rolagens, dano e XP aparecerão aqui.
           </p>
         ) : visibleStream.length === 0 ? (
-          <p className="text-sm text-gray-500">Nenhum evento neste filtro.</p>
+          <p className="text-sm text-secondary-muted">Nenhum evento neste filtro.</p>
         ) : (
           visibleStream.map((item, idx) =>
             item.kind === "roll"
@@ -745,7 +842,9 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
         )}
       </div>
 
-      {error && <div className="border-t border-gray-800 p-2 text-xs text-red-400">{error}</div>}
+      {error && (
+        <div className="border-t border-dominant-border p-2 text-xs text-red-400">{error}</div>
+      )}
     </div>
   );
 }

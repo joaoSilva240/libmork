@@ -1,11 +1,13 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Image, MapPin, Music, Radiation } from "lucide-react";
 import { MasterJukebox } from "@/components/campaigns/MasterJukebox";
 import { MasterAssetsPanel } from "@/components/campaigns/MasterAssetsPanel";
 import { MasterWorldsPanel } from "./MasterWorldsPanel";
 import { MasterFalloutPanel } from "./MasterFalloutPanel";
 import { ShieldTabContainer, type ShieldTabDef } from "./ShieldTabContainer";
+import { useSocket } from "@/context/SocketContext";
 import type { Establishment, World } from "@/types";
 import type { ActiveScene } from "@/lib/scenes/sceneConfig";
 
@@ -60,10 +62,33 @@ export function MasterMediaPanel({
   className = "",
   activeScene = null,
 }: MasterMediaPanelProps) {
+  const { subscribeCampaignAssetActivated, subscribeCampaignAssetDeactivated } = useSocket();
+  const [liveAssetId, setLiveAssetId] = useState<string | null>(activeAssetId);
+  const [playingCount, setPlayingCount] = useState(0);
+
+  useEffect(() => {
+    setLiveAssetId(activeAssetId);
+  }, [activeAssetId]);
+
+  useEffect(() => {
+    const unsubActivated = subscribeCampaignAssetActivated?.((asset) => {
+      if (!asset || (asset.campaignId && asset.campaignId !== campaignId)) return;
+      setLiveAssetId(asset.id);
+    });
+    const unsubDeactivated = subscribeCampaignAssetDeactivated?.(() => {
+      setLiveAssetId(null);
+    });
+    return () => {
+      unsubActivated?.();
+      unsubDeactivated?.();
+    };
+  }, [campaignId, subscribeCampaignAssetActivated, subscribeCampaignAssetDeactivated]);
+
   const tabs: ShieldTabDef[] = [
     {
       id: "fallout",
       label: "Recursos Fallout 2d20 — AP e Radiação",
+      shortLabel: "2d20",
       icon: Radiation,
       visible: isFallout,
       content: <MasterFalloutPanel campaignId={campaignId} />,
@@ -71,6 +96,8 @@ export function MasterMediaPanel({
     {
       id: "worlds",
       label: isMissing ? "Cenas / Locais de Investigação" : "Mundos & Cenas de Investigação",
+      shortLabel: isMissing ? "Cenas" : "Mundos",
+      badge: worlds.length > 0 ? worlds.length : undefined,
       icon: MapPin,
       visible: showMap,
       content: (
@@ -92,6 +119,9 @@ export function MasterMediaPanel({
     {
       id: "assets",
       label: "Assets & Handouts",
+      shortLabel: "Assets",
+      isLive: Boolean(liveAssetId),
+      liveTitle: liveAssetId ? "Assets & Handouts — projeção ativa aos jogadores" : undefined,
       icon: Image,
       visible: showAssets,
       content: (
@@ -106,6 +136,13 @@ export function MasterMediaPanel({
     {
       id: "jukebox",
       label: "Jukebox de Áudio",
+      shortLabel: "Jukebox",
+      isLive: playingCount > 0,
+      badge: playingCount > 0 ? playingCount : undefined,
+      liveTitle:
+        playingCount > 0
+          ? `Jukebox de Áudio — ${playingCount} faixa(s) em reprodução`
+          : undefined,
       icon: Music,
       visible: showJukebox,
       content: (
@@ -115,6 +152,7 @@ export function MasterMediaPanel({
           userName="Mestre"
           activeScene={activeScene}
           isFallout={isFallout}
+          onPlayingCountChange={setPlayingCount}
           className="h-full w-full overflow-y-auto border-0 bg-transparent p-3"
         />
       ),

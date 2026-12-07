@@ -1,10 +1,38 @@
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { MasterMediaPanel } from "../MasterMediaPanel";
 
+const socketState = vi.hoisted(() => ({
+  onAssetActivated: null as null | ((asset: { id: string; campaignId?: string }) => void),
+  onAssetDeactivated: null as null | (() => void),
+}));
+
+vi.mock("@/context/SocketContext", () => ({
+  useSocket: () => ({
+    subscribeCampaignAssetActivated: vi.fn((cb: (asset: { id: string; campaignId?: string }) => void) => {
+      socketState.onAssetActivated = cb;
+      return vi.fn();
+    }),
+    subscribeCampaignAssetDeactivated: vi.fn((cb: () => void) => {
+      socketState.onAssetDeactivated = cb;
+      return vi.fn();
+    }),
+  }),
+}));
+
 vi.mock("@/components/campaigns/MasterJukebox", () => ({
-  MasterJukebox: () => <div data-testid="master-jukebox-mock" />,
+  MasterJukebox: ({ onPlayingCountChange }: { onPlayingCountChange?: (count: number) => void }) => (
+    <div data-testid="master-jukebox-mock">
+      <button
+        type="button"
+        data-testid="simulate-jukebox-play"
+        onClick={() => onPlayingCountChange?.(2)}
+      >
+        Play 2
+      </button>
+    </div>
+  ),
 }));
 vi.mock("@/components/campaigns/MasterAssetsPanel", () => ({
   MasterAssetsPanel: () => <div data-testid="master-assets-mock" />,
@@ -39,6 +67,8 @@ const baseProps = {
 describe("MasterMediaPanel (issue #89)", () => {
   beforeEach(() => {
     localStorage.clear();
+    socketState.onAssetActivated = null;
+    socketState.onAssetDeactivated = null;
   });
 
   it("renders tabs for Mundos, Assets and Jukebox", () => {
@@ -127,5 +157,47 @@ describe("MasterMediaPanel (issue #89)", () => {
 
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
     expect(screen.getByTestId("master-fallout-mock")).toBeInTheDocument();
+  });
+
+  it("reflete estado vivo de Assets (projeção via socket) e Jukebox (faixas tocando) mesmo com abas inativas", () => {
+    render(
+      <MasterMediaPanel
+        {...baseProps}
+        worlds={[{ id: "w1", name: "Reino" } as any, { id: "w2", name: "Porto" } as any]}
+      />,
+    );
+
+    // Aba ativa inicial é worlds com shortLabel "Mundos" e badge "2"
+    expect(screen.getByTestId("shield-tab-worlds")).toHaveTextContent("Mundos");
+    expect(screen.getByTestId("shield-tab-badge-worlds")).toHaveTextContent("2");
+
+    // Sem asset ativo nem música tocando inicialmente
+    expect(screen.queryByTestId("shield-tab-live-assets")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("shield-tab-live-jukebox")).not.toBeInTheDocument();
+
+    // Ativa asset via socket enquanto aba Assets está inativa
+    act(() => {
+      socketState.onAssetActivated?.({ id: "asset-99", campaignId: "camp-1" });
+    });
+    expect(screen.getByTestId("shield-tab-live-assets")).toBeInTheDocument();
+    expect(screen.getByTestId("shield-tab-assets")).toHaveAttribute(
+      "title",
+      "Assets & Handouts — projeção ativa aos jogadores",
+    );
+
+    // Desativa asset via socket
+    act(() => {
+      socketState.onAssetDeactivated?.();
+    });
+    expect(screen.queryByTestId("shield-tab-live-assets")).not.toBeInTheDocument();
+
+    // Simula 2 faixas tocando na Jukebox enquanto a aba Jukebox está inativa
+    fireEvent.click(screen.getByTestId("simulate-jukebox-play"));
+    expect(screen.getByTestId("shield-tab-live-jukebox")).toBeInTheDocument();
+    expect(screen.getByTestId("shield-tab-badge-jukebox")).toHaveTextContent("2");
+    expect(screen.getByTestId("shield-tab-jukebox")).toHaveAttribute(
+      "title",
+      "Jukebox de Áudio — 2 faixa(s) em reprodução",
+    );
   });
 });

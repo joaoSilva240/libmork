@@ -76,6 +76,96 @@ describe("MasterSidebar Component", () => {
 
   afterEach(() => {
     delete window.desktopClient;
+    localStorage.clear();
+  });
+
+  it("marca 'Campanhas' como ativo com aria-current='page' em sub-rotas /master/campaigns/[id]", () => {
+    mockUsePathname.mockReturnValue("/master/campaigns/camp-1");
+    render(<MasterSidebar />);
+
+    const campaignsLink = screen.getByRole("link", { name: "Campanhas" });
+    expect(campaignsLink).toHaveClass("bg-accent/20", "text-accent-hover");
+    expect(campaignsLink).toHaveAttribute("aria-current", "page");
+
+    const settingsLink = screen.getByRole("link", { name: "Configurações" });
+    expect(settingsLink).not.toHaveAttribute("aria-current");
+  });
+
+  it("marca sub-rotas dos demais itens como ativas com aria-current='page'", () => {
+    mockUsePathname.mockReturnValue("/master/library/books");
+    render(<MasterSidebar />);
+
+    const libraryLink = screen.getByRole("link", { name: "Biblioteca" });
+    expect(libraryLink).toHaveClass("bg-accent/20", "text-accent-hover");
+    expect(libraryLink).toHaveAttribute("aria-current", "page");
+  });
+
+  it("auto-colapsa ao entrar no Escudo (/master/campaigns/camp-1) sem sobrescrever localStorage", () => {
+    localStorage.setItem("libmork-master-sidebar-collapsed", "false");
+    mockUsePathname.mockReturnValue("/master/campaigns/camp-1");
+
+    render(<MasterSidebar />);
+
+    const toggleButton = screen.getByRole("button", { name: "Expandir menu lateral" });
+    expect(toggleButton).toHaveAttribute("aria-expanded", "false");
+    expect(localStorage.getItem("libmork-master-sidebar-collapsed")).toBe("false");
+  });
+
+  it("permite expandir manualmente dentro do Escudo e restaura a preferência do localStorage ao sair", () => {
+    localStorage.setItem("libmork-master-sidebar-collapsed", "true");
+    mockUsePathname.mockReturnValue("/master/campaigns/camp-1");
+
+    const { rerender } = render(<MasterSidebar />);
+
+    // Inicia auto-colapsada dentro do escudo
+    const expandBtn = screen.getByRole("button", { name: "Expandir menu lateral" });
+    expect(expandBtn).toHaveAttribute("aria-expanded", "false");
+
+    // Expansão manual temporária no escudo
+    fireEvent.click(expandBtn);
+    const collapseBtn = screen.getByRole("button", { name: "Recolher menu lateral" });
+    expect(collapseBtn).toHaveAttribute("aria-expanded", "true");
+    // Não altera o localStorage
+    expect(localStorage.getItem("libmork-master-sidebar-collapsed")).toBe("true");
+
+    // Ao sair do escudo para /master, restaura a preferência salva (collapsed = true)
+    mockUsePathname.mockReturnValue("/master");
+    rerender(<MasterSidebar />);
+
+    expect(screen.getByRole("button", { name: "Expandir menu lateral" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+
+  it("não auto-colapsa em /master/campaigns/new", () => {
+    mockUsePathname.mockReturnValue("/master/campaigns/new");
+    render(<MasterSidebar />);
+
+    const toggleButton = screen.getByRole("button", { name: "Recolher menu lateral" });
+    expect(toggleButton).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: "Campanhas" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("abre e fecha o drawer mobile sob demanda sem duplicar links quando fechado", () => {
+    mockUsePathname.mockReturnValue("/master");
+    render(<MasterSidebar />);
+
+    // Fechado inicialmente: não há drawer no DOM
+    expect(screen.queryByTestId("mobile-sidebar-drawer")).not.toBeInTheDocument();
+
+    // Abre via trigger mobile
+    fireEvent.click(screen.getByTestId("mobile-sidebar-trigger"));
+    expect(screen.getByTestId("mobile-sidebar-drawer")).toBeInTheDocument();
+
+    // Fecha com Escape
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("mobile-sidebar-drawer")).not.toBeInTheDocument();
+
+    // Reabre e fecha via botão X
+    fireEvent.click(screen.getByTestId("mobile-sidebar-trigger"));
+    fireEvent.click(screen.getByRole("button", { name: "Fechar menu de navegação" }));
+    expect(screen.queryByTestId("mobile-sidebar-drawer")).not.toBeInTheDocument();
   });
 
   it("exibe o botão 'Trocar Servidor' no rodapé quando executado no Electron Desktop", () => {

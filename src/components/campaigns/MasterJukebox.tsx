@@ -17,6 +17,7 @@ import {
   Unlink,
   ChevronLeft,
   ChevronRight,
+  Music,
 } from "lucide-react";
 import { useJukebox } from "@/hooks/useJukebox";
 import { YouTubeAudioPlayer } from "@/components/audio/YouTubeAudioPlayer";
@@ -38,6 +39,7 @@ interface MasterJukeboxProps {
   className?: string;
   activeScene?: ActiveScene;
   isFallout?: boolean;
+  onPlayingCountChange?: (count: number) => void;
 }
 
 export function MasterJukebox({
@@ -47,6 +49,7 @@ export function MasterJukebox({
   className = "",
   activeScene = null,
   isFallout = false,
+  onPlayingCountChange,
 }: MasterJukeboxProps) {
   const {
     tracks,
@@ -73,7 +76,6 @@ export function MasterJukebox({
   const [selectedStationId, setSelectedStationId] = useState<string>(FALLOUT_RADIO_STATIONS[0].id);
   const [radioVolume, setRadioVolume] = useState<number>(60);
   const [radioMuted, setRadioMuted] = useState<boolean>(false);
-  const [radioError, setRadioError] = useState<string | null>(null);
 
   if (prevActiveScene !== activeScene) {
     setPrevActiveScene(activeScene);
@@ -262,6 +264,10 @@ export function MasterJukebox({
 
   const activeCount = playingTrackIds ? playingTrackIds.size : playingTrackId ? 1 : 0;
 
+  useEffect(() => {
+    onPlayingCountChange?.(activeCount);
+  }, [activeCount, onPlayingCountChange]);
+
   const chipCls = (active: boolean) =>
     `rounded border px-2 py-0.5 text-[10px] font-semibold transition-colors ${
       active
@@ -283,7 +289,6 @@ export function MasterJukebox({
   }, [activeRadioId]);
 
   const handleToggleRadio = () => {
-    setRadioError(null);
     if (activeRadioId && activeRadioId === selectedStationId) {
       togglePlay(activeRadioId);
     } else if (activeRadioId && activeRadioId !== selectedStationId) {
@@ -296,7 +301,6 @@ export function MasterJukebox({
 
   const handleSelectStation = (nextId: string) => {
     setSelectedStationId(nextId);
-    setRadioError(null);
     if (activeRadioId && activeRadioId !== nextId) {
       togglePlay(activeRadioId);
       togglePlay(nextId);
@@ -385,7 +389,10 @@ export function MasterJukebox({
   return (
     <div className={`bg-gray-900 border border-gray-800 rounded p-3 ${className}`}>
       <div className="mb-2 flex shrink-0 items-center justify-between">
-        <h3 className="font-semibold text-white">🎵 Jukebox de Áudio</h3>
+        <h3 className="flex items-center gap-1.5 font-semibold text-white">
+          <Music size={15} className="shrink-0 text-accent-hover" aria-hidden="true" />
+          <span>Jukebox de Áudio</span>
+        </h3>
         {activeCount > 0 && (
           <button
             onClick={stopAll}
@@ -476,18 +483,11 @@ export function MasterJukebox({
             </span>
           </div>
 
-          {radioError && (
-            <p role="alert" className="text-[11px] text-rose-400">
-              {radioError}
-            </p>
-          )}
-
           {activeRadioStation && (
             <RadioStreamAudioPlayer
               streamUrl={activeRadioStation.streamUrl}
               playing={true}
               volume={radioMuted ? 0 : radioVolume}
-              onError={setRadioError}
             />
           )}
         </div>

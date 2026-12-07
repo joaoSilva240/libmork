@@ -133,7 +133,7 @@ describe("MasterRoster Component (MISSING Rules Engine)", () => {
 
     // Faixa sobre o carrossel (Registro civil, sem botão de iniciar combate d20)
     expect(screen.getByText("[ REGISTRO CIVIL // HABITANTES DA REGIÃO ]")).toBeInTheDocument();
-    expect(screen.queryByText("⚔️ Iniciar Encontro (Combate)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Iniciar Encontro (Combate)")).not.toBeInTheDocument();
     expect(screen.queryByText("Nenhum combate ativo")).not.toBeInTheDocument();
 
     // Carrossel exibe o habitante com badge ATIVO

@@ -1,15 +1,20 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { X, Zap } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardList, Skull, X, Zap } from "lucide-react";
+import { ConditionIcon } from "@/components/ui";
 import type { RosterActor } from "@/components/campaigns/ActorOverlay";
 import type { CombatSessionState } from "@/lib/engine";
+
+const QUICK_HP_DELTAS = [-5, -1, 1, 5] as const;
 
 type CharacterCarouselProps = {
   actors: RosterActor[];
   combatState?: CombatSessionState | null;
   onSelect: (actor: RosterActor) => void;
   onRemove?: (actorId: string, kind: string) => void;
+  onQuickHpDelta?: (actor: RosterActor, delta: number) => void | Promise<void>;
+  busyActorId?: string | null;
   isMissing?: boolean;
 };
 
@@ -18,6 +23,8 @@ export function CharacterCarousel({
   combatState,
   onSelect,
   onRemove,
+  onQuickHpDelta,
+  busyActorId = null,
   isMissing = false,
 }: CharacterCarouselProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -42,7 +49,7 @@ export function CharacterCarousel({
   // Centraliza o card do combatente ativo suavemente quando o turno muda
   useEffect(() => {
     if (activeCardRef.current && scrollRef.current) {
-      activeCardRef.current.scrollIntoView({
+      activeCardRef.current.scrollIntoView?.({
         behavior: "smooth",
         block: "nearest",
         inline: "center",
@@ -64,13 +71,25 @@ export function CharacterCarousel({
     return (
       <div
         className={`flex h-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed p-4 text-center ${
-          isMissing ? "border-zinc-800 bg-[#0d0e11]/60" : "border-gray-800"
+          isMissing ? "border-zinc-800 bg-[#0d0e11]/60" : "border-dominant-border"
         }`}
       >
         <p
-          className={`text-xs font-semibold ${isMissing ? "font-mono text-zinc-400" : "text-purple-400"}`}
+          className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+            isMissing ? "font-mono text-zinc-400" : "text-accent-hover"
+          }`}
         >
-          {isMissing ? "📋 Nenhum Habitante Registrado" : "⚡ Mesa Vazia"}
+          {isMissing ? (
+            <>
+              <ClipboardList className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Nenhum Habitante Registrado</span>
+            </>
+          ) : (
+            <>
+              <Zap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Mesa Vazia</span>
+            </>
+          )}
         </p>
       </div>
     );
@@ -80,10 +99,13 @@ export function CharacterCarousel({
     <div className="relative flex h-full items-center">
       {sortedActors.length > 3 && (
         <button
+          type="button"
           onClick={() => scroll("left")}
-          className="absolute left-1 z-20 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-800/90 text-lg text-white shadow-lg hover:bg-gray-700"
+          aria-label="Rolar carrossel para esquerda"
+          title="Rolar carrossel para esquerda"
+          className="absolute left-1 z-20 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-secondary-border bg-secondary-card/90 text-secondary-pure shadow-lg hover:bg-dominant-container transition-colors cursor-pointer"
         >
-          ‹
+          <ChevronLeft size={18} aria-hidden="true" />
         </button>
       )}
 
@@ -107,6 +129,9 @@ export function CharacterCarousel({
             100,
             Math.max(0, (actor.manaPoints / Math.max(actor.manaPointsMax, 1)) * 100),
           );
+          const isDown = !isMissing && actor.hitPointsMax > 0 && actor.hitPoints <= 0;
+          const isCriticalHp =
+            !isMissing && actor.hitPointsMax > 0 && actor.hitPoints > 0 && hpPercent <= 25;
 
           return (
             <div
@@ -117,9 +142,11 @@ export function CharacterCarousel({
                   ? "w-56 border-zinc-800 bg-[#121316] hover:border-amber-600/70"
                   : isActiveTurn
                     ? "w-60 border-accent bg-secondary-card ring-2 ring-accent z-10 shadow-[0_0_20px_var(--accent-glow)]"
-                    : isCombatActive
-                      ? "w-52 opacity-75 border-secondary-border bg-secondary-card/80 hover:opacity-100"
-                      : "w-56 border-secondary-border bg-secondary-card hover:border-accent"
+                    : isDown
+                      ? "w-56 border-rose-600/70 bg-rose-950/20 hover:border-rose-500"
+                      : isCombatActive
+                        ? "w-52 opacity-75 border-secondary-border bg-secondary-card/80 hover:opacity-100"
+                        : "w-56 border-secondary-border bg-secondary-card hover:border-accent"
               }`}
             >
               <button
@@ -198,6 +225,15 @@ export function CharacterCarousel({
                             ))}
                           </div>
                         )}
+                        {isDown && (
+                          <span
+                            data-testid={`actor-down-badge-${actor.id}`}
+                            className="inline-flex items-center gap-0.5 rounded border border-rose-600/60 bg-rose-950/80 px-1 py-0.5 text-[9px] font-bold uppercase tracking-wider text-rose-300"
+                          >
+                            <Skull className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                            <span>Caído</span>
+                          </span>
+                        )}
                         {isActiveTurn && (
                           <span className="inline-flex items-center gap-0.5 rounded bg-accent px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-white animate-pulse">
                             <Zap size={10} className="fill-current" />
@@ -215,11 +251,19 @@ export function CharacterCarousel({
                     <div className="flex items-center gap-2">
                       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-dominant-dark">
                         <div
-                          className="h-full rounded-full bg-rose-500"
+                          className={`h-full rounded-full bg-rose-500 ${
+                            isCriticalHp ? "animate-pulse" : ""
+                          }`}
                           style={{ width: `${hpPercent}%` }}
                         />
                       </div>
-                      <span className="shrink-0 text-[10px] tabular-nums text-secondary-muted">
+                      <span
+                        className={`shrink-0 text-[10px] tabular-nums ${
+                          isDown || isCriticalHp
+                            ? "font-semibold text-rose-400"
+                            : "text-secondary-muted"
+                        }`}
+                      >
                         HP {actor.hitPoints}/{actor.hitPointsMax}
                       </span>
                     </div>
@@ -237,9 +281,72 @@ export function CharacterCarousel({
                         </span>
                       </div>
                     )}
+
+                    {/* Condições ativas visíveis (até 2 chips + contador +N) */}
+                    {actor.conditions && actor.conditions.length > 0 && (
+                      <div
+                        data-testid="carousel-actor-conditions"
+                        className="mt-1.5 flex flex-wrap items-center gap-1"
+                      >
+                        {actor.conditions.slice(0, 2).map((cond) => (
+                          <span
+                            key={cond.junctionId || cond.conditionId}
+                            title={cond.conditionName}
+                            className="inline-flex max-w-[100px] items-center gap-1 rounded-full border border-purple-500/40 bg-purple-950/60 px-1.5 py-0.5 text-[9px] font-semibold text-purple-200"
+                          >
+                            <ConditionIcon
+                              name={cond.conditionName}
+                              className="h-2.5 w-2.5 shrink-0"
+                            />
+                            <span className="truncate">{cond.conditionName}</span>
+                          </span>
+                        ))}
+                        {actor.conditions.length > 2 && (
+                          <span className="inline-flex items-center rounded-full border border-secondary-border bg-dominant-container px-1.5 py-0.5 text-[9px] font-bold tabular-nums text-secondary-muted">
+                            +{actor.conditions.length - 2}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </button>
+
+              {/* Micro-barra de ajuste rápido de HP inline (irmã do button principal, sem aninhar <button>) */}
+              {!isMissing && onQuickHpDelta && (
+                <div
+                  className="flex items-center justify-between gap-1 border-t border-dominant-border/60 bg-dominant-deep/40 px-2 py-1"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {QUICK_HP_DELTAS.map((delta) => {
+                    const isDamage = delta < 0;
+                    const label = isDamage
+                      ? `Remover ${Math.abs(delta)} HP de ${actor.name}`
+                      : `Adicionar ${delta} HP em ${actor.name}`;
+                    return (
+                      <button
+                        key={delta}
+                        type="button"
+                        data-testid={`quick-hp-${actor.id}-${delta}`}
+                        aria-label={label}
+                        title={label}
+                        disabled={busyActorId === actor.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void onQuickHpDelta(actor, delta);
+                        }}
+                        className={`flex-1 rounded px-1 py-0.5 text-[10px] font-bold tabular-nums transition-colors disabled:opacity-40 cursor-pointer ${
+                          isDamage
+                            ? "border border-rose-500/30 bg-rose-950/40 text-rose-300 hover:bg-rose-900/60"
+                            : "border border-emerald-500/30 bg-emerald-950/40 text-emerald-300 hover:bg-emerald-900/60"
+                        }`}
+                      >
+                        {delta > 0 ? `+${delta}` : delta}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               {onRemove && !isCombatActive && (
                 <button
@@ -262,10 +369,13 @@ export function CharacterCarousel({
 
       {sortedActors.length > 3 && (
         <button
+          type="button"
           onClick={() => scroll("right")}
-          className="absolute right-1 z-20 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-800/90 text-lg text-white shadow-lg hover:bg-gray-700"
+          aria-label="Rolar carrossel para direita"
+          title="Rolar carrossel para direita"
+          className="absolute right-1 z-20 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-secondary-border bg-secondary-card/90 text-secondary-pure shadow-lg hover:bg-dominant-container transition-colors cursor-pointer"
         >
-          ›
+          <ChevronRight size={18} aria-hidden="true" />
         </button>
       )}
     </div>

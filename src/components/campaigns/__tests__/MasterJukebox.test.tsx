@@ -63,9 +63,11 @@ describe("MasterJukebox", () => {
     vi.mocked(useJukebox).mockReturnValue(createMockJukebox());
   });
 
-  it("renderiza título '🎵 Jukebox de Áudio'", () => {
+  it("renderiza título 'Jukebox de Áudio' com ícone Lucide", () => {
     render(<MasterJukebox campaignId="c1" userId="u1" userName="Mestre" />);
-    expect(screen.getByText("🎵 Jukebox de Áudio")).toBeInTheDocument();
+    const heading = screen.getByRole("heading", { name: "Jukebox de Áudio" });
+    expect(heading).toBeInTheDocument();
+    expect(heading.querySelector("svg")).toBeInTheDocument();
   });
 
   it("não exibe mensagem de lista vazia quando tracks = []", () => {

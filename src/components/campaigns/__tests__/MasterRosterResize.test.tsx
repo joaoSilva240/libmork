@@ -126,5 +126,54 @@ describe("MasterRoster Carousel Resize Integration", () => {
     const handle = screen.getByTestId("resize-canvas-panel");
     expect(handle).toHaveAttribute("title", "Redimensionar área da mesa");
     expect(handle).toHaveClass("cursor-ns-resize");
+
+    const canvasContainer = screen.getByTestId("mesa-canvas-container");
+    expect(canvasContainer.className).toContain("flex-1");
+    expect(canvasContainer.className).toContain("min-h-[220px]");
+    expect(canvasContainer.style.height).toBe("");
+  });
+
+  it("renders compact world selector in Mesa header when multiple worlds and onSelectWorld are provided", async () => {
+    const handleSelectWorld = vi.fn();
+    const worlds = [
+      { id: "w1", name: "Distrito Sombrio", campaignId: "c1" } as any,
+      { id: "w2", name: "Porto Nebuloso", campaignId: "c1" } as any,
+    ];
+
+    render(
+      <MasterRoster
+        campaignId="c1"
+        selectedWorldId="w1"
+        worlds={worlds}
+        onSelectWorld={handleSelectWorld}
+      />,
+    );
+
+    const select = await screen.findByRole("combobox", { name: "Selecionar mundo ativo" });
+    expect(select).toHaveValue("w1");
+
+    fireEvent.change(select, { target: { value: "w2" } });
+    expect(handleSelectWorld).toHaveBeenCalledWith("w2");
+  });
+
+  it("does not render world selector when there is only one world", async () => {
+    const worlds = [{ id: "w1", name: "Distrito Sombrio", campaignId: "c1" } as any];
+
+    render(
+      <MasterRoster
+        campaignId="c1"
+        selectedWorldId="w1"
+        worlds={worlds}
+        onSelectWorld={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("mesa-canvas-container")).toBeInTheDocument();
+    });
+
+    expect(
+      screen.queryByRole("combobox", { name: "Selecionar mundo ativo" }),
+    ).not.toBeInTheDocument();
   });
 });

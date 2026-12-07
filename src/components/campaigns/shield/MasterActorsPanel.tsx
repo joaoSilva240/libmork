@@ -46,6 +46,7 @@ export function MasterActorsPanel({
     {
       id: "charactersNpcs",
       label: "Personagens & NPCs",
+      shortLabel: "Atores",
       icon: Users,
       visible: showCharactersNpcs,
       content: renderInvites("npcs"),
@@ -53,6 +54,7 @@ export function MasterActorsPanel({
     {
       id: "players",
       label: "Jogadores Conectados",
+      shortLabel: "Jogadores",
       icon: UserCheck,
       visible: showPlayers,
       content: renderInvites("players"),

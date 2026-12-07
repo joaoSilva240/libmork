@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AlertTriangle, Image as ImageIcon, Moon, Settings, Sun, X } from "lucide-react";
 import type { Campaign } from "@/types";
 import { themes, type ThemeName } from "@/lib/theme";
 import { MasterAssetsPanel } from "./MasterAssetsPanel";
@@ -102,8 +103,8 @@ export function CampaignSettingsModal({
       <div className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-xl border border-secondary-border bg-secondary-card text-secondary-pure shadow-2xl overflow-hidden">
         {/* Cabeçalho */}
         <div className="flex items-center justify-between border-b border-secondary-border px-5 py-3.5 bg-dominant-deep">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">⚙️</span>
+          <div className="flex items-center gap-2.5">
+            <Settings className="h-5 w-5 shrink-0 text-accent-hover" aria-hidden="true" />
             <div>
               <h2 id="campaign-settings-title" className="text-base font-bold text-secondary-pure">
                 Configurações da Campanha
@@ -117,10 +118,10 @@ export function CampaignSettingsModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure transition"
+            className="rounded-lg p-1.5 text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure transition cursor-pointer"
             aria-label="Fechar configurações"
           >
-            ✕
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -129,25 +130,25 @@ export function CampaignSettingsModal({
           <button
             type="button"
             onClick={() => setActiveTab("geral")}
-            className={`py-2.5 text-xs font-bold border-b-2 transition flex items-center gap-1.5 ${
+            className={`py-2.5 text-xs font-bold border-b-2 transition flex items-center gap-1.5 cursor-pointer ${
               activeTab === "geral"
                 ? "border-accent text-accent-vibrant"
                 : "border-transparent text-secondary-muted hover:text-secondary-pure"
             }`}
           >
-            <span>⚙️</span>
+            <Settings className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Geral</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("assets")}
-            className={`py-2.5 text-xs font-bold border-b-2 transition flex items-center gap-1.5 ${
+            className={`py-2.5 text-xs font-bold border-b-2 transition flex items-center gap-1.5 cursor-pointer ${
               activeTab === "assets"
                 ? "border-accent text-accent-vibrant"
                 : "border-transparent text-secondary-muted hover:text-secondary-pure"
             }`}
           >
-            <span>🖼️</span>
+            <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Assets & Handouts</span>
           </button>
         </div>
@@ -226,10 +227,20 @@ export function CampaignSettingsModal({
                       <div className="min-w-0 pr-2">
                         <span className="text-xs font-bold block truncate">{t.label}</span>
                         <span
-                          className="text-[10px] block truncate"
+                          className="inline-flex items-center gap-1 text-[10px] truncate"
                           style={{ color: t.colors.secondary.muted }}
                         >
-                          {t.mode === "dark" ? "🌙 Escuro" : "☀️ Claro"}
+                          {t.mode === "dark" ? (
+                            <>
+                              <Moon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span>Escuro</span>
+                            </>
+                          ) : (
+                            <>
+                              <Sun className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span>Claro</span>
+                            </>
+                          )}
                         </span>
                       </div>
 
@@ -354,7 +365,8 @@ export function CampaignSettingsModal({
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-xs font-bold uppercase tracking-wider text-red-400 flex items-center gap-1.5">
-                    <span>⚠️</span> Zona de Perigo — Excluir Campanha
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Zona de Perigo — Excluir Campanha</span>
                   </h3>
                   <p className="text-xs text-red-300/80 mt-1">
                     A exclusão é permanente. Todos os mundos, personagens vinculados e registros de
