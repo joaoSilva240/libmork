@@ -29,7 +29,8 @@
     "icons:generate": "node scripts/generate-lm-icons.mjs",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "db:apply-character-banner": "node scripts/apply-character-banner-migration.js"
+    "db:apply-character-banner": "node scripts/apply-character-banner-migration.js",
+    "db:apply-world-time": "node scripts/apply-world-time-migration.js"
   },
   "dependencies": {
     "@3d-dice/dice-box-threejs": "0.0.12",

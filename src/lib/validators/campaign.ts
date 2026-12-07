@@ -4,6 +4,7 @@
 
 import { z } from "zod";
 import { RULES_ENGINES } from "@/lib/utils/constants";
+import { WORLD_TIME_PERIODS } from "@/lib/worlds/worldTime";
 import { initialAssetInputSchema } from "./campaign-asset";
 
 /**
@@ -65,6 +66,8 @@ export const updateWorldSchema = z.object({
   description: z.string().max(5000).optional().nullable(),
   coverUrl: z.string().url().or(z.string().startsWith("/")).optional().nullable(),
   mapUrl: z.string().url().or(z.string().startsWith("/")).optional().nullable(),
+  timeOfDay: z.enum(WORLD_TIME_PERIODS).optional(),
+  dayNumber: z.number().int().min(1).optional(),
 });
 
 export type UpdateWorldInput = z.infer<typeof updateWorldSchema>;

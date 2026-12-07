@@ -9,6 +9,12 @@ import { requireAuth } from "@/lib/auth/session";
 import { eq, desc } from "drizzle-orm";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
+import {
+  WORLD_TIME_PERIODS,
+  resolveEstablishmentOpenState,
+  sanitizeOpenPeriods,
+  sanitizeTimeOfDay,
+} from "@/lib/worlds/worldTime";
 
 type RouteContext = { params: Promise<{ worldId: string }> };
 
@@ -16,6 +22,7 @@ const createEstablishmentSchema = z.object({
   name: z.string().min(1).max(100),
   type: z.string().min(1).max(50).default("general"),
   description: z.string().max(2000).optional().nullable(),
+  openPeriods: z.array(z.enum(WORLD_TIME_PERIODS)).optional().nullable(),
 });
 
 export async function GET(request: NextRequest, { params }: RouteContext) {
@@ -66,6 +73,15 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
+    const normalizedOpenPeriods = sanitizeOpenPeriods(validation.data.openPeriods);
+    const initialIsOpen =
+      normalizedOpenPeriods && normalizedOpenPeriods.length > 0
+        ? resolveEstablishmentOpenState(
+            { isOpen: false, openPeriods: normalizedOpenPeriods, manualOverride: "auto" },
+            sanitizeTimeOfDay(world.timeOfDay),
+          )
+        : false;
+
     const [newEst] = await db
       .insert(establishments)
       .values({
@@ -73,6 +89,8 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         name: validation.data.name,
         type: validation.data.type,
         description: validation.data.description ?? null,
+        openPeriods: normalizedOpenPeriods,
+        isOpen: initialIsOpen,
       })
       .returning();
 

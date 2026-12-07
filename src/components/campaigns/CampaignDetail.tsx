@@ -41,6 +41,7 @@ import {
   modulesForScene,
   type ActiveScene,
 } from "@/lib/scenes/sceneConfig";
+import { sanitizeTimeOfDay, type WorldTimeOfDay } from "@/lib/worlds/worldTime";
 import type { CombatSessionState } from "@/lib/engine";
 import {
   SHIELD_LEFT_MAX,
@@ -76,7 +77,8 @@ export function CampaignDetail() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
 
   const [worldError, setWorldError] = useState<string | null>(null);
-  const [isEstablishmentsExpanded, setIsEstablishmentsExpanded] = useState(false);
+  const [isEstablishmentsExpanded, setIsEstablishmentsExpanded] = useState(true);
+  const [isUpdatingWorldTime, setIsUpdatingWorldTime] = useState(false);
 
   const [showContentOverlay, setShowContentOverlay] = useState(false);
   const [selectedWorldId, setSelectedWorldId] = useState<string>("");
@@ -298,21 +300,26 @@ export function CampaignDetail() {
   const handleToggleEstablishment = async (est: Establishment) => {
     if (!selectedWorldId) return;
     const nextState = !est.isOpen;
+    const nextOverride = nextState ? "force_open" : "force_closed";
     try {
       const res = await fetch(`/api/worlds/${selectedWorldId}/establishments/${est.id}/toggle`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ isOpen: nextState }),
+        body: JSON.stringify({ isOpen: nextState, manualOverride: nextOverride }),
       });
 
       if (res.ok) {
         setSelectedWorldEstablishments((prev) =>
-          prev.map((item) => (item.id === est.id ? { ...item, isOpen: nextState } : item)),
+          prev.map((item) =>
+            item.id === est.id
+              ? { ...item, isOpen: nextState, manualOverride: nextOverride }
+              : item,
+          ),
         );
         socket?.emit("toggle-establishment", {
           campaignId: campaign?.id,
-          establishment: { id: est.id, name: est.name },
+          establishment: { id: est.id, name: est.name, worldId: selectedWorldId },
           isOpen: nextState,
         });
       }
@@ -320,6 +327,139 @@ export function CampaignDetail() {
       console.error("Erro ao alternar status do estabelecimento");
     }
   };
+
+  const handleUpdateEstablishment = useCallback(
+    (updated: Establishment) => {
+      setSelectedWorldEstablishments((prev) => {
+        const previous = prev.find((item) => item.id === updated.id);
+        if (previous && Boolean(previous.isOpen) !== Boolean(updated.isOpen)) {
+          socket?.emit("toggle-establishment", {
+            campaignId: campaign?.id,
+            establishment: { id: updated.id, name: updated.name, worldId: selectedWorldId },
+            isOpen: Boolean(updated.isOpen),
+          });
+        }
+        return prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item));
+      });
+    },
+    [campaign?.id, selectedWorldId, socket],
+  );
+
+  const handleChangeWorldTime = useCallback(
+    async (worldId: string, timeOfDay: WorldTimeOfDay, dayNumber?: number) => {
+      setIsUpdatingWorldTime(true);
+      setWorldError(null);
+
+      // Atualização otimista do período/dia no mundo
+      setWorlds((prev) =>
+        prev.map((w) =>
+          w.id === worldId
+            ? { ...w, timeOfDay, ...(dayNumber !== undefined ? { dayNumber } : {}) }
+            : w,
+        ),
+      );
+
+      try {
+        const res = await fetch(`/api/worlds/${worldId}/time`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            timeOfDay,
+            ...(dayNumber !== undefined ? { dayNumber } : {}),
+            resetOverrides: true,
+          }),
+        });
+        const json = await res.json();
+
+        if (!res.ok || !json.data) {
+          setWorldError(json.error || "Erro ao atualizar período do mundo");
+          return;
+        }
+
+        const updatedWorld = json.data.world as World | undefined;
+        const updatedEstablishments = (json.data.establishments ?? []) as Establishment[];
+        const changedIds = new Set<string>(json.data.changedIds ?? []);
+
+        if (updatedWorld) {
+          setWorlds((prev) => prev.map((w) => (w.id === worldId ? { ...w, ...updatedWorld } : w)));
+        }
+
+        if (worldId === selectedWorldId) {
+          setSelectedWorldEstablishments(updatedEstablishments);
+        }
+
+        socket?.emit("world-time-updated", {
+          campaignId: campaign?.id,
+          worldId,
+          timeOfDay,
+          dayNumber: updatedWorld?.dayNumber ?? dayNumber,
+          establishments: updatedEstablishments,
+        });
+
+        for (const est of updatedEstablishments) {
+          if (changedIds.has(est.id)) {
+            socket?.emit("toggle-establishment", {
+              campaignId: campaign?.id,
+              establishment: { id: est.id, name: est.name, worldId },
+              isOpen: Boolean(est.isOpen),
+            });
+          }
+        }
+      } catch {
+        setWorldError("Erro de conexão ao atualizar período do mundo.");
+      } finally {
+        setIsUpdatingWorldTime(false);
+      }
+    },
+    [campaign?.id, selectedWorldId, socket],
+  );
+
+  const handleSyncEstablishmentsSchedule = useCallback(() => {
+    if (!selectedWorldId) return;
+    const activeWorld = worlds.find((w) => w.id === selectedWorldId);
+    const currentTime = sanitizeTimeOfDay(activeWorld?.timeOfDay);
+    void handleChangeWorldTime(selectedWorldId, currentTime, activeWorld?.dayNumber ?? 1);
+  }, [handleChangeWorldTime, selectedWorldId, worlds]);
+
+  const handleBulkToggleEstablishments = useCallback(
+    async (openAll: boolean) => {
+      if (!selectedWorldId || selectedWorldEstablishments.length === 0) return;
+      const nextOverride = openAll ? "force_open" : "force_closed";
+      setIsUpdatingWorldTime(true);
+      try {
+        await Promise.all(
+          selectedWorldEstablishments.map(async (est) => {
+            const res = await fetch(
+              `/api/worlds/${selectedWorldId}/establishments/${est.id}/toggle`,
+              {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({ isOpen: openAll, manualOverride: nextOverride }),
+              },
+            );
+            if (res.ok) {
+              socket?.emit("toggle-establishment", {
+                campaignId: campaign?.id,
+                establishment: { id: est.id, name: est.name, worldId: selectedWorldId },
+                isOpen: openAll,
+              });
+            }
+          }),
+        );
+
+        setSelectedWorldEstablishments((prev) =>
+          prev.map((item) => ({ ...item, isOpen: openAll, manualOverride: nextOverride })),
+        );
+      } catch {
+        setWorldError("Erro ao atualizar estabelecimentos em lote.");
+      } finally {
+        setIsUpdatingWorldTime(false);
+      }
+    },
+    [campaign?.id, selectedWorldEstablishments, selectedWorldId, socket],
+  );
 
   // Encontro ativo do mundo selecionado (fonte REST, autoritativa quando o
   // socket não trouxe combat-state — ex.: após recarregar a página).
@@ -567,6 +707,11 @@ export function CampaignDetail() {
             isEstablishmentsExpanded={isEstablishmentsExpanded}
             onToggleEstablishmentsExpanded={() => setIsEstablishmentsExpanded((prev) => !prev)}
             onToggleEstablishment={handleToggleEstablishment}
+            onUpdateEstablishment={handleUpdateEstablishment}
+            isUpdatingTime={isUpdatingWorldTime}
+            onChangeWorldTime={(wId, period, day) => void handleChangeWorldTime(wId, period, day)}
+            onSyncEstablishmentsSchedule={handleSyncEstablishmentsSchedule}
+            onBulkToggleEstablishments={(openAll) => void handleBulkToggleEstablishments(openAll)}
             activeScene={activeScene}
             className="lg:min-h-[200px]"
           />

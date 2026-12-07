@@ -4,6 +4,7 @@
 
 import type { AttributeMap } from "@/lib/engine/attributes";
 import type { MissingHabitant } from "@/lib/systems/missing/types";
+import type { EstablishmentOverride, WorldTimeOfDay } from "@/lib/worlds/worldTime";
 import type {
   Attribute,
   ApprovalStatus,
@@ -166,6 +167,8 @@ export type World = {
   description: string | null;
   coverUrl: string | null;
   mapUrl: string | null;
+  timeOfDay?: WorldTimeOfDay;
+  dayNumber?: number;
   createdAt: Date;
 };
 
@@ -191,6 +194,8 @@ export type Establishment = {
   description: string | null;
   isOpen?: boolean;
   trustLevel?: number;
+  openPeriods?: WorldTimeOfDay[] | null;
+  manualOverride?: EstablishmentOverride;
   createdAt: Date;
   updatedAt: Date;
 };

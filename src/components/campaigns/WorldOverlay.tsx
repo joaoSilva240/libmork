@@ -1,10 +1,35 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  BookOpen,
+  Check,
+  Clock,
+  Coins,
+  Moon,
+  Package,
+  Sun,
+  Sunrise,
+  Trash2,
+  X,
+} from "lucide-react";
 import type { Npc, Encounter, Establishment } from "@/types";
 import type { InventoryItem } from "@/components/characters/MarketplaceOverlay";
 import { Spinner } from "@/components/ui";
 import { useSocket } from "@/context/SocketContext";
+import {
+  TIME_OF_DAY_META,
+  TRUST_MAX,
+  TRUST_MIN,
+  WORLD_TIME_PERIODS,
+  clampTrustLevel,
+  computeEstablishmentPrice,
+  defaultOpenPeriodsForType,
+  getTrustMeta,
+  sanitizeManualOverride,
+  sanitizeOpenPeriods,
+  type WorldTimeOfDay,
+} from "@/lib/worlds/worldTime";
 
 type WorldOverlayProps = {
   campaignId: string;
@@ -306,11 +331,12 @@ export function WorldOverlay({
 
   const handleToggleEstablishment = async (est: Establishment) => {
     const nextIsOpen = !est.isOpen;
+    const nextOverride = nextIsOpen ? "force_open" : "force_closed";
     try {
       const response = await fetch(`/api/worlds/${worldId}/establishments/${est.id}/toggle`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isOpen: nextIsOpen }),
+        body: JSON.stringify({ isOpen: nextIsOpen, manualOverride: nextOverride }),
         credentials: "include",
       });
 
@@ -320,18 +346,27 @@ export function WorldOverlay({
         return;
       }
 
-      setEstablishments((prev) =>
-        prev.map((item) => (item.id === est.id ? { ...item, isOpen: nextIsOpen } : item)),
-      );
+      const payload = await response.json().catch(() => null);
+      const updatedEst: Establishment = payload?.data
+        ? { ...est, ...payload.data }
+        : { ...est, isOpen: nextIsOpen, manualOverride: nextOverride };
+
+      setEstablishments((prev) => prev.map((item) => (item.id === est.id ? updatedEst : item)));
       if (selectedEstablishment?.id === est.id) {
-        setSelectedEstablishment((prev) => (prev ? { ...prev, isOpen: nextIsOpen } : null));
+        setSelectedEstablishment(updatedEst);
       }
 
       if (socket) {
         socket.emit("toggle-establishment", {
           campaignId,
-          establishment: { id: est.id, name: est.name },
-          isOpen: nextIsOpen,
+          establishment: {
+            id: est.id,
+            name: est.name,
+            worldId,
+            trustLevel: updatedEst.trustLevel ?? 0,
+          },
+          isOpen: updatedEst.isOpen,
+          trustLevel: updatedEst.trustLevel ?? 0,
         });
       }
     } catch {
@@ -339,9 +374,69 @@ export function WorldOverlay({
     }
   };
 
+  const handleToggleOpenPeriod = async (est: Establishment, period: WorldTimeOfDay) => {
+    if (!worldId) return;
+    const currentPeriods = sanitizeOpenPeriods(est.openPeriods) ?? defaultOpenPeriodsForType(est.type);
+    const hasPeriod = currentPeriods.includes(period);
+    const nextPeriods = WORLD_TIME_PERIODS.filter((p) =>
+      p === period ? !hasPeriod : currentPeriods.includes(p),
+    );
+
+    try {
+      const response = await fetch(`/api/worlds/${worldId}/establishments/${est.id}/toggle`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ openPeriods: nextPeriods, manualOverride: "auto" }),
+        credentials: "include",
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        setError(data.error || "Erro ao atualizar horários do estabelecimento.");
+        return;
+      }
+
+      const payload = await response.json().catch(() => null);
+      const updatedEst: Establishment = payload?.data
+        ? { ...est, ...payload.data }
+        : { ...est, openPeriods: nextPeriods, manualOverride: "auto" };
+
+      setEstablishments((prev) => prev.map((item) => (item.id === est.id ? updatedEst : item)));
+      if (selectedEstablishment?.id === est.id) {
+        setSelectedEstablishment(updatedEst);
+      }
+
+      if (socket) {
+        if (updatedEst.isOpen !== est.isOpen) {
+          socket.emit("toggle-establishment", {
+            campaignId,
+            establishment: {
+              id: est.id,
+              name: est.name,
+              worldId,
+              trustLevel: updatedEst.trustLevel ?? 0,
+            },
+            isOpen: updatedEst.isOpen,
+            trustLevel: updatedEst.trustLevel ?? 0,
+          });
+        }
+        socket.emit("establishment-inventory-updated", {
+          campaignId,
+          worldId,
+          establishmentId: est.id,
+        });
+      }
+    } catch {
+      setError("Erro de conexão ao atualizar horários.");
+    }
+  };
+
   const handleAdjustTrust = async (est: Establishment, delta: number) => {
     if (!worldId) return;
-    const newTrustLevel = (est.trustLevel || 0) + delta;
+    const currentClamped = clampTrustLevel(est.trustLevel ?? 0);
+    const newTrustLevel = clampTrustLevel(currentClamped + delta);
+    if (newTrustLevel === currentClamped) return;
+
     try {
       const res = await fetch(`/api/worlds/${worldId}/establishments/${est.id}/toggle`, {
         method: "PATCH",
@@ -350,7 +445,6 @@ export function WorldOverlay({
         credentials: "include",
       });
       if (res.ok) {
-        const data = await res.json();
         setEstablishments((prev) =>
           prev.map((item) => (item.id === est.id ? { ...item, trustLevel: newTrustLevel } : item)),
         );
@@ -359,9 +453,14 @@ export function WorldOverlay({
         if (socket) {
           socket.emit("toggle-establishment", {
             campaignId,
-            establishment: { id: est.id, name: est.name },
+            establishment: { id: est.id, name: est.name, worldId, trustLevel: newTrustLevel },
             isOpen: est.isOpen,
             trustLevel: newTrustLevel,
+          });
+          socket.emit("establishment-inventory-updated", {
+            campaignId,
+            worldId,
+            establishmentId: est.id,
           });
         }
       }
@@ -382,6 +481,13 @@ export function WorldOverlay({
 
       if (res.ok) {
         setSelectedEstInventory((prev) => prev.filter((item) => item.id !== itemId));
+        if (socket) {
+          socket.emit("establishment-inventory-updated", {
+            campaignId,
+            worldId,
+            establishmentId: selectedEstablishment.id,
+          });
+        }
       } else {
         setError("Erro ao remover produto.");
       }
@@ -414,10 +520,13 @@ export function WorldOverlay({
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-bold text-white">{worldName}</h2>
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-lg px-2 py-1 text-sm text-gray-400 hover:text-white"
+            aria-label="Fechar"
+            title="Fechar"
+            className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors"
           >
-            ✕
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
 
@@ -491,9 +600,10 @@ export function WorldOverlay({
             <button
               type="button"
               onClick={handleOpenLibraryModal}
-              className="rounded-lg bg-purple-600 px-3 py-2 text-xs font-bold text-white hover:bg-purple-500 transition whitespace-nowrap shadow"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-3 py-2 text-xs font-bold text-white hover:bg-purple-500 transition whitespace-nowrap shadow"
             >
-              📚 Puxar da Biblioteca
+              <BookOpen size={14} aria-hidden="true" />
+              <span>Puxar da Biblioteca</span>
             </button>
           )}
         </div>
@@ -602,37 +712,68 @@ export function WorldOverlay({
               </p>
             ) : (
               <div className="space-y-1">
-                {filteredEstablishments.map((est) => (
-                  <div
-                    key={est.id}
-                    className={`flex items-center justify-between rounded-lg border p-2 transition-colors ${
-                      selectedEstablishment?.id === est.id
-                        ? "border-purple-600 bg-purple-900/20"
-                        : "border-gray-800 bg-gray-900 hover:border-gray-700"
-                    }`}
-                  >
-                    <button
-                      onClick={() => setSelectedEstablishment(est)}
-                      className="flex flex-1 items-center gap-2 text-left min-w-0"
-                    >
-                      <span className="text-sm font-semibold text-white truncate">{est.name}</span>
-                      <span className="text-xs text-gray-400">
-                        {est.isOpen ? "🟢 Aberto" : "⚪ Fechado"}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleEstablishment(est)}
-                      className={`ml-2 rounded px-2.5 py-1 text-xs font-bold transition-colors ${
-                        est.isOpen
-                          ? "bg-rose-950/80 text-rose-300 border border-rose-800 hover:bg-rose-900"
-                          : "bg-emerald-950/80 text-emerald-300 border border-emerald-800 hover:bg-emerald-900"
+                {filteredEstablishments.map((est) => {
+                  const estPeriods =
+                    sanitizeOpenPeriods(est.openPeriods) ?? defaultOpenPeriodsForType(est.type);
+                  return (
+                    <div
+                      key={est.id}
+                      className={`flex items-center justify-between rounded-lg border p-2 transition-colors ${
+                        selectedEstablishment?.id === est.id
+                          ? "border-purple-600 bg-purple-900/20"
+                          : "border-gray-800 bg-gray-900 hover:border-gray-700"
                       }`}
                     >
-                      {est.isOpen ? "Fechar" : "Abrir"}
-                    </button>
-                  </div>
-                ))}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedEstablishment(est)}
+                        className="flex flex-1 flex-col gap-1 text-left min-w-0"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-sm font-semibold text-white truncate">
+                            {est.name}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-xs text-gray-400 shrink-0">
+                            <span
+                              className={`h-2 w-2 rounded-full ${
+                                est.isOpen ? "bg-emerald-500" : "bg-gray-500"
+                              }`}
+                            />
+                            {est.isOpen ? "Aberto" : "Fechado"}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          {WORLD_TIME_PERIODS.map((period) => {
+                            const active = estPeriods.includes(period);
+                            return (
+                              <span
+                                key={period}
+                                className={`rounded px-1.5 py-0.5 text-[9px] font-bold leading-none ${
+                                  active
+                                    ? "bg-purple-950/80 text-purple-300 border border-purple-700/70"
+                                    : "bg-gray-800/70 text-gray-500 border border-gray-800"
+                                }`}
+                              >
+                                {TIME_OF_DAY_META[period].shortLabel}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleEstablishment(est)}
+                        className={`ml-2 rounded px-2.5 py-1 text-xs font-bold transition-colors shrink-0 ${
+                          est.isOpen
+                            ? "bg-rose-950/80 text-rose-300 border border-rose-800 hover:bg-rose-900"
+                            : "bg-emerald-950/80 text-emerald-300 border border-emerald-800 hover:bg-emerald-900"
+                        }`}
+                      >
+                        {est.isOpen ? "Fechar" : "Abrir"}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -716,129 +857,217 @@ export function WorldOverlay({
                 </p>
               </div>
             ) : activeTab === "establishments" && selectedEstablishment ? (
-              <div>
-                <div className="mb-3 flex items-center justify-between">
-                  <h3 className="text-lg font-bold text-white">{selectedEstablishment.name}</h3>
-                  <span
-                    className={`rounded px-2 py-0.5 text-xs font-bold ${
-                      selectedEstablishment.isOpen
-                        ? "bg-emerald-950 text-emerald-300 border border-emerald-800"
-                        : "bg-gray-800 text-gray-400 border border-gray-700"
-                    }`}
-                  >
-                    {selectedEstablishment.isOpen ? "🟢 Aberto" : "⚪ Fechado"}
-                  </span>
-                </div>
-                <div className="space-y-3 text-sm">
+              (() => {
+                const selectedPeriods =
+                  sanitizeOpenPeriods(selectedEstablishment.openPeriods) ??
+                  defaultOpenPeriodsForType(selectedEstablishment.type);
+                const selectedOverride = sanitizeManualOverride(
+                  selectedEstablishment.manualOverride,
+                );
+                const trustMeta = getTrustMeta(selectedEstablishment.trustLevel ?? 0);
+
+                return (
                   <div>
-                    <span className="font-semibold text-gray-400">Tipo:</span>{" "}
-                    <span className="text-white capitalize">{selectedEstablishment.type}</span>
-                  </div>
-                  {selectedEstablishment.description && (
-                    <div>
-                      <span className="font-semibold text-gray-400 block mb-1">Descrição:</span>
-                      <p className="text-xs text-gray-300 bg-gray-900 p-2.5 rounded-lg border border-gray-800">
-                        {selectedEstablishment.description}
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Seção de Controle de Confiança */}
-                  <div className="pt-3 border-t border-gray-800">
-                    <span className="font-semibold text-gray-400 block mb-2 text-xs">
-                      Nível de Confiança:
-                    </span>
-                    <div className="flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleAdjustTrust(selectedEstablishment, -1)}
-                        className="flex-1 rounded-lg border border-rose-800/80 bg-rose-950/40 px-2 py-1.5 text-xs font-semibold text-rose-300 transition-colors hover:bg-rose-900/60 cursor-pointer"
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <h3 className="text-lg font-bold text-white truncate">
+                        {selectedEstablishment.name}
+                      </h3>
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-xs font-bold shrink-0 ${
+                          selectedEstablishment.isOpen
+                            ? "bg-emerald-950 text-emerald-300 border border-emerald-800"
+                            : "bg-gray-800 text-gray-400 border border-gray-700"
+                        }`}
                       >
-                        -10% (Desconfiança)
-                      </button>
-                      <div className="min-w-[120px] rounded-lg border border-gray-800 bg-gray-900 px-2 py-1.5 text-center text-xs font-bold text-white">
-                        {(selectedEstablishment.trustLevel || 0) > 0
-                          ? `+${(selectedEstablishment.trustLevel || 0) * 10}% (Desconto)`
-                          : (selectedEstablishment.trustLevel || 0) < 0
-                            ? `${(selectedEstablishment.trustLevel || 0) * 10}% (Ágio)`
-                            : "0% (Neutro)"}
+                        <span
+                          className={`h-2 w-2 rounded-full ${
+                            selectedEstablishment.isOpen ? "bg-emerald-500" : "bg-gray-500"
+                          }`}
+                        />
+                        {selectedEstablishment.isOpen ? "Aberto" : "Fechado"}
+                      </span>
+                    </div>
+                    <div className="space-y-3 text-sm">
+                      <div>
+                        <span className="font-semibold text-gray-400">Tipo:</span>{" "}
+                        <span className="text-white capitalize">{selectedEstablishment.type}</span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleAdjustTrust(selectedEstablishment, 1)}
-                        className="flex-1 rounded-lg border border-emerald-800/80 bg-emerald-950/40 px-2 py-1.5 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-900/60 cursor-pointer"
-                      >
-                        +10% (Confiança)
-                      </button>
-                    </div>
-                  </div>
+                      {selectedEstablishment.description && (
+                        <div>
+                          <span className="font-semibold text-gray-400 block mb-1">Descrição:</span>
+                          <p className="text-xs text-gray-300 bg-gray-900 p-2.5 rounded-lg border border-gray-800">
+                            {selectedEstablishment.description}
+                          </p>
+                        </div>
+                      )}
 
-                  {/* Seção de Produtos no Estoque */}
-                  <div className="pt-3 border-t border-gray-800">
-                    <h4 className="font-semibold text-xs text-white mb-2">
-                      📦 Produtos no Estoque ({selectedEstInventory.length})
-                    </h4>
+                      {/* Seção de Horário de Funcionamento */}
+                      <div className="pt-3 border-t border-gray-800">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-gray-400 text-xs">
+                            <Clock size={12} aria-hidden="true" />
+                            <span>Horário de Funcionamento</span>
+                          </span>
+                          {selectedOverride !== "auto" && (
+                            <span className="rounded bg-amber-950/80 border border-amber-700/60 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                              Override Manual
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {WORLD_TIME_PERIODS.map((period) => {
+                            const active = selectedPeriods.includes(period);
+                            return (
+                              <button
+                                key={period}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() =>
+                                  handleToggleOpenPeriod(selectedEstablishment, period)
+                                }
+                                className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                                  active
+                                    ? "border-purple-500 bg-purple-950/70 text-purple-200"
+                                    : "border-gray-800 bg-gray-900 text-gray-400 hover:border-gray-700 hover:text-gray-200"
+                                }`}
+                              >
+                                {period === "morning" ? (
+                                  <Sunrise size={12} aria-hidden="true" className="text-amber-400" />
+                                ) : period === "afternoon" ? (
+                                  <Sun size={12} aria-hidden="true" className="text-yellow-400" />
+                                ) : (
+                                  <Moon size={12} aria-hidden="true" className="text-indigo-300" />
+                                )}
+                                <span>{TIME_OF_DAY_META[period].label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
 
-                    {selectedEstInventory.length === 0 ? (
-                      <p className="text-xs text-gray-500 italic">
-                        Nenhum produto cadastrado ainda.
-                      </p>
-                    ) : (
-                      <div className="space-y-2 max-h-48 overflow-y-auto">
-                        {selectedEstInventory.map((item) => (
-                          <div
-                            key={item.id}
-                            className="flex items-center justify-between rounded-lg border border-gray-800 bg-gray-950 p-2 text-xs"
+                      {/* Seção de Controle de Confiança */}
+                      <div className="pt-3 border-t border-gray-800">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="font-semibold text-gray-400 text-xs">
+                            Nível de Confiança:
+                          </span>
+                          <span className="text-[11px] font-bold text-gray-300">
+                            {trustMeta.label}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            disabled={trustMeta.clamped <= TRUST_MIN}
+                            onClick={() => handleAdjustTrust(selectedEstablishment, -1)}
+                            className="flex-1 rounded-lg border border-rose-800/80 bg-rose-950/40 px-2 py-1.5 text-xs font-semibold text-rose-300 transition-colors hover:bg-rose-900/60 disabled:opacity-40 cursor-pointer"
                           >
-                            <div className="min-w-0 flex-1">
-                              <p className="font-bold text-white truncate">{item.name}</p>
-                              <div className="flex items-center gap-2 text-[10px] text-gray-400">
-                                <span className="capitalize">
-                                  {item.contentType === "items"
-                                    ? "Item"
-                                    : item.contentType === "spells"
-                                      ? "Magia"
-                                      : "Habilidade"}
-                                </span>
-                                <span>•</span>
-                                <span className="text-amber-400 font-semibold">
-                                  🪙 {item.priceGold} Ouro
-                                </span>
-                                <span>•</span>
-                                <span>Estoque: {item.stock === -1 ? "∞" : item.stock}</span>
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteInventoryItem(item.id)}
-                              className="ml-2 text-red-400 hover:text-red-300 transition-colors text-xs cursor-pointer"
-                              title="Remover produto"
-                            >
-                              🗑️
-                            </button>
+                            -10% (Desconfiança)
+                          </button>
+                          <div className="min-w-[120px] rounded-lg border border-gray-800 bg-gray-900 px-2 py-1.5 text-center text-xs font-bold text-white tabular-nums">
+                            {trustMeta.percentDelta < 0
+                              ? `${trustMeta.percentDelta}% (Desconto)`
+                              : trustMeta.percentDelta > 0
+                                ? `+${trustMeta.percentDelta}% (Ágio)`
+                                : "0% (Neutro)"}
                           </div>
-                        ))}
+                          <button
+                            type="button"
+                            disabled={trustMeta.clamped >= TRUST_MAX}
+                            onClick={() => handleAdjustTrust(selectedEstablishment, 1)}
+                            className="flex-1 rounded-lg border border-emerald-800/80 bg-emerald-950/40 px-2 py-1.5 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-900/60 disabled:opacity-40 cursor-pointer"
+                          >
+                            +10% (Confiança)
+                          </button>
+                        </div>
                       </div>
-                    )}
-                  </div>
 
-                  <div className="pt-2">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleEstablishment(selectedEstablishment)}
-                      className={`w-full rounded-lg py-2 text-xs font-bold transition-colors ${
-                        selectedEstablishment.isOpen
-                          ? "bg-rose-950 text-rose-300 border border-rose-800 hover:bg-rose-900"
-                          : "bg-emerald-950 text-emerald-300 border border-emerald-800 hover:bg-emerald-900"
-                      }`}
-                    >
-                      {selectedEstablishment.isOpen
-                        ? "Fechar Estabelecimento"
-                        : "Abrir Estabelecimento"}
-                    </button>
+                      {/* Seção de Produtos no Estoque */}
+                      <div className="pt-3 border-t border-gray-800">
+                        <h4 className="inline-flex items-center gap-1.5 font-semibold text-xs text-white mb-2">
+                          <Package size={13} aria-hidden="true" className="text-purple-400" />
+                          <span>Produtos no Estoque ({selectedEstInventory.length})</span>
+                        </h4>
+
+                        {selectedEstInventory.length === 0 ? (
+                          <p className="text-xs text-gray-500 italic">
+                            Nenhum produto cadastrado ainda.
+                          </p>
+                        ) : (
+                          <div className="space-y-2 max-h-48 overflow-y-auto">
+                            {selectedEstInventory.map((item) => {
+                              const effectivePrice = computeEstablishmentPrice(
+                                item.priceGold,
+                                selectedEstablishment.trustLevel ?? 0,
+                              );
+                              const hasModifier = effectivePrice !== item.priceGold;
+
+                              return (
+                                <div
+                                  key={item.id}
+                                  className="flex items-center justify-between rounded-lg border border-gray-800 bg-gray-950 p-2 text-xs"
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <p className="font-bold text-white truncate">{item.name}</p>
+                                    <div className="flex items-center gap-2 text-[10px] text-gray-400 flex-wrap">
+                                      <span className="capitalize">
+                                        {item.contentType === "items"
+                                          ? "Item"
+                                          : item.contentType === "spells"
+                                            ? "Magia"
+                                            : "Habilidade"}
+                                      </span>
+                                      <span>•</span>
+                                      <span className="inline-flex items-center gap-1 text-amber-400 font-semibold tabular-nums">
+                                        <Coins size={11} aria-hidden="true" />
+                                        <span>{effectivePrice} Ouro</span>
+                                      </span>
+                                      {hasModifier && (
+                                        <span className="text-gray-500 line-through tabular-nums">
+                                          {item.priceGold}
+                                        </span>
+                                      )}
+                                      <span>•</span>
+                                      <span className="tabular-nums">
+                                        Estoque: {item.stock === -1 ? "Ilimitado" : item.stock}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteInventoryItem(item.id)}
+                                    className="ml-2 rounded p-1 text-red-400 hover:bg-red-950/60 hover:text-red-300 transition-colors cursor-pointer"
+                                    title="Remover produto"
+                                    aria-label="Remover produto"
+                                  >
+                                    <Trash2 size={14} aria-hidden="true" />
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="pt-2">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleEstablishment(selectedEstablishment)}
+                          className={`w-full rounded-lg py-2 text-xs font-bold transition-colors ${
+                            selectedEstablishment.isOpen
+                              ? "bg-rose-950 text-rose-300 border border-rose-800 hover:bg-rose-900"
+                              : "bg-emerald-950 text-emerald-300 border border-emerald-800 hover:bg-emerald-900"
+                          }`}
+                        >
+                          {selectedEstablishment.isOpen
+                            ? "Fechar Estabelecimento"
+                            : "Abrir Estabelecimento"}
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
+                );
+              })()
             ) : (
               <p className="text-center text-sm text-gray-500">
                 Selecione um item para ver os detalhes
@@ -860,9 +1089,11 @@ export function WorldOverlay({
               <button
                 type="button"
                 onClick={() => setShowLibraryModal(false)}
-                className="text-gray-400 hover:text-white"
+                aria-label="Fechar"
+                title="Fechar"
+                className="rounded-lg p-1 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors"
               >
-                ✕
+                <X size={16} aria-hidden="true" />
               </button>
             </div>
 
@@ -900,7 +1131,10 @@ export function WorldOverlay({
                   </div>
 
                   {selectedSourceNpcId === npcItem.id && (
-                    <span className="text-xs font-bold text-purple-400">✓ Selecionado</span>
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-purple-400">
+                      <Check size={13} aria-hidden="true" />
+                      <span>Selecionado</span>
+                    </span>
                   )}
                 </div>
               ))}

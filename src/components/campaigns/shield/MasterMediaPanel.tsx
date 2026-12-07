@@ -11,6 +11,7 @@ import { ShieldTabContainer, type ShieldTabDef } from "./ShieldTabContainer";
 import { useSocket } from "@/context/SocketContext";
 import type { Establishment, World } from "@/types";
 import type { ActiveScene } from "@/lib/scenes/sceneConfig";
+import type { WorldTimeOfDay } from "@/lib/worlds/worldTime";
 
 type MasterMediaPanelProps = {
   campaignId: string;
@@ -32,6 +33,11 @@ type MasterMediaPanelProps = {
   isEstablishmentsExpanded: boolean;
   onToggleEstablishmentsExpanded: () => void;
   onToggleEstablishment: (establishment: Establishment) => void;
+  onUpdateEstablishment?: (updated: Establishment) => void;
+  isUpdatingTime?: boolean;
+  onChangeWorldTime?: (worldId: string, timeOfDay: WorldTimeOfDay, dayNumber?: number) => void;
+  onSyncEstablishmentsSchedule?: () => void;
+  onBulkToggleEstablishments?: (isOpen: boolean) => void;
   className?: string;
   activeScene?: ActiveScene;
 };
@@ -60,6 +66,11 @@ export function MasterMediaPanel({
   isEstablishmentsExpanded,
   onToggleEstablishmentsExpanded,
   onToggleEstablishment,
+  onUpdateEstablishment,
+  isUpdatingTime,
+  onChangeWorldTime,
+  onSyncEstablishmentsSchedule,
+  onBulkToggleEstablishments,
   className = "",
   activeScene = null,
 }: MasterMediaPanelProps) {
@@ -103,6 +114,7 @@ export function MasterMediaPanel({
       visible: showMap,
       content: (
         <MasterWorldsPanel
+          campaignId={campaignId}
           isMissing={isMissing}
           worlds={worlds}
           worldError={worldError}
@@ -113,6 +125,11 @@ export function MasterMediaPanel({
           isEstablishmentsExpanded={isEstablishmentsExpanded}
           onToggleEstablishmentsExpanded={onToggleEstablishmentsExpanded}
           onToggleEstablishment={onToggleEstablishment}
+          onUpdateEstablishment={onUpdateEstablishment}
+          isUpdatingTime={isUpdatingTime}
+          onChangeWorldTime={onChangeWorldTime}
+          onSyncEstablishmentsSchedule={onSyncEstablishmentsSchedule}
+          onBulkToggleEstablishments={onBulkToggleEstablishments}
           activeScene={activeScene}
         />
       ),

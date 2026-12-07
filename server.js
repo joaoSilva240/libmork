@@ -258,6 +258,16 @@ findAvailablePort(initialPort)
           io.to(`campaign:${payload.campaignId}`).emit("establishment-status-updated", payload);
         });
 
+        socket.on("world-time-updated", (payload) => {
+          if (!payload || !payload.campaignId) return;
+          io.to(`campaign:${payload.campaignId}`).emit("world-time-updated", payload);
+        });
+
+        socket.on("establishment-inventory-updated", (payload) => {
+          if (!payload || !payload.campaignId) return;
+          io.to(`campaign:${payload.campaignId}`).emit("establishment-inventory-updated", payload);
+        });
+
         // Mudança de cena do escudo do mestre (Issue #86 — Fase 1)
         socket.on("scene-changed", (payload) => {
           if (!payload || !payload.campaignId) return;

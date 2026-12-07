@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import {
+  establishments,
   establishmentInventory,
   characterItems,
   characterSpells,
@@ -10,6 +11,7 @@ import {
 import { eq, and } from "drizzle-orm";
 import { getSession } from "@/lib/auth/session";
 import type { CoinsBalance } from "@/lib/validators/character";
+import { computeEstablishmentPrice } from "@/lib/worlds/worldTime";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -37,8 +39,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: "Produto esgotado no estabelecimento" }, { status: 400 });
     }
 
-    // --- Validação e Dedução de Ouro ANTES de adicionar ao inventário (Issue #35) ---
-    const finalPrice = Number(item.priceGold) || 0;
+    // --- Validação e Dedução de Ouro com multiplicador de Confiança (Issue #35 + Remodelagem Mundos) ---
+    const [establishment] = await db
+      .select({ trustLevel: establishments.trustLevel })
+      .from(establishments)
+      .where(eq(establishments.id, item.establishmentId));
+
+    const basePrice = Number(item.priceGold) || 0;
+    const finalPrice = computeEstablishmentPrice(basePrice, establishment?.trustLevel ?? 0);
     let newCoins: CoinsBalance | null = null;
 
     if (finalPrice > 0) {
@@ -188,6 +196,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({
       success: true,
       message: `Item "${item.name}" comprado com sucesso!`,
+      basePrice,
+      finalPrice,
       ...(newCoins ? { remainingCoins: newCoins } : {}),
     });
   } catch (err) {
