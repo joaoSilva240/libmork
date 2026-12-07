@@ -1,8 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { GitBranch, List, Sparkles } from "lucide-react";
 import { Spinner } from "@/components/ui";
 import type { RpgClass, ClassLevelBenefit } from "@/types";
+import type { AbilityTemplateDTO } from "@/lib/skill-tree/types";
+import { SkillTreeStudioEditor } from "@/components/skill-tree/SkillTreeStudioEditor";
+import { AbilityTemplateCatalog } from "@/components/skill-tree/AbilityTemplateCatalog";
 
 type ClassWithBenefits = {
   rpgClass: RpgClass;
@@ -27,17 +31,40 @@ type FlattenedFeature = {
   extraSkills: number;
 };
 
-export function LibraryClassFeatures() {
+export interface LibraryClassFeaturesProps {
+  initialClassId?: string | null;
+  campaignId?: string | null;
+  basePath?: string;
+}
+
+type StudioSubTab = "editor" | "catalog" | "table";
+
+export function LibraryClassFeatures({
+  initialClassId = null,
+  campaignId = null,
+  basePath = "/api/content",
+}: LibraryClassFeaturesProps = {}) {
+  const [subTab, setSubTab] = useState<StudioSubTab>("editor");
+  const [pendingTemplate, setPendingTemplate] = useState<AbilityTemplateDTO | null>(null);
   const [classesData, setClassesData] = useState<ClassWithBenefits[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [hasLoadedTable, setHasLoadedTable] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Filtros
+  // Filtros da tabela legada
   const [search, setSearch] = useState("");
   const [selectedClassId, setSelectedClassId] = useState<string>("all");
   const [selectedLevel, setSelectedLevel] = useState<number | "all">("all");
 
+  // Quando o mestre clica em "Árvore" em uma classe, garante que o Editor esteja ativo
   useEffect(() => {
+    if (initialClassId) {
+      setSubTab("editor");
+    }
+  }, [initialClassId]);
+
+  useEffect(() => {
+    if (subTab !== "table" || hasLoadedTable) return;
     let cancelled = false;
 
     async function loadAllClassFeatures() {
@@ -81,6 +108,7 @@ export function LibraryClassFeatures() {
         }
 
         setClassesData(loaded);
+        setHasLoadedTable(true);
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "Erro ao carregar habilidades de classe");
@@ -96,7 +124,7 @@ export function LibraryClassFeatures() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [subTab, hasLoadedTable]);
 
   // Achatar em uma lista de habilidades
   const featuresList = useMemo(() => {
@@ -179,26 +207,98 @@ export function LibraryClassFeatures() {
     });
   }, [featuresList, selectedClassId, selectedLevel, search]);
 
-  if (isLoading) {
-    return (
-      <div className="flex min-h-[300px] items-center justify-center">
-        <Spinner size="lg" />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="rounded-xl border border-red-800 bg-red-900/30 p-4 text-sm text-red-300">
-        {error}
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-4">
-      {/* Filtros */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-gray-800 bg-gray-900 p-4 shadow-xl">
+      {/* Navegação por sub-abas do Estúdio de Habilidades de Classe */}
+      <div
+        role="tablist"
+        aria-label="Sub-abas de habilidades de classe"
+        className="flex flex-wrap items-center gap-1.5 rounded-xl border border-dominant-border bg-secondary-card p-1.5"
+      >
+        <button
+          type="button"
+          role="tab"
+          data-testid="class-features-subtab-editor"
+          aria-selected={subTab === "editor"}
+          onClick={() => setSubTab("editor")}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+            subTab === "editor"
+              ? "bg-accent text-white shadow-xs"
+              : "text-secondary-muted hover:text-secondary-pure"
+          }`}
+        >
+          <GitBranch size={14} aria-hidden="true" />
+          <span>Editor de Árvores</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          data-testid="class-features-subtab-catalog"
+          aria-selected={subTab === "catalog"}
+          onClick={() => setSubTab("catalog")}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+            subTab === "catalog"
+              ? "bg-accent text-white shadow-xs"
+              : "text-secondary-muted hover:text-secondary-pure"
+          }`}
+        >
+          <Sparkles size={14} aria-hidden="true" />
+          <span>Catálogo de Habilidades</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          data-testid="class-features-subtab-table"
+          aria-selected={subTab === "table"}
+          onClick={() => setSubTab("table")}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+            subTab === "table"
+              ? "bg-accent text-white shadow-xs"
+              : "text-secondary-muted hover:text-secondary-pure"
+          }`}
+        >
+          <List size={14} aria-hidden="true" />
+          <span>Tabela por Nível</span>
+        </button>
+      </div>
+
+      {subTab === "editor" && (
+        <SkillTreeStudioEditor
+          initialClassId={initialClassId}
+          campaignId={campaignId}
+          basePath={basePath}
+          pendingTemplate={pendingTemplate}
+          onConsumedPendingTemplate={() => setPendingTemplate(null)}
+        />
+      )}
+
+      {subTab === "catalog" && (
+        <AbilityTemplateCatalog
+          basePath={basePath}
+          campaignId={campaignId}
+          onInsertIntoTree={(tpl) => {
+            setPendingTemplate(tpl);
+            setSubTab("editor");
+          }}
+        />
+      )}
+
+      {subTab === "table" && (
+        <>
+          {isLoading ? (
+            <div className="flex min-h-[300px] items-center justify-center">
+              <Spinner size="lg" />
+            </div>
+          ) : error ? (
+            <div className="rounded-xl border border-red-800 bg-red-900/30 p-4 text-sm text-red-300">
+              {error}
+            </div>
+          ) : (
+            <>
+              {/* Filtros */}
+              <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-gray-800 bg-gray-900 p-4 shadow-xl">
         <div className="flex-1 min-w-[200px]">
           <input
             type="text"
@@ -310,6 +410,10 @@ export function LibraryClassFeatures() {
             </div>
           ))}
         </div>
+      )}
+            </>
+          )}
+        </>
       )}
     </div>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import { Backpack, GitBranch } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
@@ -13,6 +14,7 @@ import { rollD20WithModifier } from "@/lib/engine/dice";
 import { ShareLink } from "@/components/characters/ShareLink";
 import { ImageUpload } from "@/components/characters/ImageUpload";
 import { CharacterContent } from "@/components/characters/CharacterContent";
+import { CharacterSkillTreeTab } from "@/components/skill-tree/CharacterSkillTreeTab";
 import { Pf2eSheetDefense } from "@/components/characters/Pf2eSheetDefense";
 import { Pf2eSheetSkills } from "@/components/characters/Pf2eSheetSkills";
 import {
@@ -68,6 +70,7 @@ export function CharacterDetail() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const {
+    socket,
     updateActorStatus,
     rollDice,
     isConnected,
@@ -91,6 +94,9 @@ export function CharacterDetail() {
   const [error, setError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>("status");
+  const [inventorySubTab, setInventorySubTab] = useState<"backpack" | "skill-tree">("backpack");
+  const [availableSkillPoints, setAvailableSkillPoints] = useState(0);
+  const [skillTreeRefreshNonce, setSkillTreeRefreshNonce] = useState(0);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [showSkillsToast, setShowSkillsToast] = useState(false);
   const [isResting, setIsResting] = useState(false);
@@ -283,6 +289,60 @@ export function CharacterDetail() {
     },
     0,
   );
+
+  // Busca leve de pontos disponíveis na Árvore de Habilidades para badge do Inventário
+  useEffect(() => {
+    if (!character?.id || !character.classId) {
+      setAvailableSkillPoints(0);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/characters/${character.id}/skill-tree`, { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled || !json?.success || !json.data?.state) return;
+        const st = json.data.state;
+        const remaining = Math.max(0, (st.totalPoints ?? 0) - (st.committedSpentPoints ?? 0));
+        setAvailableSkillPoints(remaining);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    character?.id,
+    character?.classId,
+    character?.level,
+    character?.bonusSkillPoints,
+    skillTreeRefreshNonce,
+  ]);
+
+  // Escuta evento Socket.IO de atualização da Árvore de Habilidades (Respec / +1 Ponto do Mestre)
+  useEffect(() => {
+    if (!socket || !character?.id) return;
+
+    const handleSkillTreeUpdated = (payload: { characterId?: string; campaignId?: string }) => {
+      const current = characterRef.current;
+      if (!current) return;
+      if (payload.characterId && payload.characterId !== current.id) return;
+
+      setSkillTreeRefreshNonce((prev) => prev + 1);
+      fetch(`/api/characters/${current.id}`, { credentials: "include" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          if (json?.success && json.data) {
+            setCharacter(json.data);
+          }
+        })
+        .catch(() => {});
+    };
+
+    socket.on("skill-tree-updated", handleSkillTreeUpdated);
+    return () => {
+      socket.off("skill-tree-updated", handleSkillTreeUpdated);
+    };
+  }, [socket, character?.id]);
 
   // Sincronizar configurações de dados 3D da campanha associada (Issue #74)
   useEffect(() => {
@@ -1410,71 +1470,135 @@ export function CharacterDetail() {
         {/* TAB 3: INVENTÁRIO */}
         {activeTab === "inventory" && (
           <div className="space-y-4 animate-in fade-in duration-200 flex-1 flex flex-col">
-            {/* Widget de Moedas (Issue #35) */}
-            <CurrencyPouch
-              characterId={character.id}
-              coins={character.coins || { bronze: 0, prata: 0, ouro: 0, platina: 0, diamante: 0 }}
-              onChange={handleCoinsChange}
-              isLoading={isSavingCoins}
-            />
+            {/* Sub-abas do Inventário: Mochila & Poderes | Árvore de Habilidades */}
+            <div
+              className="grid grid-cols-2 gap-1.5 rounded-xl border border-dominant-border bg-secondary-card p-1"
+              role="tablist"
+              aria-label="Sub-abas do inventário"
+            >
+              <button
+                type="button"
+                role="tab"
+                data-testid="inventory-subtab-backpack"
+                aria-selected={inventorySubTab === "backpack"}
+                onClick={() => setInventorySubTab("backpack")}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                  inventorySubTab === "backpack"
+                    ? "bg-accent text-white shadow-xs"
+                    : "text-secondary-muted hover:text-secondary-pure"
+                }`}
+              >
+                <Backpack size={14} aria-hidden="true" />
+                <span>Mochila &amp; Poderes</span>
+              </button>
 
-            {/* Indicador de Peso Carregado */}
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-gray-800/50 bg-gray-900/40 text-xs">
-              <span className="text-gray-500 font-semibold">⚖️ Peso:</span>
-              <span className="text-amber-400 font-bold">{totalWeight.toFixed(1)} kg</span>
+              <button
+                type="button"
+                role="tab"
+                data-testid="inventory-subtab-skill-tree"
+                aria-selected={inventorySubTab === "skill-tree"}
+                onClick={() => setInventorySubTab("skill-tree")}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                  inventorySubTab === "skill-tree"
+                    ? "bg-accent text-white shadow-xs"
+                    : "text-secondary-muted hover:text-secondary-pure"
+                }`}
+              >
+                <GitBranch size={14} aria-hidden="true" />
+                <span>Árvore de Habilidades</span>
+                {availableSkillPoints > 0 && (
+                  <span
+                    data-testid="inventory-subtab-skill-points-badge"
+                    className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-extrabold leading-none text-slate-950 animate-pulse tabular-nums"
+                  >
+                    {availableSkillPoints}
+                  </span>
+                )}
+              </button>
             </div>
 
-            {/* Conteúdo da Ficha (Itens, Magias, Habilidades, Condições) */}
-            <CharacterContent
-              characterId={character.id}
-              characterClassId={character.classId}
-              characterRaceId={character.raceId}
-              characterLevel={character.level}
-              characterActiveHeritages={character.activeHeritages ?? []}
-              onCharacterUpdate={(updated) =>
-                setCharacter((prev) => (prev ? { ...prev, ...updated } : prev))
-              }
-              characterAttributeModifiers={stats.modifiers}
-              campaignId={character.campaignId}
-              characterManaCurrent={character.manaPointsCurrent}
-              characterManaMax={character.manaPointsMax}
-              characterHpCurrent={character.hitPointsCurrent}
-              characterHpMax={character.hitPointsMax}
-              combatState={combatState}
-              onCombatStateChange={handleCombatStateChange}
-              onActorStatusChange={handleActorStatusChange}
-              onActionResult={handleActionResult}
-              combatants={combatState?.combatants ?? []}
-              defaultType="items"
-              allowedTypes={["items", "spells", "conditions"]}
-              rulesEngine={campaignRulesEngine}
-              isTurnLocked={isTurnLocked}
-              onStartRolling={() => setIsRollingDice(true)}
-              onEndRolling={() => setIsRollingDice(false)}
-              onPersistActorStatus={async (actor, hp, mana) => {
-                if (
-                  actor.characterId !== character.id &&
-                  actor.id !== character.id &&
-                  actor.type !== "npc" &&
-                  !actor.npcId
-                )
-                  return;
-                const response = await fetch(
-                  `/api/campaigns/${character.campaignId}/actors/${actor.id}`,
-                  {
-                    method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      hitPointsCurrent: hp,
-                      ...(mana == null ? {} : { manaPointsCurrent: mana }),
-                      reason: "combate",
-                    }),
-                  },
-                );
-                if (!response.ok)
-                  setError("Estado atualizado em tempo real, mas a persistência falhou.");
-              }}
-            />
+            {inventorySubTab === "skill-tree" ? (
+              <CharacterSkillTreeTab
+                characterId={character.id}
+                characterLevel={character.level}
+                campaignId={character.campaignId}
+                refreshNonce={skillTreeRefreshNonce}
+                onCharacterUpdate={(updated) =>
+                  setCharacter((prev) => (prev ? { ...prev, ...updated } : prev))
+                }
+                onAvailablePointsChange={setAvailableSkillPoints}
+              />
+            ) : (
+              <>
+                {/* Widget de Moedas (Issue #35) */}
+                <CurrencyPouch
+                  characterId={character.id}
+                  coins={
+                    character.coins || { bronze: 0, prata: 0, ouro: 0, platina: 0, diamante: 0 }
+                  }
+                  onChange={handleCoinsChange}
+                  isLoading={isSavingCoins}
+                />
+
+                {/* Indicador de Peso Carregado */}
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-gray-800/50 bg-gray-900/40 text-xs">
+                  <span className="text-gray-500 font-semibold">⚖️ Peso:</span>
+                  <span className="text-amber-400 font-bold">{totalWeight.toFixed(1)} kg</span>
+                </div>
+
+                {/* Conteúdo da Ficha (Itens, Magias, Habilidades, Condições) */}
+                <CharacterContent
+                  characterId={character.id}
+                  characterClassId={character.classId}
+                  characterRaceId={character.raceId}
+                  characterLevel={character.level}
+                  characterActiveHeritages={character.activeHeritages ?? []}
+                  onCharacterUpdate={(updated) =>
+                    setCharacter((prev) => (prev ? { ...prev, ...updated } : prev))
+                  }
+                  characterAttributeModifiers={stats.modifiers}
+                  campaignId={character.campaignId}
+                  characterManaCurrent={character.manaPointsCurrent}
+                  characterManaMax={character.manaPointsMax}
+                  characterHpCurrent={character.hitPointsCurrent}
+                  characterHpMax={character.hitPointsMax}
+                  combatState={combatState}
+                  onCombatStateChange={handleCombatStateChange}
+                  onActorStatusChange={handleActorStatusChange}
+                  onActionResult={handleActionResult}
+                  combatants={combatState?.combatants ?? []}
+                  defaultType="items"
+                  allowedTypes={["items", "spells", "conditions"]}
+                  rulesEngine={campaignRulesEngine}
+                  isTurnLocked={isTurnLocked}
+                  onStartRolling={() => setIsRollingDice(true)}
+                  onEndRolling={() => setIsRollingDice(false)}
+                  onPersistActorStatus={async (actor, hp, mana) => {
+                    if (
+                      actor.characterId !== character.id &&
+                      actor.id !== character.id &&
+                      actor.type !== "npc" &&
+                      !actor.npcId
+                    )
+                      return;
+                    const response = await fetch(
+                      `/api/campaigns/${character.campaignId}/actors/${actor.id}`,
+                      {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          hitPointsCurrent: hp,
+                          ...(mana == null ? {} : { manaPointsCurrent: mana }),
+                          reason: "combate",
+                        }),
+                      },
+                    );
+                    if (!response.ok)
+                      setError("Estado atualizado em tempo real, mas a persistência falhou.");
+                  }}
+                />
+              </>
+            )}
           </div>
         )}
 
@@ -1589,7 +1713,20 @@ export function CharacterDetail() {
           {
             id: "inventory",
             label: "Inventário",
-            icon: <LmInventoryIcon className="h-6 w-6" />,
+            icon: (
+              <span className="relative inline-flex">
+                <LmInventoryIcon className="h-6 w-6" />
+                {availableSkillPoints > 0 && (
+                  <span
+                    data-testid="bottom-nav-skill-points-dot"
+                    title={`${availableSkillPoints} ponto(s) na Árvore de Habilidades`}
+                    className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-amber-500 px-0.5 text-[9px] font-extrabold leading-none text-slate-950 ring-1 ring-dominant-deep animate-pulse"
+                  >
+                    {availableSkillPoints}
+                  </span>
+                )}
+              </span>
+            ),
           },
           {
             id: "settings",

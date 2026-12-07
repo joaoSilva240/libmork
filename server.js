@@ -268,6 +268,19 @@ findAvailablePort(initialPort)
           io.to(`campaign:${payload.campaignId}`).emit("establishment-inventory-updated", payload);
         });
 
+        // Árvore de Habilidades de Classe (alocação, ativação, respec e pontos extras)
+        socket.on("skill-tree-updated", (payload) => {
+          if (!payload || !payload.campaignId) return;
+          io.to(`campaign:${payload.campaignId}`).emit("skill-tree-updated", {
+            campaignId: payload.campaignId,
+            characterId: payload.characterId ?? null,
+            action: payload.action ?? "updated",
+            summary: payload.summary ?? null,
+            bonusSkillPoints: payload.bonusSkillPoints,
+            log: payload.log ?? null,
+          });
+        });
+
         // Mudança de cena do escudo do mestre (Issue #86 — Fase 1)
         socket.on("scene-changed", (payload) => {
           if (!payload || !payload.campaignId) return;

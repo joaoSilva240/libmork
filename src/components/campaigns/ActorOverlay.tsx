@@ -7,9 +7,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Dices,
+  GitBranch,
   GripVertical,
   HeartPulse,
   Plus,
+  RotateCcw,
   Search,
   Sparkles,
   Star,
@@ -142,7 +144,8 @@ export function ActorOverlay({
   onChanged,
   combatState,
 }: ActorOverlayProps) {
-  const { updateActorStatus, rollDice, updateCombatState, requestDefenseReaction } = useSocket();
+  const { socket, updateActorStatus, rollDice, updateCombatState, requestDefenseReaction } =
+    useSocket();
   const isFallout = rulesEngine === "fallout_2d20" || actor.system === "fallout_2d20";
   // Sistema de regras da campanha: sem `rulesEngine` disponível, cai no Libmork.
   const gameSystem = getGameSystemForRulesEngine(rulesEngine);
@@ -180,6 +183,7 @@ export function ActorOverlay({
   const [conditionCarouselOffset, setConditionCarouselOffset] = useState(0);
   const [xpAmount, setXpAmount] = useState("25");
   const [xpReason, setXpReason] = useState("");
+  const [confirmRespec, setConfirmRespec] = useState(false);
 
   // Conteúdos da campanha e inventário do personagem
   const [managedContents, setManagedContents] = useState<ManagedContentItem[]>([]);
@@ -942,6 +946,85 @@ export function ActorOverlay({
     }
   };
 
+  const handleGrantSkillPoint = async () => {
+    if (actor.kind !== "character") return;
+    setError(null);
+    setSuccess(null);
+    setIsBusy(true);
+    try {
+      const response = await fetch(
+        `/api/campaigns/${campaignId}/roster/characters/${actor.id}/skill-tree`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ action: "grant_points", delta: 1 }),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        setError(data.error || "Erro ao conceder ponto de habilidade");
+        return;
+      }
+
+      setSuccess(`+1 ponto na Árvore de Habilidades concedido a ${actor.name}.`);
+      socket?.emit("skill-tree-updated", {
+        campaignId,
+        characterId: actor.id,
+        action: "grant_points",
+        bonusSkillPoints: data.data?.character?.bonusSkillPoints,
+        log: data.data?.log ?? null,
+      });
+      await onChanged();
+    } catch {
+      setError("Erro de conexão ao conceder ponto de habilidade.");
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleRespecSkillTree = async () => {
+    if (actor.kind !== "character") return;
+    if (!confirmRespec) {
+      setConfirmRespec(true);
+      return;
+    }
+
+    setError(null);
+    setSuccess(null);
+    setIsBusy(true);
+    try {
+      const response = await fetch(
+        `/api/campaigns/${campaignId}/roster/characters/${actor.id}/skill-tree`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ action: "respec" }),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        setError(data.error || "Erro ao resetar Árvore de Habilidades");
+        return;
+      }
+
+      setConfirmRespec(false);
+      setSuccess(`Respec completo aplicado à Árvore de Habilidades de ${actor.name}.`);
+      socket?.emit("skill-tree-updated", {
+        campaignId,
+        characterId: actor.id,
+        action: "respec",
+        log: data.data?.log ?? null,
+      });
+      await onChanged();
+    } catch {
+      setError("Erro de conexão ao resetar Árvore de Habilidades.");
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
   const appliedConditionIds = new Set(
     appliedConditions.map((condition) => condition.conditionId),
   );
@@ -1458,6 +1541,46 @@ export function ActorOverlay({
                   </button>
                 </div>
               </div>
+
+              {/* Árvore de Habilidades — Controles exclusivos do Mestre (+1 Ponto / Respec) */}
+              {actor.kind === "character" && !isFallout && (
+                <div className="border-t border-dominant-border pt-2.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-accent-hover">
+                      <GitBranch size={12} aria-hidden="true" />
+                      Árvore de Habilidades
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        data-testid="master-skill-tree-grant-point"
+                        disabled={isBusy}
+                        onClick={() => void handleGrantSkillPoint()}
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-500/50 bg-amber-950/50 px-2.5 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-900/60 disabled:opacity-50 cursor-pointer"
+                      >
+                        <Sparkles size={12} aria-hidden="true" />
+                        <span>+1 Ponto</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        data-testid="master-skill-tree-respec"
+                        disabled={isBusy}
+                        onClick={() => void handleRespecSkillTree()}
+                        onBlur={() => setConfirmRespec(false)}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors disabled:opacity-50 cursor-pointer ${
+                          confirmRespec
+                            ? "border-rose-500 bg-rose-700 text-white hover:bg-rose-600"
+                            : "border-rose-800/70 bg-rose-950/40 text-rose-300 hover:bg-rose-900/60"
+                        }`}
+                      >
+                        <RotateCcw size={12} aria-hidden="true" />
+                        <span>{confirmRespec ? "Confirmar Respec?" : "Respec Árvore"}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Condições em carrossel horizontal infinito de 2 linhas */}
               {actor.kind === "character" && conditionOptions.length > 0 && (

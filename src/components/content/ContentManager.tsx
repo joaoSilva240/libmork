@@ -436,6 +436,9 @@ export function extractItemDamageInfo(item: Record<string, unknown>): {
 
 export function ContentManager({ basePath, title }: ContentManagerProps) {
   const [activeType, setActiveType] = useState<ManagerContentType>("skills");
+  const [selectedSkillTreeClassId, setSelectedSkillTreeClassId] = useState<string | null>(null);
+  const campaignIdFromPath =
+    basePath.match(/^\/api\/campaigns\/([^/]+)\/content/)?.[1] ?? null;
   const classActionsRef = useRef<{
     openCreate: () => void;
     openCatalog: () => void;
@@ -1479,9 +1482,17 @@ export function ContentManager({ basePath, title }: ContentManagerProps) {
         <LibraryClasses
           onRegisterActions={(actions) => (classActionsRef.current = actions)}
           onNavigateToFeatures={() => setActiveType("class-features")}
+          onOpenSkillTree={(classId) => {
+            setSelectedSkillTreeClassId(classId);
+            setActiveType("class-features");
+          }}
         />
       ) : activeType === "class-features" ? (
-        <LibraryClassFeatures />
+        <LibraryClassFeatures
+          initialClassId={selectedSkillTreeClassId}
+          campaignId={campaignIdFromPath}
+          basePath={basePath}
+        />
       ) : activeType === "races" ? (
         <LibraryRaces onRegisterActions={(actions) => (raceActionsRef.current = actions)} />
       ) : activeType === "npcs" ? (

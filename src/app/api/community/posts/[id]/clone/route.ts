@@ -12,6 +12,7 @@ import {
   worlds,
 } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
+import { cloneSkillTreeSnapshotToClass } from "@/lib/server/skill-tree-service";
 import { isModified, sanitizePayload } from "../../../clone-utils";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -97,14 +98,21 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       }
 
       case "class": {
+        const { skillTree: skillTreeSnapshot, ...classFields } = finalPayload as Record<
+          string,
+          unknown
+        >;
         const [inserted] = await db
           .insert(rpgClasses)
           .values({
-            ...(finalPayload as any),
+            ...(classFields as any),
             id: undefined,
           })
           .returning();
         newEntityId = inserted.id;
+        if (skillTreeSnapshot) {
+          await cloneSkillTreeSnapshotToClass(inserted.id, skillTreeSnapshot);
+        }
         break;
       }
 

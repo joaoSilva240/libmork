@@ -10,6 +10,7 @@ import {
   users,
 } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
+import { exportClassSkillTreeSnapshot } from "@/lib/server/skill-tree-service";
 
 const contentTypes = ["spell", "item", "class", "npc", "world", "campaign"] as const;
 const postSchema = z.object({
@@ -132,9 +133,26 @@ export async function POST(request: NextRequest) {
         { error: "Dados inválidos", details: parsed.error.issues },
         { status: 400 },
       );
+    let enrichedPayload = parsed.data.payload;
+    if (
+      parsed.data.contentType === "class" &&
+      parsed.data.contentId &&
+      enrichedPayload &&
+      typeof enrichedPayload === "object" &&
+      !("skillTree" in (enrichedPayload as Record<string, unknown>))
+    ) {
+      const skillTreeSnapshot = await exportClassSkillTreeSnapshot(parsed.data.contentId);
+      if (skillTreeSnapshot) {
+        enrichedPayload = {
+          ...(enrichedPayload as Record<string, unknown>),
+          skillTree: skillTreeSnapshot,
+        };
+      }
+    }
+
     const [post] = await db
       .insert(communityPosts)
-      .values({ ...parsed.data, authorId: session.user.id })
+      .values({ ...parsed.data, payload: enrichedPayload, authorId: session.user.id })
       .returning();
     return NextResponse.json(post, { status: 201 });
   } catch (error) {

@@ -6,6 +6,34 @@ import type { AttributeMap } from "@/lib/engine/attributes";
 import type { MissingHabitant } from "@/lib/systems/missing/types";
 import type { EstablishmentOverride, WorldTimeOfDay } from "@/lib/worlds/worldTime";
 import type {
+  AbilityTemplateCategory,
+  AbilityTemplateDTO,
+  AggregatedSkillTreeEffects,
+  CharacterSkillAllocationDTO,
+  ClassSkillTreeDTO,
+  ComputedSkillNodeState,
+  DraftCommitValidationResult,
+  SkillActivationType,
+  SkillAttributeKey,
+  SkillNodeEffect,
+  SkillNodeType,
+  SkillNodeVisualState,
+  SkillPrerequisiteMode,
+  SkillResourceConfig,
+  SkillRestType,
+  SkillRollScope,
+  SkillStatKey,
+  SkillTreeBlueprint,
+  SkillTreeBlueprintEdge,
+  SkillTreeBlueprintNode,
+  SkillTreeEdgeDTO,
+  SkillTreeLayoutMode,
+  SkillTreeNodeDTO,
+  SkillTreePointsConfig,
+  SkillTreeStateSnapshot,
+  TreeIntegrityReport,
+} from "@/lib/skill-tree/types";
+import type {
   Attribute,
   ApprovalStatus,
   DeathStatus,
@@ -32,6 +60,32 @@ export type {
   Pf2eDegreeOfSuccess,
   Pf2eAttribute,
   Pf2eSave,
+  AbilityTemplateCategory,
+  AbilityTemplateDTO,
+  AggregatedSkillTreeEffects,
+  CharacterSkillAllocationDTO,
+  ClassSkillTreeDTO,
+  ComputedSkillNodeState,
+  DraftCommitValidationResult,
+  SkillActivationType,
+  SkillAttributeKey,
+  SkillNodeEffect,
+  SkillNodeType,
+  SkillNodeVisualState,
+  SkillPrerequisiteMode,
+  SkillResourceConfig,
+  SkillRestType,
+  SkillRollScope,
+  SkillStatKey,
+  SkillTreeBlueprint,
+  SkillTreeBlueprintEdge,
+  SkillTreeBlueprintNode,
+  SkillTreeEdgeDTO,
+  SkillTreeLayoutMode,
+  SkillTreeNodeDTO,
+  SkillTreePointsConfig,
+  SkillTreeStateSnapshot,
+  TreeIntegrityReport,
 };
 
 // =============================================================================
@@ -107,6 +161,7 @@ export type Character = {
   level: number;
   xp: number;
   block: number;
+  bonusSkillPoints?: number;
   deathStatus: DeathStatus;
   deathSuccesses: number;
   deathFailures: number;

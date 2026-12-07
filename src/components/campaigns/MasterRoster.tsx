@@ -90,6 +90,7 @@ export function MasterRoster({
   // Missing ignora a matriz; cena undefined/null = neutro (comportamento atual).
   const sceneMods = isMissing ? NEUTRAL_MODULES : modulesForScene(activeScene ?? null);
   const {
+    socket,
     isConnected,
     presenceList,
     joinCampaign,
@@ -265,10 +266,16 @@ export function MasterRoster({
       void handleRosterChanged();
     });
 
+    const handleSkillTreeUpdated = () => {
+      void handleRosterChanged();
+    };
+    socket?.on("skill-tree-updated", handleSkillTreeUpdated);
+
     return () => {
       unsubscribeStatus();
+      socket?.off("skill-tree-updated", handleSkillTreeUpdated);
     };
-  }, [campaignId, joinCampaign, subscribeActorStatus, handleRosterChanged]);
+  }, [campaignId, joinCampaign, subscribeActorStatus, handleRosterChanged, socket]);
 
   const checkActiveEncounter = useCallback(async () => {
     if (!selectedWorldId) {

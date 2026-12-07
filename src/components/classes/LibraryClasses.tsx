@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
+import { GitBranch } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { RpgClass, InitialItem, Proficiencies, ClassLevelBenefit } from "@/types";
 import { ATTRIBUTES } from "@/lib/utils/constants";
@@ -45,11 +46,13 @@ type LibraryClassesProps = {
     openPf2eCatalog?: () => void;
   }) => void;
   onNavigateToFeatures?: () => void;
+  onOpenSkillTree?: (classId: string) => void;
 };
 
 export function LibraryClasses({
   onRegisterActions,
   onNavigateToFeatures,
+  onOpenSkillTree,
 }: LibraryClassesProps = {}) {
   const [classes, setClasses] = useState<RpgClass[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -1242,14 +1245,29 @@ export function LibraryClasses({
 
                       {/* Botões de Ação do Card */}
                       <div className="mt-4 pt-3 border-t border-gray-800/80 flex items-center justify-between text-xs">
-                        <button
-                          type="button"
-                          onClick={() => openClassDetails(cls)}
-                          className="font-bold text-purple-400 hover:text-purple-300 flex items-center gap-1 transition"
-                        >
-                          <span>Ver / Editar</span>
-                          <span>→</span>
-                        </button>
+                        <div className="flex items-center gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => openClassDetails(cls)}
+                            className="font-bold text-purple-400 hover:text-purple-300 flex items-center gap-1 transition cursor-pointer"
+                          >
+                            <span>Ver / Editar</span>
+                            <span>→</span>
+                          </button>
+
+                          {onOpenSkillTree && (
+                            <button
+                              type="button"
+                              data-testid={`class-card-skill-tree-${cls.id}`}
+                              onClick={() => onOpenSkillTree(cls.id)}
+                              title={`Abrir Estúdio de Árvore de ${cls.name}`}
+                              className="inline-flex items-center gap-1 rounded-md border border-purple-700/60 bg-purple-950/60 px-2 py-0.5 text-[11px] font-bold text-purple-200 hover:bg-purple-900/70 transition cursor-pointer"
+                            >
+                              <GitBranch size={12} aria-hidden="true" />
+                              <span>Árvore</span>
+                            </button>
+                          )}
+                        </div>
 
                         <div className="flex items-center gap-2.5">
                           <button

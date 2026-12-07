@@ -156,6 +156,7 @@ export const characters = pgTable(
     level: integer("level").notNull().default(1),
     xp: integer("xp").notNull().default(0),
     block: integer("block").notNull().default(0),
+    bonusSkillPoints: integer("bonus_skill_points").notNull().default(0),
     deathStatus: varchar("death_status", { length: 20 }).notNull().default("alive"),
     deathSuccesses: integer("death_successes").notNull().default(0),
     deathFailures: integer("death_failures").notNull().default(0),
@@ -1815,3 +1816,219 @@ export const playerNotifications = pgTable(
   },
   (table) => [index("idx_player_notifications_user_created").on(table.userId, table.createdAt)],
 );
+
+// =============================================================================
+// ÁRVORE DE HABILIDADES DE CLASSE (Skill Tree Interativa)
+// =============================================================================
+
+/**
+ * CLASS_SKILL_TREES — Definição de Árvore de Habilidades por Classe.
+ * campaignId = null indica árvore global da Biblioteca do Mestre;
+ * campaignId preenchido permite override/variação específica de campanha.
+ */
+export const classSkillTrees = pgTable(
+  "class_skill_trees",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    classId: uuid("class_id")
+      .notNull()
+      .references(() => rpgClasses.id, { onDelete: "cascade" }),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 150 }).notNull(),
+    description: text("description"),
+    layoutMode: varchar("layout_mode", { length: 20 }).notNull().default("radial"),
+    pointsPerLevel: integer("points_per_level").notNull().default(1),
+    pointsByLevel: jsonb("points_by_level").$type<Record<string, number> | null>(),
+    isPublished: boolean("is_published").notNull().default(true),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_skill_trees_class").on(table.classId),
+    index("idx_skill_trees_campaign").on(table.campaignId),
+  ],
+);
+
+/**
+ * ABILITY_TEMPLATES — Catálogo reutilizável de Habilidades e Efeitos da Biblioteca do Mestre.
+ */
+export const abilityTemplates = pgTable(
+  "ability_templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 120 }).notNull(),
+    description: text("description"),
+    icon: varchar("icon", { length: 60 }).notNull().default("Sparkles"),
+    category: varchar("category", { length: 30 }).notNull().default("offensive"),
+    activationType: varchar("activation_type", { length: 20 }).notNull().default("passive"),
+    resourceConfig: jsonb("resource_config").notNull().default({}),
+    effects: jsonb("effects").notNull().default([]),
+    tags: jsonb("tags").notNull().default([]),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index("idx_ability_templates_campaign").on(table.campaignId)],
+);
+
+/**
+ * SKILL_TREE_NODES — Nós individuais da árvore (root, minor, notable, keystone).
+ */
+export const skillTreeNodes = pgTable(
+  "skill_tree_nodes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    treeId: uuid("tree_id")
+      .notNull()
+      .references(() => classSkillTrees.id, { onDelete: "cascade" }),
+    templateId: uuid("template_id").references(() => abilityTemplates.id, { onDelete: "set null" }),
+    slug: varchar("slug", { length: 100 }).notNull(),
+    name: varchar("name", { length: 120 }).notNull(),
+    description: text("description"),
+    icon: varchar("icon", { length: 60 }).notNull().default("Sparkles"),
+    nodeType: varchar("node_type", { length: 20 }).notNull().default("minor"),
+    branchName: varchar("branch_name", { length: 80 }),
+    branchColor: varchar("branch_color", { length: 30 }).notNull().default("#8b5cf6"),
+    x: real("x").notNull().default(0),
+    y: real("y").notNull().default(0),
+    tier: integer("tier").notNull().default(1),
+    minLevel: integer("min_level").notNull().default(1),
+    pointCost: integer("point_cost").notNull().default(1),
+    maxRank: integer("max_rank").notNull().default(1),
+    exclusiveGroup: varchar("exclusive_group", { length: 80 }),
+    prerequisiteMode: varchar("prerequisite_mode", { length: 10 }).notNull().default("any"),
+    activationType: varchar("activation_type", { length: 20 }).notNull().default("passive"),
+    resourceConfig: jsonb("resource_config").notNull().default({}),
+    effects: jsonb("effects").notNull().default([]),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_skill_tree_nodes_tree").on(table.treeId),
+    uniqueIndex("idx_skill_tree_nodes_tree_slug").on(table.treeId, table.slug),
+  ],
+);
+
+/**
+ * SKILL_TREE_EDGES — Conexões dirigidas de pré-requisito entre nós da árvore.
+ */
+export const skillTreeEdges = pgTable(
+  "skill_tree_edges",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    treeId: uuid("tree_id")
+      .notNull()
+      .references(() => classSkillTrees.id, { onDelete: "cascade" }),
+    sourceNodeId: uuid("source_node_id")
+      .notNull()
+      .references(() => skillTreeNodes.id, { onDelete: "cascade" }),
+    targetNodeId: uuid("target_node_id")
+      .notNull()
+      .references(() => skillTreeNodes.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_skill_tree_edges_tree").on(table.treeId),
+    uniqueIndex("idx_skill_tree_edges_unique").on(
+      table.treeId,
+      table.sourceNodeId,
+      table.targetNodeId,
+    ),
+  ],
+);
+
+/**
+ * CHARACTER_SKILL_NODES — Alocações confirmadas de nós na árvore do personagem.
+ */
+export const characterSkillNodes = pgTable(
+  "character_skill_nodes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    characterId: uuid("character_id")
+      .notNull()
+      .references(() => characters.id, { onDelete: "cascade" }),
+    treeId: uuid("tree_id")
+      .notNull()
+      .references(() => classSkillTrees.id, { onDelete: "cascade" }),
+    nodeId: uuid("node_id")
+      .notNull()
+      .references(() => skillTreeNodes.id, { onDelete: "cascade" }),
+    rank: integer("rank").notNull().default(1),
+    unlockedAtLevel: integer("unlocked_at_level").notNull().default(1),
+    lockedPermanent: boolean("locked_permanent").notNull().default(true),
+    unlockedAt: timestamp("unlocked_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_char_skill_nodes_char").on(table.characterId),
+    uniqueIndex("idx_char_skill_nodes_unique").on(table.characterId, table.nodeId),
+  ],
+);
+
+// Relações da Árvore de Habilidades
+export const classSkillTreesRelations = relations(classSkillTrees, ({ one, many }) => ({
+  rpgClass: one(rpgClasses, {
+    fields: [classSkillTrees.classId],
+    references: [rpgClasses.id],
+  }),
+  campaign: one(campaigns, {
+    fields: [classSkillTrees.campaignId],
+    references: [campaigns.id],
+  }),
+  nodes: many(skillTreeNodes),
+  edges: many(skillTreeEdges),
+  allocations: many(characterSkillNodes),
+}));
+
+export const abilityTemplatesRelations = relations(abilityTemplates, ({ one, many }) => ({
+  campaign: one(campaigns, {
+    fields: [abilityTemplates.campaignId],
+    references: [campaigns.id],
+  }),
+  nodes: many(skillTreeNodes),
+}));
+
+export const skillTreeNodesRelations = relations(skillTreeNodes, ({ one, many }) => ({
+  tree: one(classSkillTrees, {
+    fields: [skillTreeNodes.treeId],
+    references: [classSkillTrees.id],
+  }),
+  template: one(abilityTemplates, {
+    fields: [skillTreeNodes.templateId],
+    references: [abilityTemplates.id],
+  }),
+  outgoingEdges: many(skillTreeEdges, { relationName: "skillTreeEdgeSource" }),
+  incomingEdges: many(skillTreeEdges, { relationName: "skillTreeEdgeTarget" }),
+  characterAllocations: many(characterSkillNodes),
+}));
+
+export const skillTreeEdgesRelations = relations(skillTreeEdges, ({ one }) => ({
+  tree: one(classSkillTrees, {
+    fields: [skillTreeEdges.treeId],
+    references: [classSkillTrees.id],
+  }),
+  sourceNode: one(skillTreeNodes, {
+    fields: [skillTreeEdges.sourceNodeId],
+    references: [skillTreeNodes.id],
+    relationName: "skillTreeEdgeSource",
+  }),
+  targetNode: one(skillTreeNodes, {
+    fields: [skillTreeEdges.targetNodeId],
+    references: [skillTreeNodes.id],
+    relationName: "skillTreeEdgeTarget",
+  }),
+}));
+
+export const characterSkillNodesRelations = relations(characterSkillNodes, ({ one }) => ({
+  character: one(characters, {
+    fields: [characterSkillNodes.characterId],
+    references: [characters.id],
+  }),
+  tree: one(classSkillTrees, {
+    fields: [characterSkillNodes.treeId],
+    references: [classSkillTrees.id],
+  }),
+  node: one(skillTreeNodes, {
+    fields: [characterSkillNodes.nodeId],
+    references: [skillTreeNodes.id],
+  }),
+}));

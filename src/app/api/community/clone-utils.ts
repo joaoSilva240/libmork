@@ -24,7 +24,7 @@ export const CONTENT_ALLOWLIST: Record<string, readonly string[]> = {
     "imageUrl",
     "iconUrl",
   ],
-  class: ["name", "description", "initialItems", "proficiencies", "imageUrl"],
+  class: ["name", "description", "initialItems", "proficiencies", "imageUrl", "skillTree"],
   npc: ["name", "description", "race", "role", "personality", "secrets", "imageUrl", "tokenUrl"],
   world: ["name", "description", "theme", "lore", "imageUrl", "mapUrl"],
 };
