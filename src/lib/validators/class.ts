@@ -3,6 +3,7 @@
 // =============================================================================
 
 import { z } from "zod";
+import { skillNodeEffectSchema } from "./skill-tree";
 
 /**
  * Item inicial da classe (schema JSONB initial_items).
@@ -26,55 +27,51 @@ const proficienciesSchema = z.object({
   tools: z.array(z.string()).optional(),
 });
 
+const grantedItemBenefitSchema = z.object({
+  item_id: z.string().uuid().nullable().optional(),
+  name: z.string().min(1, "Nome do item é obrigatório").max(160),
+  quantity: z.number().int().min(1).default(1),
+  description: z.string().max(1000).optional(),
+  hitRoll: z.string().max(200).optional().nullable(),
+  damageRoll: z.string().max(200).optional().nullable(),
+});
+
+const classLevelBenefitObjectSchema = z.object({
+  attribute_bonuses: z
+    .object({
+      forca: z.number().int().optional(),
+      destreza: z.number().int().optional(),
+      vigor: z.number().int().optional(),
+      inteligencia: z.number().int().optional(),
+      empatia: z.number().int().optional(),
+      sorte: z.number().int().optional(),
+    })
+    .optional(),
+  hp_bonus: z.number().int().optional(),
+  mana_bonus: z.number().int().optional(),
+  armor_class_bonus: z.number().int().optional(),
+  block_bonus: z.number().int().optional(),
+  speed_bonus: z.number().int().optional(),
+  skills_granted: z.array(z.string()).optional(),
+  spells_granted: z.array(z.string()).optional(),
+  items_granted: z.array(grantedItemBenefitSchema).optional(),
+  structured_effects: z.array(skillNodeEffectSchema).optional(),
+  extra_trained_skills: z.number().int().optional(),
+  advantages: z.array(z.string()).optional(),
+  description: z.string().max(5000).optional(),
+});
+
 /**
  * Benefícios por nível da classe (schema JSONB benefits, D-21).
  */
 export const createClassBenefitSchema = z.object({
   level: z.number().int().min(1).max(20),
-  benefits: z
-    .object({
-      attribute_bonuses: z
-        .object({
-          forca: z.number().int().optional(),
-          destreza: z.number().int().optional(),
-          vigor: z.number().int().optional(),
-          inteligencia: z.number().int().optional(),
-          empatia: z.number().int().optional(),
-        })
-        .optional(),
-      hp_bonus: z.number().int().optional(),
-      mana_bonus: z.number().int().optional(),
-      skills_granted: z.array(z.string()).optional(),
-      spells_granted: z.array(z.string()).optional(),
-      extra_trained_skills: z.number().int().optional(),
-      advantages: z.array(z.string()).optional(),
-      description: z.string().max(5000).optional(),
-    })
-    .default({}),
+  benefits: classLevelBenefitObjectSchema.default({}),
 });
 
 export const updateClassBenefitSchema = z.object({
   level: z.number().int().min(1).max(20).optional(),
-  benefits: z
-    .object({
-      attribute_bonuses: z
-        .object({
-          forca: z.number().int().optional(),
-          destreza: z.number().int().optional(),
-          vigor: z.number().int().optional(),
-          inteligencia: z.number().int().optional(),
-          empatia: z.number().int().optional(),
-        })
-        .optional(),
-      hp_bonus: z.number().int().optional(),
-      mana_bonus: z.number().int().optional(),
-      skills_granted: z.array(z.string()).optional(),
-      spells_granted: z.array(z.string()).optional(),
-      extra_trained_skills: z.number().int().optional(),
-      advantages: z.array(z.string()).optional(),
-      description: z.string().max(5000).optional(),
-    })
-    .optional(),
+  benefits: classLevelBenefitObjectSchema.optional(),
 });
 
 /**

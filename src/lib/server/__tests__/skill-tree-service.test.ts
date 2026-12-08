@@ -5,6 +5,8 @@ import {
   replaceClassSkillTree,
   SkillTreeServiceError,
 } from "../skill-tree-service";
+import { computeReconciledDerivedStats } from "../character-reconciler";
+import { getDerivedStats } from "@/lib/engine/attributes";
 import { computeSkillTreeEffects, validateDraftCommit } from "@/lib/skill-tree/engine";
 import type { SkillTreeEdgeDTO, SkillTreeNodeDTO } from "@/lib/skill-tree/types";
 
@@ -256,5 +258,123 @@ describe("skill-tree-service — Deltas Mecânicos, Respec e Validação de Cicl
         edges: [],
       }),
     ).rejects.toBeInstanceOf(SkillTreeServiceError);
+  });
+});
+
+describe("character-reconciler — Reconciliador Único de Stats Derivados", () => {
+  it("combina Raça + Herança + Árvore de Habilidades e preserva todos os bônus no Level Up e na troca de Herança", () => {
+    const attrs = {
+      forca: 12,
+      destreza: 10,
+      vigor: 12,
+      inteligencia: 14,
+      empatia: 10,
+      sorte: 8,
+    };
+
+    const baseLvl1 = getDerivedStats(attrs, 1);
+    const treeEffects = createEmptyAggregatedEffects();
+    treeEffects.statBonuses.hp_max = 6;
+    treeEffects.statBonuses.mana_max = 4;
+    treeEffects.statBonuses.block = 2;
+
+    // 1. Nível 1 com Herança (+4 HP) + Árvore (+6 HP, +4 Mana, +2 Bloqueio)
+    const atLevel1 = computeReconciledDerivedStats({
+      attributes: attrs,
+      level: 1,
+      heritageHpBonus: 4,
+      skillTreeEffects: treeEffects,
+      currentHp: baseLvl1.hitPointsMax,
+      currentMana: baseLvl1.manaPointsMax,
+      currentHpMax: baseLvl1.hitPointsMax,
+      currentManaMax: baseLvl1.manaPointsMax,
+      deathStatus: "alive",
+    });
+
+    expect(atLevel1.hitPointsMax).toBe(baseLvl1.hitPointsMax + 4 + 6);
+    expect(atLevel1.hitPointsCurrent).toBe(baseLvl1.hitPointsMax + 10);
+    expect(atLevel1.manaPointsMax).toBe(baseLvl1.manaPointsMax + 4);
+    expect(atLevel1.block).toBe(baseLvl1.block + 2);
+
+    // 2. Level Up (Nv 1 -> Nv 5) mantém integralmente Herança (+4) + Árvore (+6 HP, +4 Mana, +2 Bloqueio)
+    const baseLvl5 = getDerivedStats(attrs, 5);
+    const atLevel5 = computeReconciledDerivedStats({
+      attributes: attrs,
+      level: 5,
+      heritageHpBonus: 4,
+      skillTreeEffects: treeEffects,
+      currentHp: atLevel1.hitPointsCurrent,
+      currentMana: atLevel1.manaPointsCurrent,
+      currentHpMax: atLevel1.hitPointsMax,
+      currentManaMax: atLevel1.manaPointsMax,
+      deathStatus: "alive",
+    });
+
+    expect(atLevel5.hitPointsMax).toBe(baseLvl5.hitPointsMax + 4 + 6);
+    expect(atLevel5.manaPointsMax).toBe(baseLvl5.manaPointsMax + 4);
+    expect(atLevel5.block).toBe(baseLvl5.block + 2);
+
+    // 3. Troca de Herança (+4 HP -> +8 HP) preserva bônus da Árvore intactos
+    const afterHeritageSwap = computeReconciledDerivedStats({
+      attributes: attrs,
+      level: 5,
+      heritageHpBonus: 8,
+      skillTreeEffects: treeEffects,
+      currentHp: atLevel5.hitPointsCurrent,
+      currentMana: atLevel5.manaPointsCurrent,
+      currentHpMax: atLevel5.hitPointsMax,
+      currentManaMax: atLevel5.manaPointsMax,
+      deathStatus: "alive",
+    });
+
+    expect(afterHeritageSwap.hitPointsMax).toBe(baseLvl5.hitPointsMax + 8 + 6);
+    expect(afterHeritageSwap.manaPointsMax).toBe(baseLvl5.manaPointsMax + 4);
+    expect(afterHeritageSwap.block).toBe(baseLvl5.block + 2);
+
+    // 4. Respec (remove bônus da Árvore) volta exatamente para Base(Nv 5) + Herança (+8)
+    const afterRespec = computeReconciledDerivedStats({
+      attributes: attrs,
+      level: 5,
+      heritageHpBonus: 8,
+      skillTreeEffects: createEmptyAggregatedEffects(),
+      currentHp: afterHeritageSwap.hitPointsCurrent,
+      currentMana: afterHeritageSwap.manaPointsCurrent,
+      currentHpMax: afterHeritageSwap.hitPointsMax,
+      currentManaMax: afterHeritageSwap.manaPointsMax,
+      deathStatus: "alive",
+    });
+
+    expect(afterRespec.hitPointsMax).toBe(baseLvl5.hitPointsMax + 8);
+    expect(afterRespec.hitPointsCurrent).toBeLessThanOrEqual(afterRespec.hitPointsMax);
+    expect(afterRespec.manaPointsMax).toBe(baseLvl5.manaPointsMax);
+    expect(afterRespec.block).toBe(baseLvl5.block);
+  });
+
+  it("nunca ressuscita personagem morto durante reconciliação", () => {
+    const attrs = {
+      forca: 10,
+      destreza: 10,
+      vigor: 10,
+      inteligencia: 10,
+      empatia: 10,
+      sorte: 10,
+    };
+    const treeEffects = createEmptyAggregatedEffects();
+    treeEffects.statBonuses.hp_max = 10;
+
+    const reconciled = computeReconciledDerivedStats({
+      attributes: attrs,
+      level: 3,
+      heritageHpBonus: 2,
+      skillTreeEffects: treeEffects,
+      currentHp: 0,
+      currentMana: 0,
+      currentHpMax: 20,
+      currentManaMax: 10,
+      deathStatus: "dead",
+    });
+
+    expect(reconciled.hitPointsCurrent).toBe(0);
+    expect(reconciled.hitPointsMax).toBeGreaterThan(20);
   });
 });

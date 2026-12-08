@@ -110,13 +110,28 @@ export type Proficiencies = {
   tools?: string[];
 };
 
+/** Item concedido via benefício de nível da classe */
+export type ClassBenefitGrantedItem = {
+  item_id?: string | null;
+  name: string;
+  quantity?: number;
+  description?: string;
+  hitRoll?: string | null;
+  damageRoll?: string | null;
+};
+
 /** Schema para CLASS_LEVEL_BENEFIT.benefits */
 export type ClassLevelBenefit = {
   attribute_bonuses?: Partial<AttributeMap>;
   hp_bonus?: number;
   mana_bonus?: number;
+  armor_class_bonus?: number;
+  block_bonus?: number;
+  speed_bonus?: number;
   skills_granted?: string[];
   spells_granted?: string[];
+  items_granted?: ClassBenefitGrantedItem[];
+  structured_effects?: SkillNodeEffect[];
   extra_trained_skills?: number;
   advantages?: string[];
   description?: string;

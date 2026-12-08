@@ -26,6 +26,18 @@ import {
 } from "@/lib/engine/attributes";
 import { eq, sql } from "drizzle-orm";
 import { logger } from "@/lib/logger";
+import { computeSkillTreeEffects } from "@/lib/skill-tree/engine";
+import {
+  applySkillTreeAttributeDelta,
+  createEmptyAggregatedEffects,
+  getOrCreateClassSkillTree,
+  loadCharacterAllocations,
+} from "@/lib/server/skill-tree-service";
+import {
+  ensureRootSkillNodeAllocated,
+  reconcileCharacterDerivedStats,
+  syncCharacterSkillGrants,
+} from "@/lib/server/character-reconciler";
 
 /**
  * GET /api/characters
@@ -173,6 +185,8 @@ export async function POST(request: NextRequest) {
       heritageBonuses.hitPointsBonus,
     );
 
+    const classTree = classId ? await getOrCreateClassSkillTree(classId, campaignId ?? null) : null;
+
     const newCharacter = await db.transaction(async (tx) => {
       const [created] = await tx
         .insert(characters)
@@ -299,6 +313,26 @@ export async function POST(request: NextRequest) {
                 })
                 .onConflictDoNothing();
             }
+          }
+        }
+      }
+
+      // Nó Raiz gratuito da Árvore de Habilidades (Nv 1) + Grants + Reconciliação de Stats
+      if (classTree) {
+        await ensureRootSkillNodeAllocated(tx, created.id, classTree, 1);
+        const rootAllocations = await loadCharacterAllocations(tx, created.id, classTree.id);
+        if (rootAllocations.length > 0) {
+          const rootEffects = computeSkillTreeEffects(classTree.nodes, rootAllocations);
+          await applySkillTreeAttributeDelta(
+            tx,
+            created.id,
+            createEmptyAggregatedEffects(),
+            rootEffects,
+          );
+          await syncCharacterSkillGrants(tx, created.id, classTree, rootAllocations);
+          const reconciled = await reconcileCharacterDerivedStats(tx, created.id);
+          if (reconciled) {
+            return reconciled;
           }
         }
       }

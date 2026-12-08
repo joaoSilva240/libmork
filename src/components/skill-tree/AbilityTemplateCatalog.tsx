@@ -72,6 +72,9 @@ export function AbilityTemplateCatalog({
   const [usesPerRest, setUsesPerRest] = useState("");
   const [restType, setRestType] = useState<SkillRestType>("short");
   const [rollExpression, setRollExpression] = useState("");
+  const [attackExpression, setAttackExpression] = useState("");
+  const [damageExpression, setDamageExpression] = useState("");
+  const [damageType, setDamageType] = useState("");
   const [tagsText, setTagsText] = useState("");
   const [effects, setEffects] = useState<SkillNodeEffect[]>([]);
   const [isSaving, setIsSaving] = useState(false);
@@ -111,6 +114,9 @@ export function AbilityTemplateCatalog({
     setUsesPerRest("");
     setRestType("short");
     setRollExpression("");
+    setAttackExpression("");
+    setDamageExpression("");
+    setDamageType("");
     setTagsText("");
     setEffects([]);
     setShowModal(true);
@@ -130,6 +136,9 @@ export function AbilityTemplateCatalog({
     );
     setRestType(tpl.resourceConfig?.restType ?? "short");
     setRollExpression(tpl.resourceConfig?.rollExpression ?? "");
+    setAttackExpression(tpl.resourceConfig?.attackExpression ?? "");
+    setDamageExpression(tpl.resourceConfig?.damageExpression ?? "");
+    setDamageType(tpl.resourceConfig?.damageType ?? "");
     setTagsText((tpl.tags ?? []).join(", "));
     setEffects(Array.isArray(tpl.effects) ? tpl.effects : []);
     setShowModal(true);
@@ -150,6 +159,9 @@ export function AbilityTemplateCatalog({
             usesPerRest: usesPerRest.trim() ? Math.max(1, Number(usesPerRest) || 1) : undefined,
             restType,
             rollExpression: rollExpression.trim() || undefined,
+            attackExpression: attackExpression.trim() || undefined,
+            damageExpression: damageExpression.trim() || undefined,
+            damageType: damageType.trim() || undefined,
           };
 
     const tags = tagsText
@@ -546,12 +558,52 @@ export function AbilityTemplateCatalog({
                       ))}
                     </select>
                   </div>
-                  <div className="col-span-2">
+                  <div>
                     <label className="mb-0.5 block text-[10px] text-secondary-muted">
-                      Expressão de Rolagem (opcional)
+                      Expressão de Ataque
                     </label>
                     <input
                       type="text"
+                      aria-label="Expressão de ataque"
+                      placeholder="Ex: 1d20+@forca"
+                      value={attackExpression}
+                      onChange={(e) => setAttackExpression(e.target.value)}
+                      className="w-full rounded border border-secondary-border bg-dominant-deep px-2 py-1 text-secondary-pure"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-0.5 block text-[10px] text-secondary-muted">
+                      Expressão de Dano
+                    </label>
+                    <input
+                      type="text"
+                      aria-label="Expressão de dano"
+                      placeholder="Ex: 2d6+@forca"
+                      value={damageExpression}
+                      onChange={(e) => setDamageExpression(e.target.value)}
+                      className="w-full rounded border border-secondary-border bg-dominant-deep px-2 py-1 text-secondary-pure"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-0.5 block text-[10px] text-secondary-muted">
+                      Tipo de Dano
+                    </label>
+                    <input
+                      type="text"
+                      aria-label="Tipo de dano"
+                      placeholder="Ex: cortante, fogo, arcano"
+                      value={damageType}
+                      onChange={(e) => setDamageType(e.target.value)}
+                      className="w-full rounded border border-secondary-border bg-dominant-deep px-2 py-1 text-secondary-pure"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-0.5 block text-[10px] text-secondary-muted">
+                      Rolagem Extra (opcional)
+                    </label>
+                    <input
+                      type="text"
+                      aria-label="Expressão de rolagem"
                       placeholder="Ex: +2d6"
                       value={rollExpression}
                       onChange={(e) => setRollExpression(e.target.value)}

@@ -25,6 +25,11 @@ import {
   toFalloutRosterConditions,
 } from "@/lib/systems/fallout/conditions";
 import { eq, inArray, and } from "drizzle-orm";
+import { isConditionImmune } from "@/lib/skill-tree/catalog-resolver";
+import {
+  getCharacterConditionImmunities,
+  reconcileCharacterDerivedStats,
+} from "@/lib/server/character-reconciler";
 
 type LogInput = {
   actorType: "character" | "npc" | "system";
@@ -45,6 +50,7 @@ export type ActorUpdateInput = {
   level?: number;
   conditionsAdd?: string[];
   conditionsRemove?: string[];
+  ignoreImmunities?: boolean;
   reason?: string;
 };
 
@@ -116,6 +122,8 @@ export async function applyCharacterUpdate(
   if (!membership) return { error: "Personagem não pertence à campanha" as const };
 
   const logs: unknown[] = [];
+  const blockedByImmunity: string[] = [];
+  let levelChanged = false;
 
   const setFields: Record<string, unknown> = {};
   const next = {
@@ -220,6 +228,7 @@ export async function applyCharacterUpdate(
       }),
     );
     if (leveledUp) {
+      levelChanged = true;
       logs.push(
         await writeLog(campaignId, userId, {
           actorType: "character",
@@ -238,6 +247,9 @@ export async function applyCharacterUpdate(
     const from = next.level;
     next.level = input.level;
     setFields.level = input.level;
+    if (input.level !== from) {
+      levelChanged = true;
+    }
     logs.push(
       await writeLog(campaignId, userId, {
         actorType: "character",
@@ -266,24 +278,53 @@ export async function applyCharacterUpdate(
     const toAdd = input.conditionsAdd.filter((id) => !existingIds.has(id));
 
     if (toAdd.length) {
-      await db
-        .insert(characterConditions)
-        .values(toAdd.map((conditionId) => ({ characterId, conditionId })));
-
       const conditionRows = await db.select().from(conditions).where(inArray(conditions.id, toAdd));
+      const immunities = input.ignoreImmunities
+        ? []
+        : await getCharacterConditionImmunities(db, characterId);
 
+      const allowedRows: typeof conditionRows = [];
       for (const condition of conditionRows) {
-        logs.push(
-          await writeLog(campaignId, userId, {
-            actorType: "character",
-            actorId: characterId,
-            actorName: character.name,
-            actorImageUrl: character.imageUrl,
-            action: "condition_add",
-            description: `Condição "${condition.name}" aplicada em ${character.name}`,
-            payload: { conditionId: condition.id, conditionName: condition.name },
-          }),
-        );
+        if (isConditionImmune(condition.name, immunities)) {
+          blockedByImmunity.push(condition.name);
+          logs.push(
+            await writeLog(campaignId, userId, {
+              actorType: "character",
+              actorId: characterId,
+              actorName: character.name,
+              actorImageUrl: character.imageUrl,
+              action: "condition_immune",
+              description: `${character.name} resistiu à condição "${condition.name}" por imunidade da Árvore de Habilidades.`,
+              payload: {
+                conditionId: condition.id,
+                conditionName: condition.name,
+                blockedByImmunity: true,
+              },
+            }),
+          );
+        } else {
+          allowedRows.push(condition);
+        }
+      }
+
+      if (allowedRows.length) {
+        await db
+          .insert(characterConditions)
+          .values(allowedRows.map((c) => ({ characterId, conditionId: c.id })));
+
+        for (const condition of allowedRows) {
+          logs.push(
+            await writeLog(campaignId, userId, {
+              actorType: "character",
+              actorId: characterId,
+              actorName: character.name,
+              actorImageUrl: character.imageUrl,
+              action: "condition_add",
+              description: `Condição "${condition.name}" aplicada em ${character.name}`,
+              payload: { conditionId: condition.id, conditionName: condition.name },
+            }),
+          );
+        }
       }
     }
   }
@@ -323,6 +364,10 @@ export async function applyCharacterUpdate(
     await db.update(characters).set(setFields).where(eq(characters.id, characterId));
   }
 
+  if (levelChanged) {
+    await reconcileCharacterDerivedStats(db, characterId, { overrideLevel: next.level });
+  }
+
   if (input.xpDelta && input.xpDelta > 0)
     await notifyCharacterXp(character.ownerId, characterId, character.name, input.xpDelta);
 
@@ -332,7 +377,7 @@ export async function applyCharacterUpdate(
     .where(eq(characters.id, characterId))
     .limit(1);
 
-  return { data: refreshed, logs };
+  return { data: refreshed, logs, blockedByImmunity };
 }
 
 /**
@@ -562,6 +607,8 @@ export async function applyNpcUpdate(
   }
 
   const logs: unknown[] = [];
+  const blockedByImmunity: string[] = [];
+  let levelChanged = false;
 
   const setFields: Record<string, unknown> = {};
   const next = {

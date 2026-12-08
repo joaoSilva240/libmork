@@ -22,6 +22,8 @@ import {
 } from "@/lib/db/content-registry";
 import { eq, and, isNull, or, inArray } from "drizzle-orm";
 import { logger } from "@/lib/logger";
+import { isConditionImmune } from "@/lib/skill-tree/catalog-resolver";
+import { getCharacterConditionImmunities } from "@/lib/server/character-reconciler";
 
 type RouteContext = { params: Promise<{ id: string; type: string }> };
 
@@ -260,6 +262,26 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         { success: false, error: "Conteúdo já vinculado à ficha" },
         { status: 409 },
       );
+    }
+
+    // Verifica imunidades a condições concedidas pela Árvore de Habilidades (PT-BR ↔ EN)
+    if (parsed.data === "conditions") {
+      const conditionName =
+        typeof (content as { name?: unknown }).name === "string"
+          ? (content as { name: string }).name
+          : "";
+      if (conditionName) {
+        const immunities = await getCharacterConditionImmunities(db, id);
+        if (isConditionImmune(conditionName, immunities)) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: `Personagem é imune à condição "${conditionName}" pela Árvore de Habilidades.`,
+            },
+            { status: 400 },
+          );
+        }
+      }
     }
 
     const junctionValues = buildJunctionValues(

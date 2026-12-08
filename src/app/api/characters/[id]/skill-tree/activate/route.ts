@@ -14,6 +14,12 @@ import {
 } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
+import {
+  getModifier,
+  normalizeAttributeMap,
+  type AttributeMap,
+} from "@/lib/engine/attributes";
+import { rollExpression } from "@/lib/engine/dice";
 import type { SkillResourceConfig } from "@/lib/skill-tree/types";
 import { activateSkillNodeSchema } from "@/lib/validators/skill-tree";
 
@@ -94,6 +100,23 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
 
     const resourceConfig = (node.resourceConfig as SkillResourceConfig) ?? {};
     const manaCost = Math.max(0, Math.floor(resourceConfig.manaCost ?? 0));
+    const usesPerRest = Math.max(0, Math.floor(resourceConfig.usesPerRest ?? 0));
+
+    if (usesPerRest > 0) {
+      const currentUses =
+        allocation?.usesRemaining !== null && allocation?.usesRemaining !== undefined
+          ? allocation.usesRemaining
+          : usesPerRest;
+      if (currentUses <= 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Sem usos restantes para "${node.name}" — faça um descanso para recarregar.`,
+          },
+          { status: 400 },
+        );
+      }
+    }
 
     if (manaCost > 0 && character.manaPointsCurrent < manaCost) {
       return NextResponse.json(
@@ -106,6 +129,48 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     }
 
     const nextMana = Math.max(0, character.manaPointsCurrent - manaCost);
+    const nextUsesRemaining =
+      usesPerRest > 0
+        ? Math.max(
+            0,
+            (allocation?.usesRemaining !== null && allocation?.usesRemaining !== undefined
+              ? allocation.usesRemaining
+              : usesPerRest) - 1,
+          )
+        : null;
+
+    // Executa rolagens de ataque/dano/expressão com modificadores do personagem
+    const normalizedAttrs = normalizeAttributeMap((character.attributes as AttributeMap) ?? {});
+    const modifiers: Record<string, number> = {
+      forca: getModifier(normalizedAttrs.forca),
+      destreza: getModifier(normalizedAttrs.destreza),
+      vigor: getModifier(normalizedAttrs.vigor),
+      inteligencia: getModifier(normalizedAttrs.inteligencia),
+      empatia: getModifier(normalizedAttrs.empatia),
+      sorte: getModifier(normalizedAttrs.sorte),
+    };
+    const luckModifier = modifiers.sorte ?? 0;
+
+    const attackRoll = resourceConfig.attackExpression
+      ? rollExpression(resourceConfig.attackExpression, 0, { modifiers, luckModifier })
+      : null;
+    const damageRoll = resourceConfig.damageExpression
+      ? rollExpression(resourceConfig.damageExpression, 0, { modifiers, luckModifier })
+      : null;
+    const genericRoll =
+      !attackRoll && !damageRoll && resourceConfig.rollExpression
+        ? rollExpression(resourceConfig.rollExpression, 0, { modifiers, luckModifier })
+        : null;
+
+    const rollResult =
+      attackRoll || damageRoll || genericRoll
+        ? {
+            attack: attackRoll,
+            damage: damageRoll,
+            roll: genericRoll,
+            damageType: resourceConfig.damageType ?? null,
+          }
+        : null;
 
     const [membership] = await db
       .select({ campaignId: characterCampaigns.campaignId })
@@ -123,12 +188,56 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
           .where(eq(characters.id, characterId));
       }
 
+      if (usesPerRest > 0) {
+        if (allocation) {
+          await tx
+            .update(characterSkillNodes)
+            .set({ usesRemaining: nextUsesRemaining })
+            .where(eq(characterSkillNodes.id, allocation.id));
+        } else if (isFreeRoot) {
+          await tx
+            .insert(characterSkillNodes)
+            .values({
+              characterId,
+              treeId: node.treeId,
+              nodeId: node.id,
+              rank: 1,
+              unlockedAtLevel: 1,
+              lockedPermanent: true,
+              usesRemaining: nextUsesRemaining,
+            })
+            .onConflictDoUpdate({
+              target: [characterSkillNodes.characterId, characterSkillNodes.nodeId],
+              set: { usesRemaining: nextUsesRemaining },
+            });
+        }
+      }
+
       let logRow: typeof campaignLogs.$inferSelect | null = null;
       if (campaignId) {
         const activationLabel = node.activationType === "reaction" ? "reagiu com" : "ativou";
         const targetPart = parsed.data.targetName ? ` em ${parsed.data.targetName}` : "";
         const manaPart = manaCost > 0 ? ` (-${manaCost} Mana)` : "";
-        const rollPart = resourceConfig.rollExpression ? ` [${resourceConfig.rollExpression}]` : "";
+        const usesPart =
+          usesPerRest > 0 && nextUsesRemaining !== null
+            ? ` (${nextUsesRemaining}/${usesPerRest} usos)`
+            : "";
+
+        const rollSummaries: string[] = [];
+        if (attackRoll?.valid) rollSummaries.push(`Ataque: ${attackRoll.total} [${attackRoll.formula}]`);
+        if (damageRoll?.valid) {
+          const dmgSuffix = resourceConfig.damageType ? ` ${resourceConfig.damageType}` : "";
+          rollSummaries.push(`Dano: ${damageRoll.total}${dmgSuffix} [${damageRoll.formula}]`);
+        }
+        if (genericRoll?.valid) {
+          rollSummaries.push(`Rolagem: ${genericRoll.total} [${genericRoll.formula}]`);
+        }
+        const rollPart =
+          rollSummaries.length > 0
+            ? ` | ${rollSummaries.join(" · ")}`
+            : resourceConfig.rollExpression
+              ? ` [${resourceConfig.rollExpression}]`
+              : "";
         const notesPart = parsed.data.notes ? ` — ${parsed.data.notes}` : "";
 
         const [inserted] = await tx
@@ -140,7 +249,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
             actorId: characterId,
             actorName: character.name,
             action: "skill_tree_activate",
-            description: `${character.name} ${activationLabel} [${node.name}]${targetPart}${manaPart}${rollPart}${notesPart}`,
+            description: `${character.name} ${activationLabel} [${node.name}]${targetPart}${manaPart}${usesPart}${rollPart}${notesPart}`,
             payload: {
               actorImageUrl: character.imageUrl ?? null,
               nodeId: node.id,
@@ -148,7 +257,13 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
               activationType: node.activationType,
               manaCost,
               manaPointsCurrent: nextMana,
+              usesRemaining: nextUsesRemaining,
+              usesPerRest: usesPerRest > 0 ? usesPerRest : null,
+              attackExpression: resourceConfig.attackExpression ?? null,
+              damageExpression: resourceConfig.damageExpression ?? null,
+              damageType: resourceConfig.damageType ?? null,
               rollExpression: resourceConfig.rollExpression ?? null,
+              rollResult,
               targetName: parsed.data.targetName ?? null,
             },
           })
@@ -165,7 +280,14 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         manaPointsCurrent: nextMana,
         manaCost,
         nodeName: node.name,
+        usesRemaining: nextUsesRemaining,
+        usesPerRest: usesPerRest > 0 ? usesPerRest : null,
+        restType: resourceConfig.restType ?? null,
+        attackExpression: resourceConfig.attackExpression ?? null,
+        damageExpression: resourceConfig.damageExpression ?? null,
+        damageType: resourceConfig.damageType ?? null,
         rollExpression: resourceConfig.rollExpression ?? null,
+        rollResult,
         log,
       },
     });

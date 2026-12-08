@@ -121,6 +121,7 @@ export function SkillTreeStudioEditor({
   const [showIntegrityDetails, setShowIntegrityDetails] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [compileMode, setCompileMode] = useState<"hybrid" | "benefits_only" | "template">("hybrid");
   const [feedback, setFeedback] = useState<{ text: string; isError?: boolean } | null>(null);
 
   // Popover "Do Catálogo"
@@ -398,7 +399,7 @@ export function SkillTreeStudioEditor({
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
-          preferTemplate: true,
+          mode: compileMode,
           layoutMode: layoutMode === "vertical" ? "vertical" : "radial",
           campaignId: campaignId ?? null,
         }),
@@ -704,16 +705,31 @@ export function SkillTreeStudioEditor({
                 <span>Auto-Organizar</span>
               </button>
 
-              <button
-                type="button"
-                data-testid="studio-generate-btn"
-                disabled={isGenerating || !selectedClassId}
-                onClick={() => void handleGenerateFromBenefits()}
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-secondary-border bg-dominant-deep px-2.5 py-1.5 text-xs font-semibold text-secondary-pure hover:border-accent disabled:opacity-50 cursor-pointer"
-              >
-                <Wand2 size={13} aria-hidden="true" />
-                <span>{isGenerating ? "Gerando..." : "Gerar dos Níveis"}</span>
-              </button>
+              <div className="inline-flex shrink-0 items-center overflow-hidden rounded-lg border border-secondary-border bg-dominant-deep">
+                <select
+                  aria-label="Modo de compilação da árvore"
+                  data-testid="studio-compile-mode-select"
+                  value={compileMode}
+                  onChange={(e) =>
+                    setCompileMode(e.target.value as "hybrid" | "benefits_only" | "template")
+                  }
+                  className="bg-dominant-deep px-2 py-1.5 text-[11px] font-medium text-secondary-offwhite focus:outline-none"
+                >
+                  <option value="hybrid">Compilar dos Níveis (Híbrido)</option>
+                  <option value="benefits_only">Somente Níveis da Classe</option>
+                  <option value="template">Template Padrão</option>
+                </select>
+                <button
+                  type="button"
+                  data-testid="studio-generate-btn"
+                  disabled={isGenerating || !selectedClassId}
+                  onClick={() => void handleGenerateFromBenefits()}
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap border-l border-secondary-border bg-secondary-card px-2.5 py-1.5 text-xs font-semibold text-secondary-pure hover:text-accent-hover disabled:opacity-50 cursor-pointer"
+                >
+                  <Wand2 size={13} aria-hidden="true" />
+                  <span>{isGenerating ? "Gerando..." : "Gerar dos Níveis"}</span>
+                </button>
+              </div>
             </>
           )}
 
@@ -1136,74 +1152,176 @@ export function SkillTreeStudioEditor({
 
                       {selectedNode.activationType !== "passive" && (
                         <div className="grid grid-cols-2 gap-1.5 pt-1">
-                          <input
-                            type="number"
-                            min={0}
-                            aria-label="Custo de Mana do nó"
-                            placeholder="Mana"
-                            value={selectedNode.resourceConfig?.manaCost ?? 0}
-                            onChange={(e) =>
-                              handleUpdateSelectedNode({
-                                resourceConfig: {
-                                  ...selectedNode.resourceConfig,
-                                  manaCost: Math.max(0, Number(e.target.value) || 0),
-                                },
-                              })
-                            }
-                            className="rounded border border-secondary-border bg-dominant-deep px-2 py-1 text-secondary-pure"
-                          />
-                          <input
-                            type="text"
-                            aria-label="Rolagem do nó"
-                            placeholder="Rolagem (ex: +2d6)"
-                            value={selectedNode.resourceConfig?.rollExpression ?? ""}
-                            onChange={(e) =>
-                              handleUpdateSelectedNode({
-                                resourceConfig: {
-                                  ...selectedNode.resourceConfig,
-                                  rollExpression: e.target.value,
-                                },
-                              })
-                            }
-                            className="rounded border border-secondary-border bg-dominant-deep px-2 py-1 text-secondary-pure"
-                          />
-                          <input
-                            type="number"
-                            min={1}
-                            aria-label="Usos por descanso"
-                            placeholder="Usos/descanso"
-                            value={selectedNode.resourceConfig?.usesPerRest ?? ""}
-                            onChange={(e) =>
-                              handleUpdateSelectedNode({
-                                resourceConfig: {
-                                  ...selectedNode.resourceConfig,
-                                  usesPerRest: e.target.value
-                                    ? Math.max(1, Number(e.target.value) || 1)
-                                    : undefined,
-                                },
-                              })
-                            }
-                            className="rounded border border-secondary-border bg-dominant-deep px-2 py-1 text-secondary-pure"
-                          />
-                          <select
-                            aria-label="Tipo de descanso"
-                            value={selectedNode.resourceConfig?.restType ?? "short"}
-                            onChange={(e) =>
-                              handleUpdateSelectedNode({
-                                resourceConfig: {
-                                  ...selectedNode.resourceConfig,
-                                  restType: e.target.value as SkillRestType,
-                                },
-                              })
-                            }
-                            className="rounded border border-secondary-border bg-dominant-deep px-2 py-1 text-secondary-pure"
-                          >
-                            {SKILL_REST_TYPES.map((rt) => (
-                              <option key={rt} value={rt}>
-                                {rt === "short" ? "Curto" : rt === "long" ? "Longo" : "Cena"}
-                              </option>
-                            ))}
-                          </select>
+                          <div>
+                            <label className="mb-0.5 block text-[10px] text-secondary-muted">
+                              Custo de Mana
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              aria-label="Custo de Mana do nó"
+                              placeholder="Mana"
+                              value={selectedNode.resourceConfig?.manaCost ?? 0}
+                              onChange={(e) =>
+                                handleUpdateSelectedNode({
+                                  resourceConfig: {
+                                    ...selectedNode.resourceConfig,
+                                    manaCost: Math.max(0, Number(e.target.value) || 0),
+                                  },
+                                })
+                              }
+                              className="w-full rounded border border-secondary-border bg-dominant-deep px-2 py-1 text-secondary-pure"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-0.5 block text-[10px] text-secondary-muted">
+                              Ações (1-3)
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={3}
+                              aria-label="Custo de ações do nó"
+                              placeholder="Ações"
+                              value={selectedNode.resourceConfig?.actionCost ?? 1}
+                              onChange={(e) =>
+                                handleUpdateSelectedNode({
+                                  resourceConfig: {
+                                    ...selectedNode.resourceConfig,
+                                    actionCost: Math.max(0, Math.min(3, Number(e.target.value) || 0)),
+                                  },
+                                })
+                              }
+                              className="w-full rounded border border-secondary-border bg-dominant-deep px-2 py-1 text-secondary-pure"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-0.5 block text-[10px] text-secondary-muted">
+                              Usos por Descanso
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              aria-label="Usos por descanso"
+                              placeholder="Ilimitado"
+                              value={selectedNode.resourceConfig?.usesPerRest ?? ""}
+                              onChange={(e) =>
+                                handleUpdateSelectedNode({
+                                  resourceConfig: {
+                                    ...selectedNode.resourceConfig,
+                                    usesPerRest: e.target.value
+                                      ? Math.max(1, Number(e.target.value) || 1)
+                                      : undefined,
+                                  },
+                                })
+                              }
+                              className="w-full rounded border border-secondary-border bg-dominant-deep px-2 py-1 text-secondary-pure"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-0.5 block text-[10px] text-secondary-muted">
+                              Tipo de Descanso
+                            </label>
+                            <select
+                              aria-label="Tipo de descanso"
+                              value={selectedNode.resourceConfig?.restType ?? "short"}
+                              onChange={(e) =>
+                                handleUpdateSelectedNode({
+                                  resourceConfig: {
+                                    ...selectedNode.resourceConfig,
+                                    restType: e.target.value as SkillRestType,
+                                  },
+                                })
+                              }
+                              className="w-full rounded border border-secondary-border bg-dominant-deep px-2 py-1 text-secondary-pure"
+                            >
+                              {SKILL_REST_TYPES.map((rt) => (
+                                <option key={rt} value={rt}>
+                                  {rt === "short" ? "Curto" : rt === "long" ? "Longo" : "Cena"}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="mb-0.5 block text-[10px] text-secondary-muted">
+                              Expressão de Ataque
+                            </label>
+                            <input
+                              type="text"
+                              aria-label="Expressão de ataque do nó"
+                              placeholder="Ex: 1d20+@forca"
+                              value={selectedNode.resourceConfig?.attackExpression ?? ""}
+                              onChange={(e) =>
+                                handleUpdateSelectedNode({
+                                  resourceConfig: {
+                                    ...selectedNode.resourceConfig,
+                                    attackExpression: e.target.value || undefined,
+                                  },
+                                })
+                              }
+                              className="w-full rounded border border-secondary-border bg-dominant-deep px-2 py-1 text-secondary-pure"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-0.5 block text-[10px] text-secondary-muted">
+                              Expressão de Dano
+                            </label>
+                            <input
+                              type="text"
+                              aria-label="Expressão de dano do nó"
+                              placeholder="Ex: 2d6+@forca"
+                              value={selectedNode.resourceConfig?.damageExpression ?? ""}
+                              onChange={(e) =>
+                                handleUpdateSelectedNode({
+                                  resourceConfig: {
+                                    ...selectedNode.resourceConfig,
+                                    damageExpression: e.target.value || undefined,
+                                  },
+                                })
+                              }
+                              className="w-full rounded border border-secondary-border bg-dominant-deep px-2 py-1 text-secondary-pure"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-0.5 block text-[10px] text-secondary-muted">
+                              Tipo de Dano
+                            </label>
+                            <input
+                              type="text"
+                              aria-label="Tipo de dano do nó"
+                              placeholder="Ex: cortante, fogo"
+                              value={selectedNode.resourceConfig?.damageType ?? ""}
+                              onChange={(e) =>
+                                handleUpdateSelectedNode({
+                                  resourceConfig: {
+                                    ...selectedNode.resourceConfig,
+                                    damageType: e.target.value || undefined,
+                                  },
+                                })
+                              }
+                              className="w-full rounded border border-secondary-border bg-dominant-deep px-2 py-1 text-secondary-pure"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-0.5 block text-[10px] text-secondary-muted">
+                              Rolagem Extra
+                            </label>
+                            <input
+                              type="text"
+                              aria-label="Rolagem do nó"
+                              placeholder="Ex: +2d6"
+                              value={selectedNode.resourceConfig?.rollExpression ?? ""}
+                              onChange={(e) =>
+                                handleUpdateSelectedNode({
+                                  resourceConfig: {
+                                    ...selectedNode.resourceConfig,
+                                    rollExpression: e.target.value || undefined,
+                                  },
+                                })
+                              }
+                              className="w-full rounded border border-secondary-border bg-dominant-deep px-2 py-1 text-secondary-pure"
+                            />
+                          </div>
                         </div>
                       )}
                     </div>

@@ -155,7 +155,16 @@ export const updateCharacterSchema = z
     block: z.number().int().min(0).optional(),
     xp: z.number().int().min(0).optional(),
     coins: coinsSchema.optional(),
+    restType: z
+      .enum(["precarious", "mediocre", "comfortable", "luxurious", "short", "long", "scene"])
+      .optional(),
   })
   .partial();
 
 export type UpdateCharacterInput = z.infer<typeof updateCharacterSchema>;
+
+export const characterRestSchema = z.object({
+  restType: z.enum(["precarious", "mediocre", "comfortable", "luxurious"]),
+});
+
+export type CharacterRestInput = z.infer<typeof characterRestSchema>;

@@ -15,11 +15,12 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 const regenerateSchema = z
   .object({
-    preferTemplate: z.boolean().optional().default(true),
+    mode: z.enum(["hybrid", "benefits_only", "template"]).optional(),
+    preferTemplate: z.boolean().optional(),
     layoutMode: z.enum(["radial", "vertical"]).optional(),
     campaignId: z.string().uuid().optional().nullable(),
   })
-  .default({ preferTemplate: true });
+  .default({});
 
 /**
  * POST /api/classes/:id/skill-tree/generate-from-benefits

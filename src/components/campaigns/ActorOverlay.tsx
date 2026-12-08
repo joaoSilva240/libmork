@@ -889,6 +889,12 @@ export function ActorOverlay({
         setAppliedConditions(data.data.conditions);
       }
 
+      if (Array.isArray(data?.blockedByImmunity) && data.blockedByImmunity.length > 0) {
+        setError(
+          `${actor.name} é imune a ${data.blockedByImmunity.join(", ")} pela Árvore de Habilidades.`,
+        );
+      }
+
       // Notificar sala por WebSocket (RF-025, RF-049)
       updateActorStatus({
         campaignId,

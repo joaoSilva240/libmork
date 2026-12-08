@@ -28,6 +28,10 @@ export type Pf2eSheetDefenseProps = {
   level: number;
   /** Graus de proficiência por salvaguarda/percepção; padrão: treinado. */
   saveRanks?: Partial<Record<Pf2eSave | "perception", Pf2eProficiencyRank>>;
+  /** Bônus extra de CA proveniente da Árvore de Habilidades. */
+  armorClassBonus?: number;
+  /** Bônus extra nas salvaguardas proveniente da Árvore de Habilidades. */
+  saveBonus?: number;
 };
 
 export function Pf2eSheetDefense({
@@ -35,12 +39,14 @@ export function Pf2eSheetDefense({
   attributes,
   level,
   saveRanks,
+  armorClassBonus = 0,
+  saveBonus = 0,
 }: Pf2eSheetDefenseProps) {
   const system = getGameSystemForRulesEngine(rulesEngine);
   const normalized = normalizeAttributeMap(attributes);
   const currentLevel = Math.max(1, level);
 
-  const armorClass = system.getDefenseValue(normalized.destreza, currentLevel);
+  const armorClass = system.getDefenseValue(normalized.destreza, currentLevel) + (armorClassBonus || 0);
 
   const perceptionRank = saveRanks?.perception ?? "trained";
   const perception = calculatePf2eSave({
@@ -65,6 +71,11 @@ export function Pf2eSheetDefense({
       <div className="grid grid-cols-2 gap-2">
         <div
           data-testid="pf2e-ac"
+          title={
+            armorClassBonus
+              ? `Classe de Armadura inclui ${armorClassBonus > 0 ? "+" : ""}${armorClassBonus} da Árvore de Habilidades`
+              : undefined
+          }
           className="rounded-xl border border-secondary-border bg-dominant-deep/70 p-2.5"
         >
           <div className="flex items-center gap-1.5">
@@ -73,7 +84,14 @@ export function Pf2eSheetDefense({
               Classe de Armadura
             </span>
           </div>
-          <span className="mt-1 block text-lg font-black text-secondary-pure">{armorClass}</span>
+          <div className="mt-1 flex items-baseline gap-1.5">
+            <span className="block text-lg font-black text-secondary-pure">{armorClass}</span>
+            {armorClassBonus !== 0 && (
+              <span className="text-[10px] font-bold text-emerald-400">
+                ({armorClassBonus > 0 ? `+${armorClassBonus}` : armorClassBonus} Árvore)
+              </span>
+            )}
+          </div>
         </div>
 
         <div
@@ -99,15 +117,21 @@ export function Pf2eSheetDefense({
         {PF2E_SAVES.map((save) => {
           const meta = SAVE_META[save];
           const rank = saveRanks?.[save] ?? "trained";
-          const value = calculatePf2eSave({
-            attributeMod: getPf2eModifier(normalized[meta.attribute]),
-            proficiencyBonus: getPf2eProficiencyBonus(rank, currentLevel),
-          });
+          const value =
+            calculatePf2eSave({
+              attributeMod: getPf2eModifier(normalized[meta.attribute]),
+              proficiencyBonus: getPf2eProficiencyBonus(rank, currentLevel),
+            }) + (saveBonus || 0);
           const Icon = meta.Icon;
           return (
             <div
               key={save}
               data-testid={`pf2e-save-${save}`}
+              title={
+                saveBonus
+                  ? `${meta.label} inclui ${saveBonus > 0 ? "+" : ""}${saveBonus} da Árvore de Habilidades`
+                  : undefined
+              }
               className="rounded-xl border border-secondary-border bg-dominant-deep/70 p-2.5"
             >
               <div className="flex items-center gap-1.5">

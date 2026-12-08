@@ -126,6 +126,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       success: true,
       data: result.data,
       logs: result.logs,
+      blockedByImmunity: result.blockedByImmunity ?? [],
     });
   } catch (error) {
     logger.error({ err: error }, "Erro ao atualizar personagem da campanha");

@@ -344,6 +344,149 @@ describe("CharacterSkillTreeTab & SkillTreeCanvas", () => {
     expect(screen.getByTestId("skill-list-node-node-blast")).toBeInTheDocument();
   });
 
+  it("exibe chips +CA/Círculo/Imunidade, desabilita botão 'Sem usos' quando usesRemaining === 0 e dispara onAbilityActivated com rolagem real", async () => {
+    const onAbilityActivated = vi.fn();
+
+    const extendedTree: ClassSkillTreeDTO = {
+      ...sampleTree,
+      nodes: [
+        {
+          ...sampleTree.nodes[0],
+          effects: [
+            { type: "stat_bonus", stat: "armor_class", value: 2, perRank: false },
+            { type: "spell_circle_unlock", maxCircle: 3 },
+            { type: "grant_condition_immunity", conditionName: "Envenenado" },
+          ],
+        },
+        sampleTree.nodes[1],
+        {
+          ...sampleTree.nodes[3],
+          id: "node-limited",
+          name: "Golpe Trovejante",
+          resourceConfig: {
+            manaCost: 1,
+            usesPerRest: 2,
+            restType: "short",
+            attackExpression: "1d20+@forca",
+            damageExpression: "2d6+@forca",
+            damageType: "trovão",
+          },
+        },
+        {
+          ...sampleTree.nodes[3],
+          id: "node-spent",
+          slug: "wizard_spent",
+          name: "Chama Esgotada",
+          resourceConfig: {
+            manaCost: 0,
+            usesPerRest: 1,
+            restType: "long",
+          },
+        },
+      ],
+    };
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/characters/char-1/skill-tree") {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              tree: extendedTree,
+              allocations: [
+                { nodeId: "node-fire", rank: 1, lockedPermanent: true, usesRemaining: null },
+                { nodeId: "node-limited", rank: 1, lockedPermanent: true, usesRemaining: 2 },
+                { nodeId: "node-spent", rank: 1, lockedPermanent: true, usesRemaining: 0 },
+              ],
+              character: {
+                id: "char-1",
+                name: "Kael",
+                level: 5,
+                classId: "class-1",
+                className: "Mago",
+                campaignId: "camp-1",
+                bonusSkillPoints: 0,
+                manaPointsCurrent: 10,
+                manaPointsMax: 10,
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+
+      if (url === "/api/characters/char-1/skill-tree/activate" && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              manaPointsCurrent: 9,
+              manaCost: 1,
+              nodeName: "Golpe Trovejante",
+              usesRemaining: 1,
+              usesPerRest: 2,
+              attackExpression: "1d20+@forca",
+              damageExpression: "2d6+@forca",
+              damageType: "trovão",
+              rollResult: {
+                attack: { formula: "1d20+3", total: 18, detail: "1d20+3 = 18 ([15] 3)", valid: true },
+                damage: { formula: "2d6+3", total: 11, detail: "2d6+3 = 11 ([4, 4] 3)", valid: true },
+                roll: null,
+                damageType: "trovão",
+              },
+              log: { id: "log-thunder" },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+
+      return new Response(JSON.stringify({ success: true }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <CharacterSkillTreeTab
+        characterId="char-1"
+        characterLevel={5}
+        campaignId="camp-1"
+        onAbilityActivated={onAbilityActivated}
+      />,
+    );
+
+    // Chips +2 CA, Círculo ≤ 3 e Imune: Envenenado exibidos no header
+    expect(await screen.findByText("+2 CA")).toBeInTheDocument();
+    expect(screen.getByText("Círculo ≤ 3")).toBeInTheDocument();
+    expect(screen.getByText("Imune: Envenenado")).toBeInTheDocument();
+
+    // Habilidade com 0 usos restantes fica desabilitada com label "Sem usos"
+    const spentBtn = screen.getByTestId("skill-activate-node-spent");
+    expect(spentBtn).toBeDisabled();
+    expect(spentBtn).toHaveTextContent("Sem usos");
+    expect(screen.getByTestId("skill-uses-node-spent")).toHaveTextContent("0/1 usos");
+
+    // Aciona Golpe Trovejante -> decrementa para 1/2 usos e chama onAbilityActivated com rollResult
+    expect(screen.getByTestId("skill-uses-node-limited")).toHaveTextContent("2/2 usos");
+    fireEvent.click(screen.getByTestId("skill-activate-node-limited"));
+
+    await waitFor(() => {
+      expect(onAbilityActivated).toHaveBeenCalledWith(
+        expect.objectContaining({
+          nodeId: "node-limited",
+          nodeName: "Golpe Trovejante",
+          usesRemaining: 1,
+          usesPerRest: 2,
+          rollResult: expect.objectContaining({
+            attack: expect.objectContaining({ total: 18 }),
+            damage: expect.objectContaining({ total: 11 }),
+          }),
+        }),
+      );
+      expect(screen.getByTestId("skill-uses-node-limited")).toHaveTextContent("1/2 usos");
+    });
+  });
+
   it("renderiza FalloutPerksTree com 7 raízes S.P.E.C.I.A.L. e valida requisitos de perks", () => {
     const onSelectPerk = vi.fn();
     render(

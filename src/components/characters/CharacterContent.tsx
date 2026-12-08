@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ShieldCheck, Sparkles } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/client/queryKeys";
 import { getConditionIconPath } from "@/lib/utils/conditionIcons";
@@ -310,6 +311,10 @@ type CharacterContentProps = {
   onCharacterUpdate?: (updated: Partial<Character>) => void;
   /** Motor de regras da campanha (`campaigns.rules_engine`); define o sistema usado nos cálculos. */
   rulesEngine?: string | null;
+  /** Imunidades a condições concedidas pela Árvore de Habilidades. */
+  skillTreeImmunities?: string[];
+  /** Maior círculo de magia desbloqueado pela Árvore de Habilidades. */
+  skillTreeMaxSpellCircle?: number;
 };
 
 type ClassBenefitItem = {
@@ -462,6 +467,8 @@ export function CharacterContent({
   characterActiveHeritages,
   onCharacterUpdate,
   rulesEngine,
+  skillTreeImmunities = [],
+  skillTreeMaxSpellCircle = 0,
 }: CharacterContentProps) {
   const queryClient = useQueryClient();
   const system = getGameSystemForRulesEngine(rulesEngine);
@@ -1278,9 +1285,21 @@ export function CharacterContent({
           <div className="space-y-6 overflow-y-auto pr-1 pb-4">
             {/* Seção 1: Magias */}
             <div>
-              <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-purple-400">
-                🔮 Magias ({galleryData.spells.length})
-              </h4>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-purple-400">
+                  🔮 Magias ({galleryData.spells.length})
+                </h4>
+                {skillTreeMaxSpellCircle > 0 && (
+                  <span
+                    data-testid="skill-tree-max-spell-circle-badge"
+                    className="inline-flex items-center gap-1 rounded-md border border-purple-500/40 bg-purple-950/50 px-1.5 py-0.5 text-[10px] font-semibold text-purple-200"
+                    title="Círculo máximo de magia desbloqueado pela Árvore de Habilidades"
+                  >
+                    <Sparkles size={10} aria-hidden="true" />
+                    <span>Círculo ≤ {skillTreeMaxSpellCircle} (Árvore)</span>
+                  </span>
+                )}
+              </div>
               {galleryData.spells.length === 0 ? (
                 <p className="py-2 text-xs text-gray-500 italic">Nenhuma magia vinculada</p>
               ) : (
@@ -1455,6 +1474,25 @@ export function CharacterContent({
               <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-rose-400">
                 ⚡ Condições ({galleryData.conditions.length})
               </h4>
+              {skillTreeImmunities.length > 0 && (
+                <div
+                  data-testid="skill-tree-condition-immunities"
+                  className="mb-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-emerald-700/50 bg-emerald-950/30 px-2.5 py-1.5 text-[11px] text-emerald-200"
+                >
+                  <span className="inline-flex items-center gap-1 font-bold text-emerald-300">
+                    <ShieldCheck size={13} aria-hidden="true" />
+                    <span>Imunidades (Árvore):</span>
+                  </span>
+                  {skillTreeImmunities.map((imm) => (
+                    <span
+                      key={imm}
+                      className="rounded border border-emerald-600/50 bg-emerald-900/40 px-1.5 py-0.5 text-[10px] font-semibold"
+                    >
+                      {imm}
+                    </span>
+                  ))}
+                </div>
+              )}
               {galleryData.conditions.length === 0 ? (
                 <p className="py-2 text-xs text-gray-500 italic">Nenhuma condição ativa</p>
               ) : (

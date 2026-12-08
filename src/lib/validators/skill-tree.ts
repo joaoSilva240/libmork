@@ -22,7 +22,10 @@ export const skillResourceConfigSchema = z
     usesPerRest: z.number().int().min(1).max(99).optional(),
     restType: z.enum(SKILL_REST_TYPES).optional(),
     rollExpression: z.string().trim().max(80).optional(),
+    attackExpression: z.string().trim().max(80).optional(),
+    damageExpression: z.string().trim().max(80).optional(),
     damageType: z.string().trim().max(50).optional(),
+    criticalRange: z.number().int().min(1).max(20).optional(),
   })
   .default({});
 
@@ -59,6 +62,19 @@ export const skillNodeEffectSchema = z.discriminatedUnion("type", [
     scope: z.enum(SKILL_ROLL_SCOPES),
     expression: z.string().trim().min(1, "Expressão do modificador é obrigatória").max(60),
     label: z.string().trim().min(1, "Rótulo do modificador é obrigatório").max(120),
+  }),
+  z.object({
+    type: z.literal("grant_item"),
+    itemId: z.string().uuid().optional().nullable(),
+    itemName: z.string().trim().min(1, "Nome do item é obrigatório").max(120),
+    quantity: z.number().int().min(1).max(99).optional(),
+    description: z.string().trim().max(500).optional(),
+    hitRoll: z.string().trim().max(80).optional().nullable(),
+    damageRoll: z.string().trim().max(80).optional().nullable(),
+  }),
+  z.object({
+    type: z.literal("spell_circle_unlock"),
+    maxCircle: z.number().int().min(1).max(9),
   }),
   z.object({
     type: z.literal("narrative"),
