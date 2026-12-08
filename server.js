@@ -49,6 +49,21 @@ findAvailablePort(initialPort)
     // campaignId -> CampaignAsset | null
     const campaignActiveAssets = new Map();
 
+    // Mundo Ativo da Campanha — Estado em memória do mundo selecionado pelo Mestre
+    // campaignId -> { id, name, coverUrl }
+    const campaignActiveWorlds = new Map();
+
+    function isMasterOnlineInCampaign(campaignId) {
+      const roomPresence = campaignPresence.get(campaignId);
+      if (!roomPresence) return false;
+      for (const entry of roomPresence.values()) {
+        if (entry.role === "master" && entry.online === true) {
+          return true;
+        }
+      }
+      return false;
+    }
+
     function getOrCreateAudioState(campaignId) {
       if (!campaignAudioStates.has(campaignId)) {
         campaignAudioStates.set(campaignId, {
@@ -123,6 +138,21 @@ findAvailablePort(initialPort)
           // Notifica todos na sala com a lista de presença atualizada (online e offline)
           const presenceList = Array.from(roomPresence.values());
           io.to(room).emit("presence-update", { campaignId, presence: presenceList });
+
+          // Notifica observadores multi-campanha quando o mestre fica online
+          if ((role || "player") === "master") {
+            const statusPayload = { campaignId, masterOnline: true };
+            io.to(`campaign-watch:${campaignId}`).emit("campaign:master-status", statusPayload);
+            io.to(room).emit("campaign:master-status", statusPayload);
+          }
+
+          // Envia mundo ativo atual para late-joiners
+          if (campaignActiveWorlds.has(campaignId) && campaignActiveWorlds.get(campaignId)) {
+            socket.emit("campaign:world-state", {
+              campaignId,
+              world: campaignActiveWorlds.get(campaignId),
+            });
+          }
 
           // Envia estado de áudio para late-joiners se houver faixas ou reprodução ativa (Issue #60)
           if (campaignAudioStates.has(campaignId)) {
@@ -400,6 +430,47 @@ findAvailablePort(initialPort)
           io.to(`campaign:${payload.campaignId}`).emit("campaign:asset-deactivated", payload);
         });
 
+        // Mundo Ativo da Campanha & Observação Multi-Campanha (Ficha do Jogador)
+        socket.on("campaign:world-select", (payload) => {
+          if (!payload || !payload.campaignId) return;
+          const { campaignId, world } = payload;
+          if (world && world.id) {
+            campaignActiveWorlds.set(campaignId, {
+              id: world.id,
+              name: world.name || "",
+              coverUrl: world.coverUrl ?? null,
+            });
+          } else {
+            campaignActiveWorlds.delete(campaignId);
+          }
+          const outPayload = {
+            campaignId,
+            world: campaignActiveWorlds.get(campaignId) || null,
+          };
+          io.to(`campaign:${campaignId}`).emit("campaign:world-selected", outPayload);
+          io.to(`campaign-watch:${campaignId}`).emit("campaign:world-selected", outPayload);
+        });
+
+        socket.on("campaign:watch-contexts", (payload) => {
+          const ids = Array.isArray(payload?.campaignIds)
+            ? Array.from(
+                new Set(
+                  payload.campaignIds.filter((id) => typeof id === "string" && id.trim().length > 0),
+                ),
+              )
+            : [];
+          for (const cid of ids) {
+            socket.join(`campaign-watch:${cid}`);
+          }
+          socket.emit("campaign:contexts-state", {
+            states: ids.map((cid) => ({
+              campaignId: cid,
+              masterOnline: isMasterOnlineInCampaign(cid),
+              activeWorld: campaignActiveWorlds.get(cid) || null,
+            })),
+          });
+        });
+
         // Chat de Campanha em Tempo Real (Issue #62)
         socket.on("chat:join-group", ({ groupId }) => {
           if (!groupId) return;
@@ -506,6 +577,15 @@ findAvailablePort(initialPort)
           campaignId,
           presence: presenceList,
         });
+
+        if (socket.data.role === "master") {
+          const statusPayload = {
+            campaignId,
+            masterOnline: isMasterOnlineInCampaign(campaignId),
+          };
+          io.to(`campaign-watch:${campaignId}`).emit("campaign:master-status", statusPayload);
+          io.to(`campaign:${campaignId}`).emit("campaign:master-status", statusPayload);
+        }
       }
 
       httpServer.listen(port, () => {

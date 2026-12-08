@@ -297,6 +297,21 @@ export function CampaignDetail() {
     loadEstablishments();
   }, [selectedWorldId]);
 
+  // Propaga o mundo ativo da campanha em tempo real para as fichas dos jogadores
+  useEffect(() => {
+    if (!socket || !isConnected || !campaign?.id || !selectedWorldId) return;
+    const activeWorld = worlds.find((w) => w.id === selectedWorldId);
+    if (!activeWorld) return;
+    socket.emit("campaign:world-select", {
+      campaignId: campaign.id,
+      world: {
+        id: activeWorld.id,
+        name: activeWorld.name,
+        coverUrl: activeWorld.coverUrl ?? null,
+      },
+    });
+  }, [socket, isConnected, campaign?.id, selectedWorldId, worlds]);
+
   const handleToggleEstablishment = async (est: Establishment) => {
     if (!selectedWorldId) return;
     const nextState = !est.isOpen;

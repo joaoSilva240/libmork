@@ -73,6 +73,7 @@ export interface CharacterSkillTreeTabProps {
   characterLevel: number;
   campaignId?: string | null;
   refreshNonce?: number;
+  expandedHeight?: boolean;
   onCharacterUpdate?: (updated: Partial<Character>) => void;
   onAvailablePointsChange?: (points: number) => void;
   onAbilityActivated?: (result: ActivatedSkillAbilityResult) => void;
@@ -100,6 +101,7 @@ export function CharacterSkillTreeTab({
   characterLevel,
   campaignId,
   refreshNonce = 0,
+  expandedHeight = false,
   onCharacterUpdate,
   onAvailablePointsChange,
   onAbilityActivated,
@@ -688,6 +690,9 @@ export function CharacterSkillTreeTab({
             onNodeAction={handleToggleOrIncrementDraft}
             isFullscreen={isFullscreen}
             onToggleFullscreen={() => setIsFullscreen((prev) => !prev)}
+            minHeightClass={
+              expandedHeight ? "h-[68dvh] min-h-[400px] sm:h-[580px]" : undefined
+            }
           />
 
           {/* Dica ultra-compacta de 1 linha no mobile quando nenhum nó está selecionado */}

@@ -1,7 +1,19 @@
 "use client";
 
-import { useEffect, useState, useRef, useCallback } from "react";
-import { Backpack, Flame, GitBranch, Shield, Sparkles, Zap } from "lucide-react";
+import { useEffect, useState, useRef, useCallback, useMemo } from "react";
+import {
+  Backpack,
+  ChevronDown,
+  ChevronUp,
+  Flame,
+  GitBranch,
+  Shield,
+  Sparkles,
+  Swords,
+  Trash2,
+  X,
+  Zap,
+} from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -36,7 +48,8 @@ import { generateUUID } from "@/lib/utils/uuid";
 import { Spinner } from "@/components/ui";
 import { CurrencyPouch } from "@/components/characters/CurrencyPouch";
 import type { CoinsBalance } from "@/lib/validators/character";
-import { StatusFilledIcon, SkillsFilledIcon, ArrowLeftIcon } from "@/components/ui/Icons";
+import { StatusFilledIcon, SkillsFilledIcon } from "@/components/ui/Icons";
+import { PlayerHeader, PLAYER_HEADER_OFFSET_CLASS } from "@/components/player/PlayerHeader";
 import { LmInventoryIcon, LmLogoutIcon, LmSettingsIcon } from "@/components/icons";
 import { LmAttributeIcon } from "@/components/assets";
 import { BottomNav } from "@/components/ui/BottomNav";
@@ -61,7 +74,18 @@ import type { DuelSessionState } from "@/lib/engine/duel";
 import { createDuelSession, startDuelSession } from "@/lib/engine/duel";
 import { applyHpChange, spendCombatActions } from "@/lib/engine";
 
-type TabType = "status" | "skills" | "inventory" | "settings";
+type TabType = "status" | "skills" | "inventory";
+
+type LiveWorldInfo = {
+  id: string;
+  name: string;
+  coverUrl: string | null;
+};
+
+type CampaignLiveState = {
+  masterOnline: boolean;
+  activeWorld: LiveWorldInfo | null;
+};
 
 const ATTRIBUTE_LABELS: Record<Attribute, string> = {
   forca: "Força",
@@ -101,6 +125,11 @@ export function CharacterDetail() {
   const [error, setError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>("status");
+  const [showSettingsOverlay, setShowSettingsOverlay] = useState(false);
+  const [isStatusCardCollapsed, setIsStatusCardCollapsed] = useState(false);
+  const [campaignLiveStates, setCampaignLiveStates] = useState<
+    Record<string, CampaignLiveState>
+  >({});
   const [inventorySubTab, setInventorySubTab] = useState<"backpack" | "skill-tree">("backpack");
   const [availableSkillPoints, setAvailableSkillPoints] = useState(0);
   const [skillTreeEffects, setSkillTreeEffects] = useState<AggregatedSkillTreeEffects | null>(null);
@@ -219,10 +248,38 @@ export function CharacterDetail() {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setShowSkillsToast(true);
       }
+      const savedCollapsed = localStorage.getItem(`libmork_status_card_collapsed_${character.id}`);
+      setIsStatusCardCollapsed(savedCollapsed === "true");
     } catch {
       // Silencia erro de localStorage indisponível/bloqueado
     }
   }, [character?.id]);
+
+  // Fecha overlay de configurações com tecla Escape
+  useEffect(() => {
+    if (!showSettingsOverlay) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setShowSettingsOverlay(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showSettingsOverlay]);
+
+  const handleToggleStatusCardCollapsed = () => {
+    setIsStatusCardCollapsed((prev) => {
+      const next = !prev;
+      if (typeof window !== "undefined" && character?.id) {
+        try {
+          localStorage.setItem(`libmork_status_card_collapsed_${character.id}`, String(next));
+        } catch {
+          // Silencia erro de localStorage
+        }
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -367,31 +424,172 @@ export function CharacterDetail() {
     };
   }, [socket, character?.id, invalidateCharacterContentQueries]);
 
+  // Observa presença do mestre e mundo ativo em TODAS as campanhas do personagem
+  const watchedCampaignIdsKey = useMemo(() => {
+    const ids = new Set<string>();
+    for (const ctx of character?.campaignContexts ?? []) {
+      if (ctx.campaignId) ids.add(ctx.campaignId);
+    }
+    if (character?.campaignId) ids.add(character.campaignId);
+    return Array.from(ids).join(",");
+  }, [character?.campaignContexts, character?.campaignId]);
+
+  useEffect(() => {
+    if (!socket || !watchedCampaignIdsKey) return;
+    const campaignIds = watchedCampaignIdsKey.split(",").filter(Boolean);
+    if (campaignIds.length === 0) return;
+
+    const handleContextsState = (payload: {
+      states?: Array<{
+        campaignId: string;
+        masterOnline?: boolean;
+        activeWorld?: LiveWorldInfo | null;
+      }>;
+    }) => {
+      if (!Array.isArray(payload?.states)) return;
+      setCampaignLiveStates((prev) => {
+        const next = { ...prev };
+        for (const st of payload.states!) {
+          if (!st?.campaignId) continue;
+          next[st.campaignId] = {
+            masterOnline: Boolean(st.masterOnline),
+            activeWorld: st.activeWorld ?? prev[st.campaignId]?.activeWorld ?? null,
+          };
+        }
+        return next;
+      });
+    };
+
+    const handleMasterStatus = (payload: { campaignId?: string; masterOnline?: boolean }) => {
+      if (!payload?.campaignId) return;
+      setCampaignLiveStates((prev) => ({
+        ...prev,
+        [payload.campaignId!]: {
+          masterOnline: Boolean(payload.masterOnline),
+          activeWorld: prev[payload.campaignId!]?.activeWorld ?? null,
+        },
+      }));
+    };
+
+    const handleWorldChange = (payload: {
+      campaignId?: string;
+      world?: LiveWorldInfo | null;
+    }) => {
+      if (!payload?.campaignId) return;
+      setCampaignLiveStates((prev) => ({
+        ...prev,
+        [payload.campaignId!]: {
+          masterOnline: prev[payload.campaignId!]?.masterOnline ?? false,
+          activeWorld: payload.world ?? null,
+        },
+      }));
+    };
+
+    const handlePresenceUpdate = (payload: {
+      campaignId?: string;
+      presence?: Array<{ role?: string; online?: boolean }>;
+    }) => {
+      if (!payload?.campaignId || !Array.isArray(payload.presence)) return;
+      const masterOnline = payload.presence.some(
+        (entry) => entry.role === "master" && entry.online === true,
+      );
+      setCampaignLiveStates((prev) => ({
+        ...prev,
+        [payload.campaignId!]: {
+          masterOnline,
+          activeWorld: prev[payload.campaignId!]?.activeWorld ?? null,
+        },
+      }));
+    };
+
+    socket.on("campaign:contexts-state", handleContextsState);
+    socket.on("campaign:master-status", handleMasterStatus);
+    socket.on("campaign:world-state", handleWorldChange);
+    socket.on("campaign:world-selected", handleWorldChange);
+    socket.on("presence-update", handlePresenceUpdate);
+
+    if (isConnected) {
+      socket.emit("campaign:watch-contexts", { campaignIds });
+    }
+
+    return () => {
+      socket.off("campaign:contexts-state", handleContextsState);
+      socket.off("campaign:master-status", handleMasterStatus);
+      socket.off("campaign:world-state", handleWorldChange);
+      socket.off("campaign:world-selected", handleWorldChange);
+      socket.off("presence-update", handlePresenceUpdate);
+    };
+  }, [socket, isConnected, watchedCampaignIdsKey]);
+
+  // Resolve campanha efetiva (prioridade multi-campanha: mestre online -> mundo ativo -> campaignId padrão)
+  const effectiveCampaignContext = useMemo(() => {
+    const contexts = character?.campaignContexts ?? [];
+    if (contexts.length === 0) return null;
+
+    const withOnlineMaster = contexts.find(
+      (ctx) => campaignLiveStates[ctx.campaignId]?.masterOnline === true,
+    );
+    if (withOnlineMaster) return withOnlineMaster;
+
+    const withLiveWorld = contexts.find(
+      (ctx) => campaignLiveStates[ctx.campaignId]?.activeWorld != null,
+    );
+    if (withLiveWorld) return withLiveWorld;
+
+    if (character?.campaignId) {
+      const matching = contexts.find((ctx) => ctx.campaignId === character.campaignId);
+      if (matching) return matching;
+    }
+
+    return contexts[0];
+  }, [character?.campaignContexts, character?.campaignId, campaignLiveStates]);
+
+  const effectiveCampaignId = effectiveCampaignContext?.campaignId ?? character?.campaignId ?? null;
+
+  const activeWorld = useMemo<LiveWorldInfo | null>(() => {
+    if (effectiveCampaignId && campaignLiveStates[effectiveCampaignId]?.activeWorld) {
+      return campaignLiveStates[effectiveCampaignId].activeWorld;
+    }
+    const fallbackWorld = effectiveCampaignContext?.worlds?.[0];
+    if (fallbackWorld) {
+      return {
+        id: fallbackWorld.id,
+        name: fallbackWorld.name,
+        coverUrl: fallbackWorld.coverUrl ?? null,
+      };
+    }
+    return null;
+  }, [effectiveCampaignId, campaignLiveStates, effectiveCampaignContext]);
+
+  const headerTitle =
+    activeWorld?.name || effectiveCampaignContext?.campaignName || "Libmork — Jogador";
+  const headerCoverUrl = activeWorld?.coverUrl || null;
+
   // Sincronizar configurações de dados 3D da campanha associada (Issue #74)
   useEffect(() => {
-    if (!character?.campaignId) return;
+    if (!effectiveCampaignId) return;
 
     const campObj = (
       character as unknown as {
         campaign?: { dice3dPlayersEnabled?: boolean; dice3dMasterEnabled?: boolean };
       }
-    ).campaign;
+    )?.campaign;
     if (
       campObj &&
       (campObj.dice3dPlayersEnabled !== undefined || campObj.dice3dMasterEnabled !== undefined)
     ) {
-      setCampaignDice3DSettings?.(character.campaignId, {
+      setCampaignDice3DSettings?.(effectiveCampaignId, {
         dice3dPlayersEnabled: campObj.dice3dPlayersEnabled ?? true,
         dice3dMasterEnabled: campObj.dice3dMasterEnabled ?? true,
       });
     }
 
     let isMounted = true;
-    fetch(`/api/player/campaigns/${character.campaignId}/details`, { credentials: "include" })
+    fetch(`/api/player/campaigns/${effectiveCampaignId}/details`, { credentials: "include" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (isMounted && data && data.success && data.data) {
-          setCampaignDice3DSettings?.(character.campaignId!, {
+          setCampaignDice3DSettings?.(effectiveCampaignId, {
             dice3dPlayersEnabled: data.data.dice3dPlayersEnabled ?? true,
             dice3dMasterEnabled: data.data.dice3dMasterEnabled ?? true,
           });
@@ -403,13 +601,13 @@ export function CharacterDetail() {
     return () => {
       isMounted = false;
     };
-  }, [character?.campaignId, setCampaignDice3DSettings]);
+  }, [effectiveCampaignId, setCampaignDice3DSettings]);
 
   useEffect(() => {
     if (!character?.id) return;
 
     joinCampaign({
-      campaignId: character.campaignId ?? "",
+      campaignId: effectiveCampaignId ?? "",
       user: { id: character.id, name: character.name },
       actorId: character.id,
       role: "player",
@@ -591,6 +789,7 @@ export function CharacterDetail() {
   }, [
     character?.id,
     character?.name,
+    effectiveCampaignId,
     joinCampaign,
     subscribeInitiativeRequest,
     subscribeDefenseRequest,
@@ -1299,24 +1498,78 @@ export function CharacterDetail() {
   const inventoryRows: Pf2eWeaponRow[] = Array.isArray(inventoryItems) ? inventoryItems : [];
 
   return (
-    <div className="relative mx-auto min-h-screen max-w-md bg-gray-950 text-gray-100 pb-[calc(6rem+env(safe-area-inset-bottom))] shadow-2xl font-sans">
-      {/* Top Header Mobile Bar */}
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-gray-800/80 bg-gray-900/90 px-4 py-3 backdrop-blur-md">
-        <Link
-          href={`/player/characters/${params.id}`}
-          className="flex items-center gap-2 text-sm font-bold text-gray-200 hover:text-white"
-          title="Voltar para o hub do personagem"
-          aria-label="Voltar para o hub do personagem"
-        >
-          <ArrowLeftIcon className="h-5 w-5 text-purple-400" />
-          <span>Libmork — Jogador</span>
-        </Link>
-        <span
-          aria-label={isConnected ? "Conectado à mesa" : "Desconectado da mesa"}
-          title={isConnected ? "Conectado à mesa" : "Desconectado da mesa"}
-          className={`h-2.5 w-2.5 rounded-full ${isConnected ? "bg-emerald-400" : "bg-red-500"}`}
-        />
-      </header>
+    <div
+      className={`relative mx-auto min-h-screen max-w-md bg-gray-950 text-gray-100 ${PLAYER_HEADER_OFFSET_CLASS} pb-[calc(6rem+env(safe-area-inset-bottom))] shadow-2xl font-sans`}
+    >
+      {/* Cabeçalho Unificado do Jogador — Reativo à Capa e Nome do Mundo Ativo */}
+      <PlayerHeader
+        testId="character-sheet-header"
+        title={headerTitle}
+        titleTestId="character-header-title"
+        subtitle={
+          effectiveCampaignContext?.campaignName &&
+          effectiveCampaignContext.campaignName !== headerTitle
+            ? effectiveCampaignContext.campaignName
+            : "Ficha do Personagem"
+        }
+        backHref={`/player/characters/${params.id}`}
+        backAriaLabel="Voltar para o hub do personagem"
+        backTitle={`Voltar para o hub do personagem — ${headerTitle}`}
+        backgroundImageUrl={headerCoverUrl}
+        backgroundImageTestId="character-header-world-cover"
+        actions={
+          <>
+            <span
+              aria-label={isConnected ? "Conectado à mesa" : "Desconectado da mesa"}
+              title={isConnected ? "Conectado à mesa" : "Desconectado da mesa"}
+              className={`h-2.5 w-2.5 shrink-0 rounded-full ${isConnected ? "bg-emerald-400" : "bg-red-500"}`}
+            />
+            <button
+              type="button"
+              data-testid="toggle-status-card-btn"
+              aria-expanded={!isStatusCardCollapsed}
+              aria-label={
+                isStatusCardCollapsed
+                  ? "Mostrar resumo do personagem"
+                  : "Ocultar resumo do personagem"
+              }
+              title={
+                isStatusCardCollapsed
+                  ? "Mostrar resumo do personagem"
+                  : "Ocultar resumo do personagem"
+              }
+              onClick={handleToggleStatusCardCollapsed}
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                headerCoverUrl
+                  ? "border-white/15 bg-black/40 text-gray-200 hover:bg-black/60 hover:text-white"
+                  : "border-secondary-border bg-dominant-container/70 text-secondary-pure hover:bg-dominant-container"
+              }`}
+            >
+              {isStatusCardCollapsed ? (
+                <ChevronDown size={16} aria-hidden="true" />
+              ) : (
+                <ChevronUp size={16} aria-hidden="true" />
+              )}
+            </button>
+          </>
+        }
+        trailingActions={
+          <button
+            type="button"
+            data-testid="character-header-settings-btn"
+            aria-label="Configurações"
+            title="Configurações"
+            onClick={() => setShowSettingsOverlay(true)}
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+              headerCoverUrl
+                ? "border-white/15 bg-black/40 text-gray-200 hover:bg-black/60 hover:text-white"
+                : "border-secondary-border bg-dominant-container/70 text-secondary-pure hover:bg-dominant-container"
+            }`}
+          >
+            <LmSettingsIcon className="h-4 w-4" aria-hidden={true} />
+          </button>
+        }
+      />
 
       {/* Banner de Combate Ativo */}
       {combatState?.active && combatState.combatants.length > 0 && (
@@ -1381,9 +1634,10 @@ export function CharacterDetail() {
           </div>
         )}
 
-        {/* Header Hero Card com Síntese de Status (Fixo/Sticky em todas as abas) */}
+        {/* Header Hero Card com Síntese de Status (100% retrátil pelo cabeçalho) */}
+        {!isStatusCardCollapsed && (
         <div
-          className={`sticky ${isCombatActive ? "top-[6.5rem]" : "top-14"} z-30 overflow-hidden rounded-2xl border border-secondary-border bg-secondary-card/95 backdrop-blur-md p-3.5 shadow-xl space-y-2.5 transition-all`}
+          className={`sticky ${isCombatActive ? "top-[calc(7.5rem+env(safe-area-inset-top,0px))]" : "top-[calc(5.25rem+env(safe-area-inset-top,0px))]"} z-30 overflow-hidden rounded-2xl border border-secondary-border bg-secondary-card/95 backdrop-blur-md p-3.5 shadow-xl space-y-2.5 transition-all`}
           data-testid="character-status-summary"
         >
           <div className="flex items-center gap-3.5">
@@ -1541,6 +1795,7 @@ export function CharacterDetail() {
             </div>
           </div>
         </div>
+        )}
 
         {/* Topo da ficha PF2e: CA, Percepção e Salvaguardas */}
         {isPf2eCampaign && (
@@ -1943,8 +2198,9 @@ export function CharacterDetail() {
               <CharacterSkillTreeTab
                 characterId={character.id}
                 characterLevel={character.level}
-                campaignId={character.campaignId}
+                campaignId={effectiveCampaignId}
                 refreshNonce={skillTreeRefreshNonce}
+                expandedHeight={isStatusCardCollapsed}
                 onCharacterUpdate={(updated) =>
                   setCharacter((prev) => (prev ? { ...prev, ...updated } : prev))
                 }
@@ -2030,40 +2286,77 @@ export function CharacterDetail() {
           </div>
         )}
 
-        {/* TAB 4: CONFIGURAÇÕES */}
-        {activeTab === "settings" && (
-          <div className="space-y-3 animate-in fade-in duration-200 flex-1 flex flex-col">
-            <div className="rounded-2xl border border-gray-800 bg-gray-900 p-4 space-y-4 shadow-sm">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-300">
-                Gerenciamento da Ficha
-              </h3>
+      </main>
 
-              <div className="flex flex-col gap-2 border-b border-gray-800 pb-4">
+      {/* Overlay de Configurações da Ficha (aberto pelo botão na extrema direita do cabeçalho) */}
+      {showSettingsOverlay && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Configurações da ficha"
+          data-testid="character-settings-overlay"
+          onClick={() => setShowSettingsOverlay(false)}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border-t border-secondary-border bg-secondary-card shadow-2xl sm:rounded-2xl sm:border"
+          >
+            <div className="flex items-center justify-between border-b border-secondary-border px-4 py-3">
+              <div className="flex items-center gap-2">
+                <LmSettingsIcon className="h-4 w-4 text-accent" aria-hidden={true} />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-secondary-pure">
+                  Gerenciamento da Ficha
+                </h3>
+              </div>
+              <button
+                type="button"
+                data-testid="character-settings-close-btn"
+                onClick={() => setShowSettingsOverlay(false)}
+                aria-label="Fechar configurações"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-secondary-border bg-dominant-deep text-secondary-muted hover:text-secondary-pure cursor-pointer"
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-4 overflow-y-auto p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+              <div className="flex flex-col gap-2 border-b border-secondary-border/80 pb-4">
                 <button
                   type="button"
-                  onClick={() => setShowDuelInviteModal(true)}
-                  className="w-full rounded-xl border border-rose-800/80 bg-rose-950/40 py-2.5 text-xs font-bold text-rose-300 hover:bg-rose-900/60"
+                  onClick={() => {
+                    setShowSettingsOverlay(false);
+                    setShowDuelInviteModal(true);
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-800/80 bg-rose-950/40 py-2.5 text-xs font-bold text-rose-300 hover:bg-rose-900/60 cursor-pointer"
                 >
-                  ⚔️ Duelo P2P
+                  <Swords size={14} aria-hidden="true" />
+                  <span>Duelo P2P</span>
                 </button>
                 {userShadowPoints > 0 && (
                   <button
                     type="button"
-                    onClick={() => setShowShadowModal(true)}
-                    className="w-full rounded-xl border border-purple-800/80 bg-purple-950/40 py-2.5 text-xs font-bold text-purple-300 hover:bg-purple-900/60"
+                    onClick={() => {
+                      setShowSettingsOverlay(false);
+                      setShowShadowModal(true);
+                    }}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-purple-800/80 bg-purple-950/40 py-2.5 text-xs font-bold text-purple-300 hover:bg-purple-900/60 cursor-pointer"
                   >
-                    🔮 Gastar Sombra ({userShadowPoints})
+                    <Sparkles size={14} aria-hidden="true" />
+                    <span>Gastar Sombra ({userShadowPoints})</span>
                   </button>
                 )}
               </div>
 
               {/* Upload de Foto */}
-              <details className="rounded-xl border border-secondary-border bg-secondary-card p-3">
-                <summary className="cursor-pointer py-2 text-sm font-semibold text-secondary-pure">
+              <details className="rounded-xl border border-secondary-border bg-dominant-deep/60 p-3">
+                <summary className="cursor-pointer py-1.5 text-sm font-semibold text-secondary-pure">
                   Avatar
                 </summary>
                 <div className="mt-3 space-y-3">
-                  <p className="mb-2 text-xs font-medium text-gray-400">Imagem do Personagem</p>
+                  <p className="mb-2 text-xs font-medium text-secondary-muted">
+                    Imagem do Personagem
+                  </p>
                   <ImageUpload
                     characterId={character.id}
                     currentImageUrl={character.imageUrl}
@@ -2076,8 +2369,8 @@ export function CharacterDetail() {
               </details>
 
               {/* Links Públicos de Compartilhamento */}
-              <details className="rounded-xl border border-secondary-border bg-secondary-card p-3">
-                <summary className="cursor-pointer py-2 text-sm font-semibold text-secondary-pure">
+              <details className="rounded-xl border border-secondary-border bg-dominant-deep/60 p-3">
+                <summary className="cursor-pointer py-1.5 text-sm font-semibold text-secondary-pure">
                   Compartilhar
                 </summary>
                 <div className="mt-3 space-y-3">
@@ -2086,8 +2379,8 @@ export function CharacterDetail() {
               </details>
 
               {/* Associação de Etiquetas NFC */}
-              <details className="rounded-xl border border-secondary-border bg-secondary-card p-3">
-                <summary className="cursor-pointer py-2 text-sm font-semibold text-secondary-pure">
+              <details className="rounded-xl border border-secondary-border bg-dominant-deep/60 p-3">
+                <summary className="cursor-pointer py-1.5 text-sm font-semibold text-secondary-pure">
                   NFC
                 </summary>
                 <div className="mt-3 space-y-3">
@@ -2095,29 +2388,35 @@ export function CharacterDetail() {
                 </div>
               </details>
 
-              {/* Exclusão do Personagem */}
-              <div className="pt-2">
+              {/* Navegação e Exclusão do Personagem */}
+              <div className="space-y-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => router.push("/player")}
-                  className="mb-2 flex w-full items-center justify-center gap-2 rounded-xl border border-gray-700 bg-gray-800 py-2.5 text-xs font-bold text-gray-200 hover:bg-gray-700"
+                  onClick={() => {
+                    setShowSettingsOverlay(false);
+                    router.push("/player");
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-secondary-border bg-dominant-deep py-2.5 text-xs font-bold text-secondary-pure hover:border-accent cursor-pointer"
                   title="Voltar para a Frente do Jogador"
                   aria-label="Voltar para a Frente do Jogador"
                 >
-                  <LmLogoutIcon className="h-5 w-5 text-gray-300" />
+                  <LmLogoutIcon className="h-4 w-4 text-secondary-offwhite" />
+                  <span>Voltar para a Frente do Jogador</span>
                 </button>
                 <button
+                  type="button"
                   onClick={handleDelete}
                   disabled={isDeleting}
-                  className="w-full rounded-xl border border-red-800/80 bg-red-950/40 py-2.5 text-xs font-bold text-red-300 hover:bg-red-900/60 disabled:opacity-50"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-red-800/80 bg-red-950/40 py-2.5 text-xs font-bold text-red-300 hover:bg-red-900/60 disabled:opacity-50 cursor-pointer"
                 >
-                  {isDeleting ? "Excluindo Ficha..." : "🗑️ Excluir Personagem"}
+                  <Trash2 size={14} aria-hidden="true" />
+                  <span>{isDeleting ? "Excluindo Ficha..." : "Excluir Personagem"}</span>
                 </button>
               </div>
             </div>
           </div>
-        )}
-      </main>
+        </div>
+      )}
 
       {/* Overlay Compacto de Turno do Jogador (apenas em combate ativo) */}
       {combatState && character && (
@@ -2155,11 +2454,6 @@ export function CharacterDetail() {
                 )}
               </span>
             ),
-          },
-          {
-            id: "settings",
-            label: "Configurações",
-            icon: <LmSettingsIcon className="h-6 w-6" />,
           },
         ]}
       />

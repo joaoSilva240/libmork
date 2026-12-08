@@ -135,16 +135,16 @@ describe("CharacterContent - TanStack Query Caching & Remount (#8)", () => {
       </QueryClientProvider>,
     );
 
-    // Initial render displays content
+    // Initial render displays content (sem Habilidades de Classe, agora na Árvore)
     await waitFor(() => {
       expect(screen.getByText("Raio Solar")).toBeInTheDocument();
       expect(screen.getByText("Elixir Élfico")).toBeInTheDocument();
       expect(screen.getByText("Abençoado")).toBeInTheDocument();
-      expect(screen.getByText("Foco Arcano")).toBeInTheDocument();
     });
+    expect(screen.queryByText("Foco Arcano")).not.toBeInTheDocument();
 
     const callsCountFirstMount = fetchSpy.mock.calls.length;
-    expect(callsCountFirstMount).toBe(4); // spells, items, conditions, benefits
+    expect(callsCountFirstMount).toBe(3); // spells, items, conditions
 
     // 2. User switches to "status" tab (CharacterContent unmounts)
     unmount();
@@ -166,7 +166,6 @@ describe("CharacterContent - TanStack Query Caching & Remount (#8)", () => {
     expect(screen.getByText("Raio Solar")).toBeInTheDocument();
     expect(screen.getByText("Elixir Élfico")).toBeInTheDocument();
     expect(screen.getByText("Abençoado")).toBeInTheDocument();
-    expect(screen.getByText("Foco Arcano")).toBeInTheDocument();
 
     // No new network requests made!
     expect(fetchSpy.mock.calls.length).toBe(callsCountFirstMount);

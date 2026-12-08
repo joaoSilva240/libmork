@@ -11,7 +11,7 @@ import { CharacterCard } from "@/components/characters/CharacterCard";
 import { MissingHabitantCard } from "@/components/systems/missing/MissingHabitantCard";
 import { MissingHabitantSheet } from "@/components/systems/missing/MissingHabitantSheet";
 import { PipBoySheet } from "@/components/systems/fallout";
-import { NotificationCenter } from "./NotificationCenter";
+import { PlayerHeader, PLAYER_HEADER_OFFSET_CLASS, type PlayerNavTab } from "./PlayerHeader";
 import { Spinner, Button } from "@/components/ui";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { ToastContainer } from "@/components/ui/Toast";
@@ -23,8 +23,6 @@ import {
   LmNavRiquezasIcon,
 } from "@/components/assets";
 import {
-  Menu,
-  MessageSquare,
   CalendarDays,
   Radiation,
   Palette,
@@ -79,7 +77,6 @@ export function PlayerDashboard() {
   >("characters");
   const [campaignsView, setCampaignsView] = useState<"campanhas" | "sessoes">("sessoes");
   const [hasNewInvites, setHasNewInvites] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [communityFullscreen, setCommunityFullscreen] = useState(false);
   const [viewMode, setViewMode] = useState<"gallery" | "list">("gallery");
   const [displayName, setDisplayName] = useState("Jogador");
@@ -656,113 +653,63 @@ export function PlayerDashboard() {
         activeTab === "community"
           ? isCommunityFullscreen
             ? ""
-            : "pt-[calc(5.5rem+env(safe-area-inset-top,0px))]"
-          : `${activeTab === "settings" ? "pt-[calc(8.25rem+env(safe-area-inset-top,0px))]" : "pt-[calc(5.5rem+env(safe-area-inset-top,0px))]"} pb-[calc(6rem+env(safe-area-inset-bottom,0px))]`
+            : PLAYER_HEADER_OFFSET_CLASS
+          : `${activeTab === "settings" ? "pt-[calc(8.25rem+env(safe-area-inset-top,0px))]" : PLAYER_HEADER_OFFSET_CLASS} pb-[calc(6rem+env(safe-area-inset-bottom,0px))]`
       }
     >
       {!isCommunityFullscreen && (
-        <header className="fixed inset-x-0 top-0 z-30 border-x-0 border-t-0 border-b border-secondary-border bg-secondary-card shadow-md pt-[calc(1rem+env(safe-area-inset-top,0px))]">
-          <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-4 pb-3">
-            <div>
-              <h1 className="text-xl font-bold text-secondary-pure">{displayName}</h1>
-              <p className="text-xs text-secondary-muted">Gerencie seus heróis e campanhas</p>
-            </div>
-            <div className="relative flex items-center gap-2">
-              <NotificationCenter />
-              <button
-                type="button"
-                aria-label="Menu do jogador"
-                aria-expanded={menuOpen}
-                aria-controls="player-menu"
-                onClick={() => setMenuOpen((v) => !v)}
-                className="rounded-lg p-3 text-secondary-pure hover:bg-dominant-container"
-              >
-                <Menu className="h-6 w-6" />
-              </button>
-              {menuOpen && (
-                <nav
-                  id="player-menu"
-                  aria-label="Menu do jogador"
-                  className="absolute right-0 top-full z-50 min-w-48 rounded-xl border border-secondary-border bg-secondary-card p-2 shadow-xl"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab("community");
-                      setCommunityFullscreen(false);
-                      setMenuOpen(false);
-                    }}
-                    className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-secondary-pure hover:bg-dominant-container"
+        <PlayerHeader
+          title={displayName}
+          subtitle="Gerencie seus heróis e campanhas"
+          onSelectPlayerTab={(tab: PlayerNavTab) => {
+            setActiveTab(tab);
+            if (tab === "community") {
+              setCommunityFullscreen(false);
+            }
+          }}
+          subBar={
+            activeTab === "settings" ? (
+              <div className="border-t border-secondary-border bg-secondary-card/95 backdrop-blur-md px-4 py-2">
+                <div className="mx-auto max-w-7xl">
+                  <nav
+                    className="grid grid-cols-2 gap-2"
+                    role="tablist"
+                    aria-label="Configurações do Tema e Interface"
                   >
-                    <MessageSquare className="h-6 w-6" />
-                    Chat
-                  </button>
-                  {(
-                    [
-                      ["characters", "Meus Personagens"],
-                      ["campaigns", "Campanhas"],
-                      ["wealth", "Tesouraria"],
-                      ["settings", "Configurações"],
-                    ] as const
-                  ).map(([id, label]) => (
                     <button
-                      key={id}
                       type="button"
-                      onClick={() => {
-                        setActiveTab(id);
-                        setMenuOpen(false);
-                      }}
-                      className="block w-full rounded-lg px-4 py-3 text-left text-secondary-pure hover:bg-dominant-container"
+                      role="tab"
+                      aria-selected={settingsSubTab !== "ui_details"}
+                      onClick={() => setSettingsSubTab("themes_colors")}
+                      className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                        settingsSubTab !== "ui_details"
+                          ? "bg-accent text-white shadow-sm ring-1 ring-accent"
+                          : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
+                      }`}
                     >
-                      {label}
+                      <Palette size={14} className="shrink-0" />
+                      <span className="truncate">Temas & Tipografia</span>
                     </button>
-                  ))}
-                </nav>
-              )}
-            </div>
-          </div>
-
-          {activeTab === "settings" && (
-            <div className="border-t border-secondary-border bg-secondary-card/95 backdrop-blur-md px-4 py-2">
-              <div className="mx-auto max-w-7xl">
-                <nav
-                  className="grid grid-cols-2 gap-2"
-                  role="tablist"
-                  aria-label="Configurações do Tema e Interface"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={settingsSubTab !== "ui_details"}
-                    onClick={() => setSettingsSubTab("themes_colors")}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
-                      settingsSubTab !== "ui_details"
-                        ? "bg-accent text-white shadow-sm ring-1 ring-accent"
-                        : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
-                    }`}
-                  >
-                    <Palette size={14} className="shrink-0" />
-                    <span className="truncate">Temas & Tipografia</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={settingsSubTab === "ui_details"}
-                    onClick={() => setSettingsSubTab("ui_details")}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
-                      settingsSubTab === "ui_details"
-                        ? "bg-accent text-white shadow-sm ring-1 ring-accent"
-                        : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
-                    }`}
-                  >
-                    <SlidersHorizontal size={14} className="shrink-0" />
-                    <span className="truncate">Detalhes</span>
-                  </button>
-                </nav>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={settingsSubTab === "ui_details"}
+                      onClick={() => setSettingsSubTab("ui_details")}
+                      className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                        settingsSubTab === "ui_details"
+                          ? "bg-accent text-white shadow-sm ring-1 ring-accent"
+                          : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
+                      }`}
+                    >
+                      <SlidersHorizontal size={14} className="shrink-0" />
+                      <span className="truncate">Detalhes</span>
+                    </button>
+                  </nav>
+                </div>
               </div>
-            </div>
-          )}
-        </header>
+            ) : undefined
+          }
+        />
       )}
 
       {activeTab === "characters" && (

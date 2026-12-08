@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { CharacterHub } from "../CharacterHub";
 
 const { patchSpy } = vi.hoisted(() => ({ patchSpy: vi.fn() }));
@@ -77,9 +77,12 @@ describe("CharacterHub (Issue #79)", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it("renderiza hero com identidade, XP, biografia e link da ficha", async () => {
+  it("renderiza hero com identidade, XP, biografia, cabeçalho unificado e link da ficha", async () => {
     render(<CharacterHub />);
-    expect(await screen.findByText("Artemis")).toBeInTheDocument();
+    const heroCard = await screen.findByTestId("character-hero-card");
+    expect(within(heroCard).getByText("Artemis")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Notificações" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Menu do jogador" })).toBeInTheDocument();
     expect(screen.getByText("Elfa")).toBeInTheDocument();
     expect(screen.getByText("Ladina")).toBeInTheDocument();
     expect(screen.getByText(/Nível 5/)).toBeInTheDocument();
@@ -99,7 +102,7 @@ describe("CharacterHub (Issue #79)", () => {
 
   it("dono vê compartilhar e edita a biografia via PATCH", async () => {
     render(<CharacterHub />);
-    await screen.findByText("Artemis");
+    await screen.findByTestId("character-hero-card");
     expect(screen.queryByTestId("mock-share-link")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Compartilhar personagem" }));
     expect(await screen.findByTestId("mock-share-link")).toBeInTheDocument();
@@ -118,14 +121,14 @@ describe("CharacterHub (Issue #79)", () => {
 
   it("edita nome e banner pelo menu do cabeçalho", async () => {
     render(<CharacterHub />);
-    await screen.findByText("Artemis");
+    const heroCard = await screen.findByTestId("character-hero-card");
     fireEvent.click(screen.getByRole("button", { name: "Editar personagem" }));
     fireEvent.click(screen.getByRole("tab", { name: "Nome" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Nome" }), {
       target: { value: "Artemis Nova" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
-    await screen.findByText("Artemis Nova");
+    await within(heroCard).findByText("Artemis Nova");
     fireEvent.click(screen.getByRole("button", { name: "Editar personagem" }));
     fireEvent.click(screen.getByRole("tab", { name: "Banner" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Banner" }), {
@@ -145,7 +148,7 @@ describe("CharacterHub (Issue #79)", () => {
 
   it("envia upload do banner com o destino correto", async () => {
     render(<CharacterHub />);
-    await screen.findByText("Artemis");
+    await screen.findByTestId("character-hero-card");
     fireEvent.click(screen.getByRole("button", { name: "Editar personagem" }));
     fireEvent.click(screen.getByRole("tab", { name: "Banner" }));
     fireEvent.click(screen.getByRole("button", { name: "Upload" }));
@@ -173,7 +176,7 @@ describe("CharacterHub (Issue #79)", () => {
       data: { ...ownerHub.data, isOwner: false, activeSession: null },
     };
     render(<CharacterHub />);
-    await screen.findByText("Artemis");
+    await screen.findByTestId("character-hero-card");
     expect(screen.queryByTestId("mock-share-link")).not.toBeInTheDocument();
     expect(screen.queryByTestId("edit-bio-button")).not.toBeInTheDocument();
     expect(screen.queryByTestId("session-active-link")).not.toBeInTheDocument();

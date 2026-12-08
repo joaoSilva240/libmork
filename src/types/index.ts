@@ -160,6 +160,17 @@ export type User = {
   createdAt: Date;
 };
 
+export type CharacterCampaignContext = {
+  campaignId: string;
+  campaignName: string;
+  approvalStatus: string;
+  worlds: Array<{
+    id: string;
+    name: string;
+    coverUrl: string | null;
+  }>;
+};
+
 export type Character = {
   id: string;
   ownerId: string;
@@ -188,6 +199,8 @@ export type Character = {
   campaignName?: string | null;
   /** Campanha ativa usada pelo realtime; nunca é o id do personagem. */
   campaignId?: string | null;
+  /** Todas as campanhas vinculadas ao personagem com seus respectivos mundos. */
+  campaignContexts?: CharacterCampaignContext[];
   /** Wallet de moedas do personagem (Issue #35). */
   coins?: {
     bronze: number;

@@ -4,10 +4,10 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { characters, characterCampaigns, rpgRaces } from "@/lib/db/schema";
+import { campaigns, characters, characterCampaigns, rpgRaces, worlds } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
 import { updateCharacterSchema } from "@/lib/validators/character";
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, and, asc, inArray } from "drizzle-orm";
 import { logger } from "@/lib/logger";
 import {
   AttributeMap,
@@ -48,15 +48,62 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const [campaignLink] = await db
-      .select({ campaignId: characterCampaigns.campaignId })
+    const campaignLinks = await db
+      .select({
+        campaignId: characterCampaigns.campaignId,
+        approvalStatus: characterCampaigns.approvalStatus,
+        campaignName: campaigns.name,
+      })
       .from(characterCampaigns)
-      .where(eq(characterCampaigns.characterId, id))
-      .limit(1);
+      .innerJoin(campaigns, eq(characterCampaigns.campaignId, campaigns.id))
+      .where(eq(characterCampaigns.characterId, id));
+
+    const campaignIds = campaignLinks.map((l) => l.campaignId);
+    const campaignWorldRows =
+      campaignIds.length > 0
+        ? await db
+            .select({
+              id: worlds.id,
+              campaignId: worlds.campaignId,
+              name: worlds.name,
+              coverUrl: worlds.coverUrl,
+            })
+            .from(worlds)
+            .where(inArray(worlds.campaignId, campaignIds))
+            .orderBy(asc(worlds.createdAt))
+        : [];
+
+    const worldsByCampaign = new Map<
+      string,
+      Array<{ id: string; name: string; coverUrl: string | null }>
+    >();
+    for (const w of campaignWorldRows) {
+      if (!w.campaignId) continue;
+      const list = worldsByCampaign.get(w.campaignId) ?? [];
+      list.push({ id: w.id, name: w.name, coverUrl: w.coverUrl ?? null });
+      worldsByCampaign.set(w.campaignId, list);
+    }
+
+    const sortedLinks = [...campaignLinks].sort((a, b) => {
+      const aApproved = a.approvalStatus === "approved" ? 0 : 1;
+      const bApproved = b.approvalStatus === "approved" ? 0 : 1;
+      return aApproved - bApproved;
+    });
+
+    const campaignContexts = sortedLinks.map((link) => ({
+      campaignId: link.campaignId,
+      campaignName: link.campaignName,
+      approvalStatus: link.approvalStatus,
+      worlds: worldsByCampaign.get(link.campaignId) ?? [],
+    }));
 
     return NextResponse.json({
       success: true,
-      data: { ...character, campaignId: campaignLink?.campaignId ?? null },
+      data: {
+        ...character,
+        campaignId: campaignContexts[0]?.campaignId ?? null,
+        campaignContexts,
+      },
     });
   } catch (error) {
     logger.error({ err: error }, "Erro ao obter personagem");

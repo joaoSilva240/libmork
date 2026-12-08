@@ -109,9 +109,9 @@ describe("CharacterDetail - Sticky Character Summary (Issue #11)", () => {
     const summaryCard = screen.getByTestId("character-status-summary");
     expect(summaryCard).toBeInTheDocument();
 
-    // Valida posicionamento sticky
+    // Valida posicionamento sticky logo abaixo do PlayerHeader fixo
     expect(summaryCard.className).toContain("sticky");
-    expect(summaryCard.className).toContain("top-14");
+    expect(summaryCard.className).toMatch(/top-\[calc\([^\]]+safe-area-inset-top/);
     expect(summaryCard.className).toContain("z-30");
     expect(summaryCard.className).toContain("backdrop-blur-md");
 

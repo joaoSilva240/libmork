@@ -930,41 +930,8 @@ describe("CharacterContent - Gallery Mode (#UI-005)", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("renders class features carousel below conditions when characterClassId is provided and handles unlock/locked state by level (#UI-009)", async () => {
-    const mockBenefits = [
-      {
-        id: "feat-1",
-        level: 1,
-        benefits: {
-          advantages: ["Ataque Poderoso"],
-          description: "Causa dano adicional ao atingir o alvo.",
-          hp_bonus: 5,
-          mana_bonus: 0,
-        },
-      },
-      {
-        id: "feat-3",
-        level: 3,
-        benefits: {
-          advantages: ["Postura Defensiva"],
-          description: "Aumenta a defesa em combate.",
-          hp_bonus: 2,
-          mana_bonus: 0,
-        },
-      },
-      {
-        id: "feat-5",
-        level: 5,
-        benefits: {
-          advantages: ["Golpe Fulminante"],
-          description: "Um ataque que desestabiliza o oponente.",
-          hp_bonus: 0,
-          mana_bonus: 4,
-        },
-      },
-    ];
-
-    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+  it("não exibe mais o carrossel duplicado de Habilidades de Classe na Mochila nem consulta /benefits", async () => {
+    const fetchSpy = vi.fn().mockImplementation((url: string) => {
       if (
         url.includes("/content/spells") ||
         url.includes("/content/items") ||
@@ -975,101 +942,12 @@ describe("CharacterContent - Gallery Mode (#UI-005)", () => {
           json: () => Promise.resolve({ data: { linked: [], available: [] } }),
         });
       }
-      if (url.includes("/classes/warrior-cls/benefits")) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve({ data: mockBenefits }),
-        });
-      }
       return Promise.resolve({
         ok: false,
         json: () => Promise.resolve({ error: "Not found" }),
       });
     });
-
-    renderWithQuery(
-      <CharacterContent
-        characterId="char-123"
-        characterClassId="warrior-cls"
-        characterLevel={3}
-        defaultType="items"
-        allowedTypes={["items", "spells", "conditions"]}
-      />,
-    );
-
-    // Verify 4th carousel title and count of unlocked features
-    await waitFor(() => {
-      expect(screen.getByText("⭐ Habilidades de Classe")).toBeInTheDocument();
-      expect(screen.getByText("(2/3 desbloqueadas)")).toBeInTheDocument();
-    });
-
-    // Level 1 feature (unlocked)
-    const feat1Card = screen.getByText("Ataque Poderoso").closest(".snap-start") as HTMLElement;
-    expect(feat1Card).toHaveClass(
-      "w-[28%]",
-      "min-w-[92px]",
-      "max-w-[110px]",
-      "aspect-square",
-      "p-2",
-      "snap-start",
-      "relative",
-      "overflow-hidden",
-    );
-    expect(feat1Card).toHaveClass("border-indigo-900/40");
-    expect(feat1Card).not.toHaveClass("grayscale");
-    expect(within(feat1Card).getByText("Desbloqueada")).toBeInTheDocument();
-    expect(within(feat1Card).getByText("Nv. 1")).toBeInTheDocument();
-
-    // Level 3 feature (unlocked)
-    const feat3Card = screen.getByText("Postura Defensiva").closest(".snap-start") as HTMLElement;
-    expect(feat3Card).not.toHaveClass("grayscale");
-    expect(within(feat3Card).getByText("Desbloqueada")).toBeInTheDocument();
-    expect(within(feat3Card).getByText("Nv. 3")).toBeInTheDocument();
-
-    // Level 5 feature (locked)
-    const feat5Card = screen.getByText("Golpe Fulminante").closest(".snap-start") as HTMLElement;
-    expect(feat5Card).toHaveClass("grayscale", "opacity-60", "bg-gray-950/90", "border-gray-800");
-    expect(within(feat5Card).getByText("Bloqueada (Nv. 5)")).toBeInTheDocument();
-    expect(within(feat5Card).getByText("🔒")).toBeInTheDocument();
-    expect(within(feat5Card).getByText("🔒")).toHaveClass("font-fantasy");
-  });
-
-  it("opens and closes detail modal for unlocked class feature card with bonuses and description (#UI-009)", async () => {
-    const mockBenefits = [
-      {
-        id: "feat-1",
-        level: 1,
-        benefits: {
-          advantages: ["Ataque Poderoso"],
-          description: "Causa dano adicional ao atingir o alvo.",
-          hp_bonus: 5,
-          mana_bonus: 0,
-        },
-      },
-    ];
-
-    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
-      if (
-        url.includes("/content/spells") ||
-        url.includes("/content/items") ||
-        url.includes("/content/conditions")
-      ) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve({ data: { linked: [], available: [] } }),
-        });
-      }
-      if (url.includes("/classes/warrior-cls/benefits")) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve({ data: mockBenefits }),
-        });
-      }
-      return Promise.resolve({
-        ok: false,
-        json: () => Promise.resolve({ error: "Not found" }),
-      });
-    });
+    globalThis.fetch = fetchSpy;
 
     renderWithQuery(
       <CharacterContent
@@ -1082,148 +960,12 @@ describe("CharacterContent - Gallery Mode (#UI-005)", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Ataque Poderoso")).toBeInTheDocument();
+      expect(screen.getByText(/Herança de Raça/i)).toBeInTheDocument();
     });
 
-    // Click card to open modal
-    const featCard = screen.getByText("Ataque Poderoso").closest(".snap-start")!;
-    fireEvent.click(featCard);
-
-    expect(screen.getByRole("dialog", { name: "Ataque Poderoso" })).toBeInTheDocument();
-    expect(screen.getByText("Habilidade de Classe · Nível 1")).toBeInTheDocument();
-    expect(screen.getByText("Habilidade Desbloqueada")).toBeInTheDocument();
-    expect(
-      screen.getByText(/Disponível para seu personagem \(Nível 3 ≥ 1\)\./i),
-    ).toBeInTheDocument();
-    expect(screen.getByText("+5 HP")).toBeInTheDocument();
-    expect(screen.getByText("Causa dano adicional ao atingir o alvo.")).toBeInTheDocument();
-
-    // Close modal via footer button
-    fireEvent.click(screen.getByText("Fechar"));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-
-  it("opens detail modal for locked class feature card with required level warning and mana bonus (#UI-009)", async () => {
-    const mockBenefits = [
-      {
-        id: "feat-8",
-        level: 8,
-        benefits: {
-          advantages: ["Tempestade de Golpes"],
-          description: "Desfere múltiplos ataques velozes.",
-          hp_bonus: 0,
-          mana_bonus: 10,
-        },
-      },
-    ];
-
-    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
-      if (
-        url.includes("/content/spells") ||
-        url.includes("/content/items") ||
-        url.includes("/content/conditions")
-      ) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve({ data: { linked: [], available: [] } }),
-        });
-      }
-      if (url.includes("/classes/monk-cls/benefits")) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve({ data: mockBenefits }),
-        });
-      }
-      return Promise.resolve({
-        ok: false,
-        json: () => Promise.resolve({ error: "Not found" }),
-      });
-    });
-
-    renderWithQuery(
-      <CharacterContent
-        characterId="char-123"
-        characterClassId="monk-cls"
-        characterLevel={2}
-        defaultType="items"
-        allowedTypes={["items", "spells", "conditions"]}
-      />,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText("Tempestade de Golpes")).toBeInTheDocument();
-    });
-
-    // Click locked card to open modal
-    const featCard = screen.getByText("Tempestade de Golpes").closest(".snap-start")!;
-    fireEvent.click(featCard);
-
-    expect(screen.getByRole("dialog", { name: "Tempestade de Golpes" })).toBeInTheDocument();
-    expect(screen.getByText("Habilidade Bloqueada")).toBeInTheDocument();
-    expect(
-      screen.getByText(/Requer que o personagem alcance o nível 8 \(Nível atual: 2\)\./i),
-    ).toBeInTheDocument();
-    expect(screen.getByText("+10 Mana")).toBeInTheDocument();
-    expect(screen.getByText("Desfere múltiplos ataques velozes.")).toBeInTheDocument();
-
-    // Close modal via top-right '✕' button
-    fireEvent.click(screen.getByText("✕"));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-
-  it("renders empty state when characterClassId is provided but class has no benefits, or when characterClassId is absent (#UI-009)", async () => {
-    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
-      if (
-        url.includes("/content/spells") ||
-        url.includes("/content/items") ||
-        url.includes("/content/conditions")
-      ) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve({ data: { linked: [], available: [] } }),
-        });
-      }
-      if (url.includes("/classes/empty-cls/benefits")) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve({ data: [] }),
-        });
-      }
-      return Promise.resolve({
-        ok: false,
-        json: () => Promise.resolve({ error: "Not found" }),
-      });
-    });
-
-    const { rerender } = renderWithQuery(
-      <CharacterContent
-        characterId="char-123"
-        characterClassId="empty-cls"
-        characterLevel={1}
-        defaultType="items"
-        allowedTypes={["items", "spells", "conditions"]}
-      />,
-    );
-
-    await waitFor(() => {
-      expect(
-        screen.getByText("Nenhuma habilidade cadastrada para esta classe"),
-      ).toBeInTheDocument();
-    });
-
-    rerender(
-      <CharacterContent
-        characterId="char-123"
-        characterClassId={null}
-        characterLevel={1}
-        defaultType="items"
-        allowedTypes={["items", "spells", "conditions"]}
-      />,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText("Nenhuma classe vinculada ao personagem")).toBeInTheDocument();
-    });
+    expect(screen.queryByText(/Habilidades de Classe/i)).not.toBeInTheDocument();
+    const calledUrls = fetchSpy.mock.calls.map(([u]) => String(u));
+    expect(calledUrls.some((u) => u.includes("/benefits"))).toBe(false);
   });
 
   describe("Race Heritage and Traits Section", () => {
@@ -2207,7 +1949,7 @@ describe("CharacterContent - Gallery Mode (#UI-005)", () => {
       fireEvent.click(screen.getByLabelText("Fechar"));
     });
 
-    it("prioritizes class feature translation over API fields with graceful fallback", async () => {
+    it("prioritizes class feature translation over API fields with graceful fallback", () => {
       const mockBenefits = [
         {
           id: "feat-trans",
@@ -2249,67 +1991,25 @@ describe("CharacterContent - Gallery Mode (#UI-005)", () => {
         },
       ];
 
-      globalThis.fetch = vi.fn().mockImplementation((url: string) => {
-        if (
-          url.includes("/content/spells") ||
-          url.includes("/content/items") ||
-          url.includes("/content/conditions")
-        ) {
-          return Promise.resolve({
-            ok: true,
-            json: () => Promise.resolve({ data: { linked: [], available: [] } }),
-          });
-        }
-        if (url.includes("/classes/fighter-cls/benefits")) {
-          return Promise.resolve({
-            ok: true,
-            json: () => Promise.resolve({ data: mockBenefits }),
-          });
-        }
-        return Promise.resolve({
-          ok: false,
-          json: () => Promise.resolve({ error: "Not found" }),
-        });
+      const parsed = parseClassBenefits(mockBenefits);
+      expect(parsed).toHaveLength(3);
+      expect(parsed[0]).toMatchObject({
+        name: "Retomar o Fôlego",
+        description: "Você possui uma reserva limitada de vigor da qual pode extrair forças.",
+        level: 1,
+        hpBonus: 5,
       });
-
-      renderWithQuery(
-        <CharacterContent
-          characterId="char-123"
-          characterClassId="fighter-cls"
-          characterLevel={3}
-          defaultType="items"
-          allowedTypes={["items", "spells", "conditions"]}
-        />,
-      );
-
-      // Verify translated and fallback feature names in gallery
-      await waitFor(() => {
-        expect(screen.getByText("Retomar o Fôlego")).toBeInTheDocument();
-        expect(screen.getByText("Surto de Ação")).toBeInTheDocument();
-        expect(screen.getByText("Extra Attack")).toBeInTheDocument();
+      expect(parsed[1]).toMatchObject({
+        name: "Surto de Ação",
+        description: "Você pode se esforçar além dos seus limites normais.",
+        level: 2,
+        manaBonus: 5,
       });
-
-      expect(screen.queryByText("Second Wind")).not.toBeInTheDocument();
-      expect(screen.queryByText("Action Surge")).not.toBeInTheDocument();
-
-      // Open translated feat modal
-      fireEvent.click(screen.getByText("Retomar o Fôlego").closest(".snap-start")!);
-      expect(screen.getByRole("dialog", { name: "Retomar o Fôlego" })).toBeInTheDocument();
-      expect(
-        screen.getByText("Você possui uma reserva limitada de vigor da qual pode extrair forças."),
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByText("You have a limited well of stamina that you can draw upon."),
-      ).not.toBeInTheDocument();
-      fireEvent.click(screen.getByLabelText("Fechar"));
-
-      // Open fallback feat modal
-      fireEvent.click(screen.getByText("Extra Attack").closest(".snap-start")!);
-      expect(screen.getByRole("dialog", { name: "Extra Attack" })).toBeInTheDocument();
-      expect(
-        screen.getByText("You can attack twice whenever you take the Attack action."),
-      ).toBeInTheDocument();
-      fireEvent.click(screen.getByLabelText("Fechar"));
+      expect(parsed[2]).toMatchObject({
+        name: "Extra Attack",
+        description: "You can attack twice whenever you take the Attack action.",
+        level: 3,
+      });
     });
 
     it("validates helper functions unit logic directly", () => {

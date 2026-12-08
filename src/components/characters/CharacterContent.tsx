@@ -8,7 +8,6 @@ import { getConditionIconPath } from "@/lib/utils/conditionIcons";
 import {
   useCharacterContentQuery,
   useCharacterGalleryContentQuery,
-  useClassBenefitsQuery,
   useRaceDetailsQuery,
 } from "@/hooks/queries/useCharacterContentQueries";
 import type { ContentType, CharacterContentType } from "@/lib/validators/content";
@@ -461,7 +460,6 @@ export function CharacterContent({
   characterHpMax,
   onStartRolling,
   onEndRolling,
-  characterClassId,
   characterRaceId,
   characterLevel,
   characterActiveHeritages,
@@ -476,7 +474,6 @@ export function CharacterContent({
     allowedTypes?.includes("items") && allowedTypes?.includes("spells"),
   );
   const [activeType, setActiveType] = useState<ContentType>(defaultType);
-  const [selectedClassBenefit, setSelectedClassBenefit] = useState<ClassBenefitItem | null>(null);
   const [selectedRaceFeature, setSelectedRaceFeature] = useState<RaceFeatureItem | null>(null);
   const [prevCharacterId, setPrevCharacterId] = useState(characterId);
   const [activeHeritages, setActiveHeritages] = useState<string[]>(characterActiveHeritages ?? []);
@@ -492,9 +489,6 @@ export function CharacterContent({
     enabled: !isGalleryMode,
   });
   const galleryQueries = useCharacterGalleryContentQuery(characterId, {
-    enabled: isGalleryMode,
-  });
-  const classBenefitsQuery = useClassBenefitsQuery(characterClassId, {
     enabled: isGalleryMode,
   });
   const raceDetailsQuery = useRaceDetailsQuery(characterRaceId, {
@@ -513,11 +507,6 @@ export function CharacterContent({
         conditions: galleryQueries.conditions.data?.data.linked ?? [],
       }
     : { spells: [], items: [], conditions: [] };
-
-  const classBenefits =
-    isGalleryMode && classBenefitsQuery.data?.data
-      ? parseClassBenefits(classBenefitsQuery.data.data)
-      : [];
 
   const raceData = isGalleryMode && raceDetailsQuery.data?.data ? raceDetailsQuery.data.data : null;
   const raceFeatures: RaceFeatureItem[] =
@@ -550,7 +539,6 @@ export function CharacterContent({
     ? galleryQueries.spells.isLoading ||
       galleryQueries.items.isLoading ||
       galleryQueries.conditions.isLoading ||
-      (Boolean(characterClassId) && classBenefitsQuery.isLoading) ||
       (Boolean(characterRaceId) && raceDetailsQuery.isLoading)
     : contentQuery.isLoading;
   const [equippedItemIds, setEquippedItemIds] = useState<string[]>(() => {
@@ -1581,84 +1569,7 @@ export function CharacterContent({
               )}
             </div>
 
-            {/* Seção 4: Habilidades de Classe */}
-            <div>
-              <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-indigo-400 flex items-center justify-between">
-                <span>⭐ Habilidades de Classe</span>
-                <span className="text-[10px] text-gray-400 font-normal">
-                  ({classBenefits.filter((b) => (characterLevel ?? 1) >= b.level).length}/
-                  {classBenefits.length} desbloqueadas)
-                </span>
-              </h4>
-              {classBenefits.length === 0 ? (
-                <p className="py-2 text-xs text-gray-500 italic">
-                  {characterClassId
-                    ? "Nenhuma habilidade cadastrada para esta classe"
-                    : "Nenhuma classe vinculada ao personagem"}
-                </p>
-              ) : (
-                <div className="flex gap-2 overflow-x-auto pb-2 pt-1 scroll-smooth scrollbar-hide snap-x">
-                  {classBenefits.map((feat) => {
-                    const isUnlocked = (characterLevel ?? 1) >= feat.level;
-                    return (
-                      <div
-                        key={feat.id}
-                        onClick={() => (!isBusy ? setSelectedClassBenefit(feat) : undefined)}
-                        className={`w-[28%] min-w-[92px] max-w-[110px] aspect-square shrink-0 rounded-xl p-2 snap-start relative overflow-hidden flex flex-col justify-end items-center text-center group cursor-pointer transition-all active:scale-[0.98] ${
-                          isUnlocked
-                            ? "border border-indigo-900/40 bg-gray-950 hover:border-indigo-600 hover:bg-indigo-950/20"
-                            : "border border-gray-800 bg-gray-950/90 grayscale opacity-60 hover:opacity-80"
-                        }`}
-                      >
-                        {/* Background Icon / Crest */}
-                        <div className="absolute inset-0 z-0 flex items-center justify-center opacity-40 pointer-events-none overflow-hidden">
-                          <span className="font-dings text-4xl text-indigo-400 select-none">U</span>
-                        </div>
-
-                        {/* Shadow degradê */}
-                        <div className="absolute inset-0 z-10 bg-gradient-to-t from-gray-950 via-gray-950/80 to-transparent pointer-events-none" />
-
-                        {/* Ícone estilizado em cima para itens bloqueados */}
-                        {!isUnlocked && (
-                          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center pointer-events-none -mt-3">
-                            <span className="font-fantasy text-2xl text-amber-400/90 select-none drop-shadow">
-                              🔒
-                            </span>
-                            <span className="text-[8px] font-bold uppercase tracking-wider text-gray-300 bg-black/80 px-1 rounded mt-0.5 border border-gray-700/60 font-sans">
-                              Nv. {feat.level}
-                            </span>
-                          </div>
-                        )}
-
-                        {/* Badge de Nível para Desbloqueados */}
-                        {isUnlocked && (
-                          <div className="absolute top-1.5 right-1.5 z-20 flex items-center rounded-full bg-indigo-950/80 px-1.5 py-0.2 border border-indigo-700/60 text-[8px] font-bold text-indigo-300">
-                            Nv. {feat.level}
-                          </div>
-                        )}
-
-                        {/* Detalhes do Card */}
-                        <div className="relative z-20 flex flex-col items-center justify-end w-full min-w-0">
-                          <p
-                            className="text-[11px] font-bold text-white truncate w-full"
-                            title={feat.name}
-                          >
-                            {feat.name}
-                          </p>
-                          <span
-                            className={`mt-0.5 text-[9px] font-medium truncate w-full leading-tight ${isUnlocked ? "text-indigo-300" : "text-gray-500"}`}
-                          >
-                            {isUnlocked ? "Desbloqueada" : `Bloqueada (Nv. ${feat.level})`}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Seção 5: Herança de Raça */}
+            {/* Seção 4: Herança de Raça */}
             <div>
               <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center justify-between">
                 <span>🧬 Herança de Raça</span>
@@ -2245,138 +2156,6 @@ export function CharacterContent({
                         </button>
                       </>
                     )}
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
-
-        {selectedClassBenefit &&
-          (() => {
-            const isUnlocked = (characterLevel ?? 1) >= selectedClassBenefit.level;
-            return (
-              <div
-                className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-                onClick={() => setSelectedClassBenefit(null)}
-                role="dialog"
-                aria-modal="true"
-                aria-label={selectedClassBenefit.name}
-              >
-                <div
-                  className="relative w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl border border-gray-800 bg-gray-950 shadow-2xl overflow-hidden"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {/* Cabeçalho */}
-                  <div className="flex items-center justify-between border-b border-gray-800 p-4">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="h-10 w-10 shrink-0 rounded-lg overflow-hidden bg-gray-900 border border-indigo-500/40 flex items-center justify-center">
-                        <span className="font-dings text-2xl text-indigo-400 select-none">U</span>
-                      </div>
-                      <div className="min-w-0">
-                        <h3
-                          className="text-sm font-bold text-white truncate"
-                          title={selectedClassBenefit.name}
-                        >
-                          {selectedClassBenefit.name}
-                        </h3>
-                        <span className="text-[11px] font-medium text-gray-400">
-                          Habilidade de Classe · Nível {selectedClassBenefit.level}
-                        </span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedClassBenefit(null)}
-                      aria-label="Fechar"
-                      className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors cursor-pointer"
-                    >
-                      ✕
-                    </button>
-                  </div>
-
-                  {/* Corpo com Scroll */}
-                  <div className="overflow-y-auto p-4 space-y-4 max-h-[60vh]">
-                    {/* Status do Desbloqueio */}
-                    {isUnlocked ? (
-                      <div className="rounded-lg bg-emerald-950/40 border border-emerald-800/60 p-3 flex items-center gap-3">
-                        <span className="text-emerald-400 text-lg select-none">✓</span>
-                        <div>
-                          <p className="text-xs font-bold text-emerald-300">
-                            Habilidade Desbloqueada
-                          </p>
-                          <p className="text-[11px] text-emerald-400/80">
-                            Disponível para seu personagem (Nível {characterLevel ?? 1} ≥{" "}
-                            {selectedClassBenefit.level}).
-                          </p>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="rounded-lg bg-gray-900/80 border border-amber-800/40 p-3 flex items-center gap-3">
-                        <span className="font-fantasy text-amber-400 text-lg select-none">🔒</span>
-                        <div>
-                          <p className="text-xs font-bold text-amber-300">Habilidade Bloqueada</p>
-                          <p className="text-[11px] text-gray-400">
-                            Requer que o personagem alcance o nível {selectedClassBenefit.level}{" "}
-                            (Nível atual: {characterLevel ?? 1}).
-                          </p>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Metadados / Bônus */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      <div className="rounded-lg bg-gray-900/80 border border-gray-800/80 p-2 text-center">
-                        <span className="text-[10px] uppercase tracking-wider text-gray-400 block">
-                          Nível Exigido
-                        </span>
-                        <span className="text-xs font-bold text-indigo-300">
-                          Nível {selectedClassBenefit.level}
-                        </span>
-                      </div>
-                      {selectedClassBenefit.hpBonus > 0 && (
-                        <div className="rounded-lg bg-gray-900/80 border border-gray-800/80 p-2 text-center">
-                          <span className="text-[10px] uppercase tracking-wider text-gray-400 block">
-                            Bônus de HP
-                          </span>
-                          <span className="text-xs font-bold text-emerald-400">
-                            +{selectedClassBenefit.hpBonus} HP
-                          </span>
-                        </div>
-                      )}
-                      {selectedClassBenefit.manaBonus > 0 && (
-                        <div className="rounded-lg bg-gray-900/80 border border-gray-800/80 p-2 text-center">
-                          <span className="text-[10px] uppercase tracking-wider text-gray-400 block">
-                            Bônus de Mana
-                          </span>
-                          <span className="text-xs font-bold text-blue-400">
-                            +{selectedClassBenefit.manaBonus} Mana
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Descrição Completa */}
-                    {Boolean(selectedClassBenefit.description) && (
-                      <div className="space-y-1">
-                        <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block">
-                          Descrição
-                        </span>
-                        <div className="text-xs text-gray-300 leading-relaxed whitespace-pre-wrap rounded-lg bg-gray-900/40 p-3 border border-gray-800/60">
-                          {selectedClassBenefit.description}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Rodapé */}
-                  <div className="border-t border-gray-800 p-4 flex justify-end bg-gray-900/50">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedClassBenefit(null)}
-                      className="rounded-lg border border-gray-700 bg-gray-800 px-4 py-1.5 text-xs font-bold text-gray-200 hover:bg-gray-700 hover:text-white transition-colors cursor-pointer"
-                    >
-                      Fechar
-                    </button>
                   </div>
                 </div>
               </div>

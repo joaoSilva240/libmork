@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Pencil, ScrollText, Swords, Share2 } from "lucide-react";
+import { Pencil, ScrollText, Swords, Share2 } from "lucide-react";
+import { PlayerHeader, PLAYER_HEADER_OFFSET_CLASS } from "@/components/player/PlayerHeader";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui";
 import { CharacterHeroCard } from "./CharacterHeroCard";
@@ -64,40 +65,36 @@ export function CharacterHub() {
   }
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-4 px-4 pb-8">
-      <header className="flex items-center justify-between border-b border-secondary-border bg-secondary-card px-4 py-3">
-        <Link
-          href="/player"
-          className="flex items-center gap-2 text-sm font-bold text-secondary-pure hover:text-accent"
-          aria-label="Voltar para Personagens"
-        >
-          <ArrowLeft className="h-5 w-5 text-accent" />
-          Voltar para Personagens
-        </Link>
-        <div className="flex items-center gap-1">
-          {hub.isOwner && (
+    <div className={`mx-auto flex max-w-2xl flex-col gap-4 px-4 pb-8 ${PLAYER_HEADER_OFFSET_CLASS}`}>
+      <PlayerHeader
+        title={hub.name}
+        subtitle={[hub.raceName, hub.className].filter(Boolean).join(" · ") || "Ficha Offline"}
+        backHref="/player"
+        backAriaLabel="Voltar para Personagens"
+        actions={
+          hub.isOwner ? (
             <>
               <button
                 type="button"
                 aria-label="Editar personagem"
                 data-testid="edit-bio-button"
                 onClick={() => setEditingBio(true)}
-                className="rounded-lg p-3 text-accent hover:bg-dominant-container"
+                className="rounded-lg p-2.5 text-accent hover:bg-dominant-container cursor-pointer"
               >
-                <Pencil className="h-5 w-5" />
+                <Pencil className="h-5 w-5" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 aria-label="Compartilhar personagem"
                 onClick={() => setSharing(true)}
-                className="rounded-lg p-3 text-accent hover:bg-dominant-container"
+                className="rounded-lg p-2.5 text-accent hover:bg-dominant-container cursor-pointer"
               >
-                <Share2 className="h-5 w-5" />
+                <Share2 className="h-5 w-5" aria-hidden="true" />
               </button>
             </>
-          )}
-        </div>
-      </header>
+          ) : null
+        }
+      />
       <CharacterHeroCard
         name={hub.name}
         imageUrl={hub.imageUrl}
