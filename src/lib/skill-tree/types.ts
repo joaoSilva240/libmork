@@ -37,6 +37,7 @@ export const SKILL_STAT_KEYS = [
   "hp_max",
   "mana_max",
   "block",
+  "armor_class",
   "speed",
   "extra_trained_skills",
 ] as const;
@@ -54,7 +55,10 @@ export interface SkillResourceConfig {
   usesPerRest?: number;
   restType?: SkillRestType;
   rollExpression?: string;
+  attackExpression?: string;
+  damageExpression?: string;
   damageType?: string;
+  criticalRange?: number;
 }
 
 export type SkillNodeEffect =
@@ -90,6 +94,19 @@ export type SkillNodeEffect =
       scope: SkillRollScope;
       expression: string;
       label: string;
+    }
+  | {
+      type: "grant_item";
+      itemId?: string | null;
+      itemName: string;
+      quantity?: number;
+      description?: string;
+      hitRoll?: string | null;
+      damageRoll?: string | null;
+    }
+  | {
+      type: "spell_circle_unlock";
+      maxCircle: number;
     }
   | {
       type: "narrative";
@@ -154,6 +171,7 @@ export interface CharacterSkillAllocationDTO {
   rank: number;
   unlockedAtLevel?: number;
   lockedPermanent?: boolean;
+  usesRemaining?: number | null;
   unlockedAt?: Date | string;
 }
 
@@ -212,6 +230,15 @@ export interface DraftCommitValidationResult {
 export interface AggregatedSkillTreeEffects {
   attributeBonuses: Record<SkillAttributeKey, number>;
   statBonuses: Record<SkillStatKey, number>;
+  grantedItems: Array<{
+    itemId?: string | null;
+    itemName: string;
+    quantity: number;
+    description?: string;
+    hitRoll?: string | null;
+    damageRoll?: string | null;
+    sourceNodeId: string;
+  }>;
   grantedSkills: Array<{ skillId?: string | null; skillName: string; sourceNodeId: string }>;
   grantedSpells: Array<{ spellId?: string | null; spellName: string; sourceNodeId: string }>;
   conditionImmunities: Array<{
@@ -219,6 +246,7 @@ export interface AggregatedSkillTreeEffects {
     conditionName: string;
     sourceNodeId: string;
   }>;
+  maxSpellCircleUnlocked: number;
   rollModifiers: Array<{
     scope: SkillRollScope;
     expression: string;
@@ -240,6 +268,7 @@ export interface AggregatedSkillTreeEffects {
     activationType: Exclude<SkillActivationType, "passive">;
     rank: number;
     maxRank: number;
+    usesRemaining?: number | null;
     branchName?: string | null;
     branchColor: string;
     resourceConfig: SkillResourceConfig;

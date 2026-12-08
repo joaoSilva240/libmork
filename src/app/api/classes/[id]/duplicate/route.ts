@@ -8,6 +8,8 @@ import { rpgClasses, classLevelBenefits } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
 import { eq } from "drizzle-orm";
 import { logger } from "@/lib/logger";
+import { cloneClassSkillTreeInTx } from "@/lib/server/skill-tree-service";
+import type { ClassLevelBenefit } from "@/types";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -64,6 +66,18 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
 
         await tx.insert(classLevelBenefits).values(duplicatedBenefits);
       }
+
+      // Clona também a Árvore de Habilidades (nós + arestas) para a classe duplicada
+      await cloneClassSkillTreeInTx(
+        tx,
+        existing.id,
+        duplicate.id,
+        { name: duplicate.name, description: duplicate.description },
+        originalBenefits.map((b) => ({
+          level: b.level,
+          benefits: (b.benefits as ClassLevelBenefit) ?? {},
+        })),
+      );
 
       return duplicate;
     });

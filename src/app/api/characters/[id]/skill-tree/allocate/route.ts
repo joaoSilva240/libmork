@@ -16,11 +16,16 @@ import { logger } from "@/lib/logger";
 import { computeSkillTreeEffects, validateDraftCommit } from "@/lib/skill-tree/engine";
 import {
   SkillTreeServiceError,
-  applySkillTreeEffectDeltaToCharacter,
+  applySkillTreeAttributeDelta,
   getCharacterSkillTreePayload,
   getOrCreateClassSkillTree,
   loadCharacterAllocations,
 } from "@/lib/server/skill-tree-service";
+import {
+  ensureRootSkillNodeAllocated,
+  reconcileCharacterDerivedStats,
+  syncCharacterSkillGrants,
+} from "@/lib/server/character-reconciler";
 import { allocateSkillNodesSchema } from "@/lib/validators/skill-tree";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -85,6 +90,8 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     }
 
     const result = await db.transaction(async (tx) => {
+      const committedBeforeRoot = await loadCharacterAllocations(tx, characterId, tree.id);
+      await ensureRootSkillNodeAllocated(tx, characterId, tree, character.level);
       const committed = await loadCharacterAllocations(tx, characterId, tree.id);
 
       const validation = validateDraftCommit({
@@ -108,7 +115,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         );
       }
 
-      const previousEffects = computeSkillTreeEffects(tree.nodes, committed);
+      const previousEffects = computeSkillTreeEffects(tree.nodes, committedBeforeRoot);
       const committedByNode = new Map(committed.map((c) => [c.nodeId, c]));
       const unlockedNodeNames: string[] = [];
       const nodeById = new Map(tree.nodes.map((n) => [n.id, n]));
@@ -152,12 +159,9 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       const nextCommitted = await loadCharacterAllocations(tx, characterId, tree.id);
       const nextEffects = computeSkillTreeEffects(tree.nodes, nextCommitted);
 
-      const updatedCharacter = await applySkillTreeEffectDeltaToCharacter(
-        tx,
-        characterId,
-        previousEffects,
-        nextEffects,
-      );
+      await applySkillTreeAttributeDelta(tx, characterId, previousEffects, nextEffects);
+      await syncCharacterSkillGrants(tx, characterId, tree, nextCommitted);
+      const updatedCharacter = (await reconcileCharacterDerivedStats(tx, characterId)) ?? character;
 
       let createdLog: typeof campaignLogs.$inferSelect | null = null;
       if (activeCampaignId && unlockedNodeNames.length > 0) {

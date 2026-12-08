@@ -9,6 +9,11 @@ import { requireAuth } from "@/lib/auth/session";
 import { PF2E_CLASSES, Pf2eClassDefinition } from "@/lib/content/pf2e-classes";
 import { translateContentWithLLM } from "@/lib/server/content-translation";
 import { logger } from "@/lib/logger";
+import {
+  ensureClassInitialItemsInLibrary,
+  persistCompiledSkillTreeInTx,
+} from "@/lib/server/skill-tree-service";
+import type { ClassLevelBenefit } from "@/types";
 
 async function importSinglePf2eClass(def: Pf2eClassDefinition, translateWithLLM: boolean) {
   try {
@@ -104,12 +109,14 @@ async function importSinglePf2eClass(def: Pf2eClassDefinition, translateWithLLM:
     }
 
     const createdClass = await db.transaction(async (tx) => {
+      const resolvedInitialItems = await ensureClassInitialItemsInLibrary(tx, finalInitialItems);
+
       const [newClass] = await tx
         .insert(rpgClasses)
         .values({
           name: finalName,
           description: finalDescription,
-          initialItems: finalInitialItems,
+          initialItems: resolvedInitialItems,
           proficiencies: finalProficiencies,
         })
         .returning();
@@ -132,6 +139,18 @@ async function importSinglePf2eClass(def: Pf2eClassDefinition, translateWithLLM:
       if (benefitRows.length > 0) {
         await tx.insert(classLevelBenefits).values(benefitRows);
       }
+
+      // Compila e persiste automaticamente a Árvore de Habilidades híbrida da classe PF2e
+      await persistCompiledSkillTreeInTx(
+        tx,
+        newClass.id,
+        { name: newClass.name, description: newClass.description },
+        benefitRows.map((row) => ({
+          level: row.level,
+          benefits: row.benefits as ClassLevelBenefit,
+        })),
+        { mode: "hybrid" },
+      );
 
       return newClass;
     });

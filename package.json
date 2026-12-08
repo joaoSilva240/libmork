@@ -31,7 +31,9 @@
     "test:coverage": "vitest run --coverage",
     "db:apply-character-banner": "node scripts/apply-character-banner-migration.js",
     "db:apply-world-time": "node scripts/apply-world-time-migration.js",
-    "db:apply-skill-tree": "node scripts/apply-skill-tree-migration.js"
+    "db:apply-skill-tree": "node scripts/apply-skill-tree-migration.js",
+    "db:apply-skill-tree-grants": "node scripts/apply-skill-tree-grants-migration.js",
+    "db:sync-class-trees": "node scripts/sync-legacy-class-skill-trees.js"
   },
   "dependencies": {
     "@3d-dice/dice-box-threejs": "0.0.12",

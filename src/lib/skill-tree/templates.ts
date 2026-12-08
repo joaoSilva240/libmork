@@ -2564,14 +2564,10 @@ export function buildSkillTreeFromClassBenefits(
 }
 
 /**
- * Resolve o template pré-ramificado ideal para qualquer classe (PF2e, D&D 5e ou custom).
- * Casa nomes em inglês ou português (com ou sem acentos); se a classe for customizada,
- * converte automaticamente seus `class_level_benefits`.
+ * Tenta casar o nome da classe com um dos 25 arquétipos curados (23 PF2e + 2 D&D 5e).
+ * Retorna `null` se for uma classe 100% customizada/homebrew.
  */
-export function resolveDefaultSkillTreeBlueprint(
-  className: string,
-  benefits?: ClassBenefitRowInput[],
-): SkillTreeBlueprint {
+export function findMatchingArchetypeBlueprint(className: string): SkillTreeBlueprint | null {
   const normalized = normalizeClassKey(className);
   const directKey = CLASS_NAME_ALIASES[normalized];
 
@@ -2582,7 +2578,6 @@ export function resolveDefaultSkillTreeBlueprint(
     }
   }
 
-  // Fallback por substring (ex: "Guerreiro (D&D 5e)", "Mago Arcano")
   for (const [alias, key] of Object.entries(CLASS_NAME_ALIASES)) {
     if (normalized.includes(alias)) {
       const spec = SPEC_BY_KEY.get(key);
@@ -2591,6 +2586,21 @@ export function resolveDefaultSkillTreeBlueprint(
       }
     }
   }
+
+  return null;
+}
+
+/**
+ * Resolve o template pré-ramificado ideal para qualquer classe (PF2e, D&D 5e ou custom).
+ * Casa nomes em inglês ou português (com ou sem acentos); se a classe for customizada,
+ * converte automaticamente seus `class_level_benefits`.
+ */
+export function resolveDefaultSkillTreeBlueprint(
+  className: string,
+  benefits?: ClassBenefitRowInput[],
+): SkillTreeBlueprint {
+  const matched = findMatchingArchetypeBlueprint(className);
+  if (matched) return matched;
 
   return buildSkillTreeFromClassBenefits({ name: className }, benefits ?? []);
 }

@@ -4,9 +4,11 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { GitBranch } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { RpgClass, InitialItem, Proficiencies, ClassLevelBenefit } from "@/types";
+import type { SkillNodeEffect } from "@/lib/skill-tree/types";
 import { ATTRIBUTES } from "@/lib/utils/constants";
 import type { Attribute } from "@/lib/utils/constants";
 import { Button, Form, Input, Spinner } from "@/components/ui";
+import { EffectBuilder } from "@/components/skill-tree/EffectBuilder";
 
 type Benefit = {
   id: string;
@@ -90,6 +92,12 @@ export function LibraryClasses({
   const [createBenefitHpBonus, setCreateBenefitHpBonus] = useState("8");
   const [createBenefitManaBonus, setCreateBenefitManaBonus] = useState("0");
   const [createBenefitExtraSkills, setCreateBenefitExtraSkills] = useState("0");
+  const [createBenefitAcBonus, setCreateBenefitAcBonus] = useState("0");
+  const [createBenefitBlockBonus, setCreateBenefitBlockBonus] = useState("0");
+  const [createBenefitSpeedBonus, setCreateBenefitSpeedBonus] = useState("0");
+  const [createBenefitStructuredEffects, setCreateBenefitStructuredEffects] = useState<
+    SkillNodeEffect[]
+  >([]);
   const [createBenefitAdvantages, setCreateBenefitAdvantages] = useState("");
   const [createBenefitDescription, setCreateBenefitDescription] = useState("");
   const [isCreating, setIsCreating] = useState(false);
@@ -116,6 +124,10 @@ export function LibraryClasses({
   const [benefitHpBonus, setBenefitHpBonus] = useState("0");
   const [benefitManaBonus, setBenefitManaBonus] = useState("0");
   const [benefitExtraSkills, setBenefitExtraSkills] = useState("0");
+  const [benefitAcBonus, setBenefitAcBonus] = useState("0");
+  const [benefitBlockBonus, setBenefitBlockBonus] = useState("0");
+  const [benefitSpeedBonus, setBenefitSpeedBonus] = useState("0");
+  const [benefitStructuredEffects, setBenefitStructuredEffects] = useState<SkillNodeEffect[]>([]);
   const [benefitAdvantages, setBenefitAdvantages] = useState("");
   const [benefitDescription, setBenefitDescription] = useState("");
   const [isSavingBenefit, setIsSavingBenefit] = useState(false);
@@ -297,6 +309,10 @@ export function LibraryClasses({
     setBenefitHpBonus("0");
     setBenefitManaBonus("0");
     setBenefitExtraSkills("0");
+    setBenefitAcBonus("0");
+    setBenefitBlockBonus("0");
+    setBenefitSpeedBonus("0");
+    setBenefitStructuredEffects([]);
     setBenefitAdvantages("");
     setBenefitDescription("");
     setEditingBenefitId(null);
@@ -311,6 +327,10 @@ export function LibraryClasses({
     setCreateBenefitHpBonus(String(createHpDie || 8));
     setCreateBenefitManaBonus(String(createManaProgression || 0));
     setCreateBenefitExtraSkills("0");
+    setCreateBenefitAcBonus("0");
+    setCreateBenefitBlockBonus("0");
+    setCreateBenefitSpeedBonus("0");
+    setCreateBenefitStructuredEffects([]);
     setCreateBenefitAdvantages("");
     setCreateBenefitDescription("");
   };
@@ -406,12 +426,21 @@ export function LibraryClasses({
       .map((a) => a.trim())
       .filter(Boolean);
 
+    const acBonus = Number(createBenefitAcBonus) || 0;
+    const blockBonus = Number(createBenefitBlockBonus) || 0;
+    const speedBonus = Number(createBenefitSpeedBonus) || 0;
+
     const benefits: ClassLevelBenefit = {
       attribute_bonuses:
         attributeBonus !== 0 ? { [createBenefitAttribute]: attributeBonus } : undefined,
       hp_bonus: Number(createBenefitHpBonus) || 0,
       mana_bonus: Number(createBenefitManaBonus) || 0,
+      armor_class_bonus: acBonus !== 0 ? acBonus : undefined,
+      block_bonus: blockBonus !== 0 ? blockBonus : undefined,
+      speed_bonus: speedBonus !== 0 ? speedBonus : undefined,
       extra_trained_skills: Number(createBenefitExtraSkills) || 0,
+      structured_effects:
+        createBenefitStructuredEffects.length > 0 ? createBenefitStructuredEffects : undefined,
       advantages: parsedAdvantages.length > 0 ? parsedAdvantages : undefined,
       description: createBenefitDescription || undefined,
     };
@@ -438,6 +467,14 @@ export function LibraryClasses({
     if (levelItem) {
       setCreateBenefitHpBonus(String(levelItem.benefits.hp_bonus || 0));
       setCreateBenefitManaBonus(String(levelItem.benefits.mana_bonus || 0));
+      setCreateBenefitAcBonus(String(levelItem.benefits.armor_class_bonus || 0));
+      setCreateBenefitBlockBonus(String(levelItem.benefits.block_bonus || 0));
+      setCreateBenefitSpeedBonus(String(levelItem.benefits.speed_bonus || 0));
+      setCreateBenefitStructuredEffects(
+        Array.isArray(levelItem.benefits.structured_effects)
+          ? levelItem.benefits.structured_effects
+          : [],
+      );
       setCreateBenefitExtraSkills(String(levelItem.benefits.extra_trained_skills || 0));
       setCreateBenefitAdvantages((levelItem.benefits.advantages || []).join(", "));
       setCreateBenefitDescription(levelItem.benefits.description || "");
@@ -453,6 +490,10 @@ export function LibraryClasses({
     } else {
       setCreateBenefitHpBonus(String(createHpDie || 8));
       setCreateBenefitManaBonus(String(createManaProgression || 0));
+      setCreateBenefitAcBonus("0");
+      setCreateBenefitBlockBonus("0");
+      setCreateBenefitSpeedBonus("0");
+      setCreateBenefitStructuredEffects([]);
       setCreateBenefitExtraSkills("0");
       setCreateBenefitAdvantages("");
       setCreateBenefitDescription("");
@@ -469,7 +510,7 @@ export function LibraryClasses({
   };
 
   // Criação Manual de Classe
-  const handleCreateClass = async (e?: React.FormEvent) => {
+  const handleCreateClass = async (e?: React.FormEvent, openTreeAfter = false) => {
     if (e) e.preventDefault();
     clearMessages();
     if (!createName.trim()) {
@@ -502,6 +543,7 @@ export function LibraryClasses({
         return;
       }
 
+      const createdId: string | undefined = data.data?.id;
       resetCreateForm();
       setShowCreateModal(false);
       setSuccessMessage(
@@ -512,6 +554,9 @@ export function LibraryClasses({
         }`,
       );
       await loadClasses();
+      if (openTreeAfter && createdId && onOpenSkillTree) {
+        onOpenSkillTree(createdId);
+      }
     } catch {
       setError("Erro de conexão. Tente novamente.");
     } finally {
@@ -520,8 +565,9 @@ export function LibraryClasses({
   };
 
   // Salvar Edição da Classe
-  const handleSaveEdit = async () => {
+  const handleSaveEdit = async (openTreeAfter = false) => {
     if (!detailClassId) return;
+    const savedClassId = detailClassId;
     clearMessages();
     setIsSavingEdit(true);
 
@@ -547,6 +593,10 @@ export function LibraryClasses({
 
       setSuccessMessage("Classe atualizada com sucesso!");
       await loadClasses();
+      if (openTreeAfter && onOpenSkillTree) {
+        closeClassDetails();
+        onOpenSkillTree(savedClassId);
+      }
     } catch {
       setError("Erro de conexão ao salvar classe.");
     } finally {
@@ -660,6 +710,10 @@ export function LibraryClasses({
         .map((a) => a.trim())
         .filter(Boolean);
 
+      const acBonus = Number(benefitAcBonus) || 0;
+      const blockBonus = Number(benefitBlockBonus) || 0;
+      const speedBonus = Number(benefitSpeedBonus) || 0;
+
       const benefitPayload = {
         level: Number(benefitLevel),
         benefits: {
@@ -667,7 +721,12 @@ export function LibraryClasses({
             attributeBonus !== 0 ? { [benefitAttribute]: attributeBonus } : undefined,
           hp_bonus: Number(benefitHpBonus) || 0,
           mana_bonus: Number(benefitManaBonus) || 0,
+          armor_class_bonus: acBonus !== 0 ? acBonus : undefined,
+          block_bonus: blockBonus !== 0 ? blockBonus : undefined,
+          speed_bonus: speedBonus !== 0 ? speedBonus : undefined,
           extra_trained_skills: Number(benefitExtraSkills) || 0,
+          structured_effects:
+            benefitStructuredEffects.length > 0 ? benefitStructuredEffects : undefined,
           advantages: parsedAdvantages.length > 0 ? parsedAdvantages : undefined,
           description: benefitDescription || undefined,
         },
@@ -717,6 +776,14 @@ export function LibraryClasses({
     setBenefitLevel(String(benefit.level));
     setBenefitHpBonus(String(benefit.benefits.hp_bonus || 0));
     setBenefitManaBonus(String(benefit.benefits.mana_bonus || 0));
+    setBenefitAcBonus(String(benefit.benefits.armor_class_bonus || 0));
+    setBenefitBlockBonus(String(benefit.benefits.block_bonus || 0));
+    setBenefitSpeedBonus(String(benefit.benefits.speed_bonus || 0));
+    setBenefitStructuredEffects(
+      Array.isArray(benefit.benefits.structured_effects)
+        ? benefit.benefits.structured_effects
+        : [],
+    );
     setBenefitExtraSkills(String(benefit.benefits.extra_trained_skills || 0));
     setBenefitAdvantages((benefit.benefits.advantages || []).join(", "));
     setBenefitDescription(benefit.benefits.description || "");
@@ -1574,6 +1641,36 @@ export function LibraryClasses({
                       />
                     </div>
 
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <Input
+                        label="CA +"
+                        name="benefit-ac"
+                        type="number"
+                        value={benefitAcBonus}
+                        onChange={(e) => setBenefitAcBonus(e.target.value)}
+                        disabled={isSavingBenefit}
+                        className="bg-gray-950 text-white text-xs"
+                      />
+                      <Input
+                        label="Bloqueio +"
+                        name="benefit-block"
+                        type="number"
+                        value={benefitBlockBonus}
+                        onChange={(e) => setBenefitBlockBonus(e.target.value)}
+                        disabled={isSavingBenefit}
+                        className="bg-gray-950 text-white text-xs"
+                      />
+                      <Input
+                        label="Desloc. + (m)"
+                        name="benefit-speed"
+                        type="number"
+                        value={benefitSpeedBonus}
+                        onChange={(e) => setBenefitSpeedBonus(e.target.value)}
+                        disabled={isSavingBenefit}
+                        className="bg-gray-950 text-white text-xs"
+                      />
+                    </div>
+
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                       <Input
                         label="Vantagens / Habilidades (separadas por vírgula)"
@@ -1597,6 +1694,18 @@ export function LibraryClasses({
                         className="bg-gray-950 text-white text-xs"
                       />
                     </div>
+
+                    <details className="rounded-xl border border-gray-800 bg-gray-950/70 p-2.5">
+                      <summary className="cursor-pointer text-xs font-semibold text-purple-300">
+                        Efeitos Estruturados do Nível ({benefitStructuredEffects.length})
+                      </summary>
+                      <div className="mt-2.5">
+                        <EffectBuilder
+                          effects={benefitStructuredEffects}
+                          onChange={setBenefitStructuredEffects}
+                        />
+                      </div>
+                    </details>
 
                     <div className="flex justify-end">
                       <button
@@ -1759,12 +1868,24 @@ export function LibraryClasses({
                 Fechar
               </button>
 
-              <div className="flex gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {onOpenSkillTree && detailClassId && (
+                  <button
+                    type="button"
+                    data-testid="class-edit-save-and-open-tree-btn"
+                    disabled={isSavingEdit}
+                    onClick={() => void handleSaveEdit(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-purple-700/70 bg-purple-950/60 px-3.5 py-2 text-xs font-bold text-purple-200 hover:bg-purple-900/70 disabled:opacity-50 cursor-pointer"
+                  >
+                    <GitBranch size={13} aria-hidden="true" />
+                    <span>Salvar e Editar Árvore</span>
+                  </button>
+                )}
                 <Button
                   type="button"
                   variant="master"
                   isLoading={isSavingEdit}
-                  onClick={handleSaveEdit}
+                  onClick={() => void handleSaveEdit(false)}
                   className="px-5 text-xs"
                 >
                   Salvar Alterações
@@ -2107,6 +2228,36 @@ export function LibraryClasses({
                       />
                     </div>
 
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <Input
+                        label="CA +"
+                        name="create-benefit-ac"
+                        type="number"
+                        value={createBenefitAcBonus}
+                        onChange={(e) => setCreateBenefitAcBonus(e.target.value)}
+                        disabled={isCreating}
+                        className="bg-gray-950 text-white text-xs"
+                      />
+                      <Input
+                        label="Bloqueio +"
+                        name="create-benefit-block"
+                        type="number"
+                        value={createBenefitBlockBonus}
+                        onChange={(e) => setCreateBenefitBlockBonus(e.target.value)}
+                        disabled={isCreating}
+                        className="bg-gray-950 text-white text-xs"
+                      />
+                      <Input
+                        label="Desloc. + (m)"
+                        name="create-benefit-speed"
+                        type="number"
+                        value={createBenefitSpeedBonus}
+                        onChange={(e) => setCreateBenefitSpeedBonus(e.target.value)}
+                        disabled={isCreating}
+                        className="bg-gray-950 text-white text-xs"
+                      />
+                    </div>
+
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                       <Input
                         label="Vantagens / Habilidades (separadas por vírgula)"
@@ -2130,6 +2281,18 @@ export function LibraryClasses({
                         className="bg-gray-950 text-white text-xs"
                       />
                     </div>
+
+                    <details className="rounded-xl border border-gray-800 bg-gray-950/70 p-2.5">
+                      <summary className="cursor-pointer text-xs font-semibold text-purple-300">
+                        Efeitos Estruturados do Nível ({createBenefitStructuredEffects.length})
+                      </summary>
+                      <div className="mt-2.5">
+                        <EffectBuilder
+                          effects={createBenefitStructuredEffects}
+                          onChange={setCreateBenefitStructuredEffects}
+                        />
+                      </div>
+                    </details>
 
                     <div className="flex justify-end gap-2">
                       <button
@@ -2310,15 +2473,30 @@ export function LibraryClasses({
                   <span>{createLevelBenefits.length}/20 níveis</span>
                 </div>
 
-                <Button
-                  type="button"
-                  variant="master"
-                  isLoading={isCreating}
-                  onClick={() => void handleCreateClass()}
-                  className="px-6 text-xs font-bold shadow-lg shadow-purple-950"
-                >
-                  Criar Classe Completa
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {onOpenSkillTree && (
+                    <button
+                      type="button"
+                      data-testid="class-create-save-and-open-tree-btn"
+                      disabled={isCreating}
+                      onClick={() => void handleCreateClass(undefined, true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-purple-700/70 bg-purple-950/60 px-4 py-2 text-xs font-bold text-purple-200 hover:bg-purple-900/70 disabled:opacity-50 cursor-pointer"
+                    >
+                      <GitBranch size={13} aria-hidden="true" />
+                      <span>Salvar e Editar Árvore</span>
+                    </button>
+                  )}
+
+                  <Button
+                    type="button"
+                    variant="master"
+                    isLoading={isCreating}
+                    onClick={() => void handleCreateClass(undefined, false)}
+                    className="px-6 text-xs font-bold shadow-lg shadow-purple-950"
+                  >
+                    Criar Classe Completa
+                  </Button>
+                </div>
               </div>
             </div>
           </div>

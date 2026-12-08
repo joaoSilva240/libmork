@@ -709,7 +709,9 @@ export function validateDraftCommit({
  */
 export function computeSkillTreeEffects(
   nodes: SkillTreeNodeDTO[],
-  allocations: Pick<CharacterSkillAllocationDTO, "nodeId" | "rank">[],
+  allocations: Array<
+    Pick<CharacterSkillAllocationDTO, "nodeId" | "rank"> & { usesRemaining?: number | null }
+  >,
 ): AggregatedSkillTreeEffects {
   const attributeBonuses = Object.fromEntries(
     SKILL_ATTRIBUTE_KEYS.map((key) => [key, 0]),
@@ -719,13 +721,16 @@ export function computeSkillTreeEffects(
     SKILL_STAT_KEYS.map((key) => [key, 0]),
   ) as Record<SkillStatKey, number>;
 
+  const grantedItems: AggregatedSkillTreeEffects["grantedItems"] = [];
   const grantedSkills: AggregatedSkillTreeEffects["grantedSkills"] = [];
   const grantedSpells: AggregatedSkillTreeEffects["grantedSpells"] = [];
   const conditionImmunities: AggregatedSkillTreeEffects["conditionImmunities"] = [];
   const rollModifiers: AggregatedSkillTreeEffects["rollModifiers"] = [];
   const narrativeEffects: AggregatedSkillTreeEffects["narrativeEffects"] = [];
   const activeAbilities: AggregatedSkillTreeEffects["activeAbilities"] = [];
+  let maxSpellCircleUnlocked = 0;
 
+  const seenItemKeys = new Set<string>();
   const seenSkillNames = new Set<string>();
   const seenSpellNames = new Set<string>();
   const seenImmunityNames = new Set<string>();
@@ -748,6 +753,7 @@ export function computeSkillTreeEffects(
         activationType: node.activationType,
         rank,
         maxRank: node.maxRank,
+        usesRemaining: alloc.usesRemaining ?? null,
         branchName: node.branchName,
         branchColor: node.branchColor,
         resourceConfig: node.resourceConfig ?? {},
@@ -768,6 +774,29 @@ export function computeSkillTreeEffects(
           const multiplier = effect.perRank === false ? 1 : rank;
           if (effect.stat in statBonuses) {
             statBonuses[effect.stat] += effect.value * multiplier;
+          }
+          break;
+        }
+        case "grant_item": {
+          const key = `${node.id}:${effect.itemName.trim().toLowerCase()}`;
+          if (effect.itemName.trim() && !seenItemKeys.has(key)) {
+            seenItemKeys.add(key);
+            grantedItems.push({
+              itemId: effect.itemId ?? null,
+              itemName: effect.itemName.trim(),
+              quantity: Math.max(1, Math.floor(effect.quantity ?? 1)),
+              description: effect.description,
+              hitRoll: effect.hitRoll ?? null,
+              damageRoll: effect.damageRoll ?? null,
+              sourceNodeId: node.id,
+            });
+          }
+          break;
+        }
+        case "spell_circle_unlock": {
+          const circle = Math.max(0, Math.floor(effect.maxCircle));
+          if (circle > maxSpellCircleUnlocked) {
+            maxSpellCircleUnlocked = circle;
           }
           break;
         }
@@ -833,9 +862,11 @@ export function computeSkillTreeEffects(
   return {
     attributeBonuses,
     statBonuses,
+    grantedItems,
     grantedSkills,
     grantedSpells,
     conditionImmunities,
+    maxSpellCircleUnlocked,
     rollModifiers,
     narrativeEffects,
     activeAbilities,

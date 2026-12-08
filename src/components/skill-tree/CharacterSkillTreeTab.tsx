@@ -40,6 +40,34 @@ function useOptionalSocket() {
   }
 }
 
+export interface ActivatedSkillAbilityRollSummary {
+  formula: string;
+  total: number;
+  detail: string;
+  valid: boolean;
+  rolledDice?: Array<{ sides: number; value: number }>;
+}
+
+export interface ActivatedSkillAbilityResult {
+  nodeId: string;
+  nodeName: string;
+  activationType: "active" | "reaction";
+  manaCost: number;
+  manaPointsCurrent: number;
+  usesRemaining: number | null;
+  usesPerRest: number | null;
+  attackExpression?: string | null;
+  damageExpression?: string | null;
+  damageType?: string | null;
+  rollExpression?: string | null;
+  rollResult?: {
+    attack?: ActivatedSkillAbilityRollSummary | null;
+    damage?: ActivatedSkillAbilityRollSummary | null;
+    roll?: ActivatedSkillAbilityRollSummary | null;
+    damageType?: string | null;
+  } | null;
+}
+
 export interface CharacterSkillTreeTabProps {
   characterId: string;
   characterLevel: number;
@@ -47,6 +75,8 @@ export interface CharacterSkillTreeTabProps {
   refreshNonce?: number;
   onCharacterUpdate?: (updated: Partial<Character>) => void;
   onAvailablePointsChange?: (points: number) => void;
+  onAbilityActivated?: (result: ActivatedSkillAbilityResult) => void;
+  onTreeCommitted?: () => void;
 }
 
 interface SkillTreeApiData {
@@ -72,6 +102,8 @@ export function CharacterSkillTreeTab({
   refreshNonce = 0,
   onCharacterUpdate,
   onAvailablePointsChange,
+  onAbilityActivated,
+  onTreeCommitted,
 }: CharacterSkillTreeTabProps) {
   const socketCtx = useOptionalSocket();
   const [data, setData] = useState<SkillTreeApiData | null>(null);
@@ -190,21 +222,34 @@ export function CharacterSkillTreeTab({
     });
   }, [tree, effectiveLevel, bonusPoints, committedAllocations, draftAllocations]);
 
+  const committedByNodeId = useMemo(
+    () => new Map(committedAllocations.map((a) => [a.nodeId, a])),
+    [committedAllocations],
+  );
+
   const activeEffects: AggregatedSkillTreeEffects | null = useMemo(() => {
     if (!tree || !snapshot) return null;
     const effectiveAllocs = tree.nodes
-      .map((n) => ({ nodeId: n.id, rank: snapshot.nodeStates[n.id]?.effectiveRank ?? 0 }))
+      .map((n) => ({
+        nodeId: n.id,
+        rank: snapshot.nodeStates[n.id]?.effectiveRank ?? 0,
+        usesRemaining: committedByNodeId.get(n.id)?.usesRemaining ?? null,
+      }))
       .filter((e) => e.rank > 0);
     return computeSkillTreeEffects(tree.nodes, effectiveAllocs);
-  }, [tree, snapshot]);
+  }, [tree, snapshot, committedByNodeId]);
 
   const committedEffects: AggregatedSkillTreeEffects | null = useMemo(() => {
     if (!tree || !snapshot) return null;
     const committedAllocs = tree.nodes
-      .map((n) => ({ nodeId: n.id, rank: snapshot.nodeStates[n.id]?.committedRank ?? 0 }))
+      .map((n) => ({
+        nodeId: n.id,
+        rank: snapshot.nodeStates[n.id]?.committedRank ?? 0,
+        usesRemaining: committedByNodeId.get(n.id)?.usesRemaining ?? null,
+      }))
       .filter((e) => e.rank > 0);
     return computeSkillTreeEffects(tree.nodes, committedAllocs);
-  }, [tree, snapshot]);
+  }, [tree, snapshot, committedByNodeId]);
 
   const nodeMap = useMemo(
     () => new Map((tree?.nodes ?? []).map((n) => [n.id, n])),
@@ -332,6 +377,8 @@ export function CharacterSkillTreeTab({
         });
       }
 
+      onTreeCommitted?.();
+
       const activeCampId = campaignId || data?.character?.campaignId;
       if (activeCampId && socketCtx?.socket) {
         socketCtx.socket.emit("skill-tree-updated", {
@@ -381,15 +428,70 @@ export function CharacterSkillTreeTab({
       }
 
       const result = json.data;
+      const usesSuffix =
+        typeof result.usesRemaining === "number" && typeof result.usesPerRest === "number"
+          ? ` (${result.usesRemaining}/${result.usesPerRest} usos)`
+          : "";
       setFeedback({
         text: `${result.nodeName} ativada!${
           result.manaCost > 0 ? ` (-${result.manaCost} Mana)` : ""
-        }${result.rollExpression ? ` · Rolagem: ${result.rollExpression}` : ""}`,
+        }${usesSuffix}${result.rollExpression ? ` · Rolagem: ${result.rollExpression}` : ""}`,
       });
+
+      // Atualiza `usesRemaining` localmente para feedback imediato
+      if (typeof result.usesRemaining === "number") {
+        setData((prev) => {
+          if (!prev) return prev;
+          const exists = prev.allocations.some((a) => a.nodeId === nodeId);
+          const nextAllocs = exists
+            ? prev.allocations.map((a) =>
+                a.nodeId === nodeId ? { ...a, usesRemaining: result.usesRemaining } : a,
+              )
+            : [
+                ...prev.allocations,
+                {
+                  nodeId,
+                  rank: 1,
+                  lockedPermanent: true,
+                  usesRemaining: result.usesRemaining,
+                },
+              ];
+          return {
+            ...prev,
+            allocations: nextAllocs,
+            character: {
+              ...prev.character,
+              ...(typeof result.manaPointsCurrent === "number"
+                ? { manaPointsCurrent: result.manaPointsCurrent }
+                : {}),
+            },
+          };
+        });
+      }
 
       if (typeof result.manaPointsCurrent === "number") {
         onCharacterUpdate?.({ manaPointsCurrent: result.manaPointsCurrent });
       }
+
+      const targetNode = nodeMap.get(nodeId);
+      onAbilityActivated?.({
+        nodeId,
+        nodeName: result.nodeName ?? targetNode?.name ?? "Habilidade",
+        activationType:
+          targetNode?.activationType === "reaction" ? "reaction" : "active",
+        manaCost: result.manaCost ?? 0,
+        manaPointsCurrent:
+          typeof result.manaPointsCurrent === "number"
+            ? result.manaPointsCurrent
+            : (data?.character?.manaPointsCurrent ?? 0),
+        usesRemaining: result.usesRemaining ?? null,
+        usesPerRest: result.usesPerRest ?? null,
+        attackExpression: result.attackExpression ?? null,
+        damageExpression: result.damageExpression ?? null,
+        damageType: result.damageType ?? null,
+        rollExpression: result.rollExpression ?? null,
+        rollResult: result.rollResult ?? null,
+      });
 
       const activeCampId = campaignId || data?.character?.campaignId;
       if (activeCampId && socketCtx?.socket) {
@@ -457,8 +559,15 @@ export function CharacterSkillTreeTab({
       bonusChips.push(`+${activeEffects.statBonuses.mana_max} Mana`);
     if (activeEffects.statBonuses.block)
       bonusChips.push(`+${activeEffects.statBonuses.block} Bloqueio`);
+    if (activeEffects.statBonuses.armor_class)
+      bonusChips.push(`+${activeEffects.statBonuses.armor_class} CA`);
     if (activeEffects.statBonuses.speed)
       bonusChips.push(`+${activeEffects.statBonuses.speed} Desl.`);
+    if (activeEffects.maxSpellCircleUnlocked > 0)
+      bonusChips.push(`Círculo ≤ ${activeEffects.maxSpellCircleUnlocked}`);
+    for (const imm of activeEffects.conditionImmunities.slice(0, 3)) {
+      bonusChips.push(`Imune: ${imm.conditionName}`);
+    }
   }
 
   const pointsAriaLabel = `${snapshot.remainingPoints} ${
@@ -823,6 +932,32 @@ export function CharacterSkillTreeTab({
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {committedEffects.activeAbilities.map((ability) => {
               const manaCost = ability.resourceConfig.manaCost ?? 0;
+              const usesPerRest = ability.resourceConfig.usesPerRest ?? 0;
+              const remainingUses =
+                usesPerRest > 0
+                  ? ability.usesRemaining !== null && ability.usesRemaining !== undefined
+                    ? ability.usesRemaining
+                    : usesPerRest
+                  : null;
+              const isOutOfUses = usesPerRest > 0 && remainingUses === 0;
+              const formulaSummary = [
+                ability.resourceConfig.attackExpression
+                  ? `Atq ${ability.resourceConfig.attackExpression}`
+                  : null,
+                ability.resourceConfig.damageExpression
+                  ? `Dano ${ability.resourceConfig.damageExpression}${
+                      ability.resourceConfig.damageType ? ` ${ability.resourceConfig.damageType}` : ""
+                    }`
+                  : null,
+                !ability.resourceConfig.attackExpression &&
+                !ability.resourceConfig.damageExpression &&
+                ability.resourceConfig.rollExpression
+                  ? ability.resourceConfig.rollExpression
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ");
+
               return (
                 <div
                   key={ability.nodeId}
@@ -846,13 +981,20 @@ export function CharacterSkillTreeTab({
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-secondary-muted">
                         {manaCost > 0 && <span className="text-sky-300">{manaCost} Mana</span>}
-                        {ability.resourceConfig.rollExpression && (
-                          <span className="text-amber-300">
-                            {ability.resourceConfig.rollExpression}
-                          </span>
+                        {formulaSummary && (
+                          <span className="text-amber-300">{formulaSummary}</span>
                         )}
-                        {ability.resourceConfig.usesPerRest && (
-                          <span>{ability.resourceConfig.usesPerRest}x / descanso</span>
+                        {usesPerRest > 0 && remainingUses !== null ? (
+                          <span
+                            data-testid={`skill-uses-${ability.nodeId}`}
+                            className={
+                              isOutOfUses ? "font-semibold text-rose-400" : "text-emerald-300"
+                            }
+                          >
+                            {remainingUses}/{usesPerRest} usos
+                          </span>
+                        ) : (
+                          manaCost === 0 && <span>Ilimitado</span>
                         )}
                       </div>
                     </div>
@@ -861,12 +1003,18 @@ export function CharacterSkillTreeTab({
                   <button
                     type="button"
                     data-testid={`skill-activate-${ability.nodeId}`}
-                    disabled={activatingNodeId === ability.nodeId}
+                    disabled={activatingNodeId === ability.nodeId || isOutOfUses}
                     onClick={() => void handleActivateAbility(ability.nodeId)}
-                    className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-[11px] font-bold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                    className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-[11px] font-bold text-white hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Flame size={12} aria-hidden="true" />
-                    <span>{activatingNodeId === ability.nodeId ? "..." : "Ativar"}</span>
+                    <span>
+                      {activatingNodeId === ability.nodeId
+                        ? "..."
+                        : isOutOfUses
+                          ? "Sem usos"
+                          : "Ativar"}
+                    </span>
                   </button>
                 </div>
               );

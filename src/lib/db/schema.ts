@@ -1956,11 +1956,44 @@ export const characterSkillNodes = pgTable(
     rank: integer("rank").notNull().default(1),
     unlockedAtLevel: integer("unlocked_at_level").notNull().default(1),
     lockedPermanent: boolean("locked_permanent").notNull().default(true),
+    usesRemaining: integer("uses_remaining"),
     unlockedAt: timestamp("unlocked_at").notNull().defaultNow(),
   },
   (table) => [
     index("idx_char_skill_nodes_char").on(table.characterId),
     uniqueIndex("idx_char_skill_nodes_unique").on(table.characterId, table.nodeId),
+  ],
+);
+
+/**
+ * CHARACTER_SKILL_GRANTS — Rastreamento de itens, perícias e magias concedidos
+ * por nós da Árvore de Habilidades para remoção cirúrgica no Respec sem afetar
+ * itens comprados/manuais do jogador.
+ */
+export const characterSkillGrants = pgTable(
+  "character_skill_grants",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    characterId: uuid("character_id")
+      .notNull()
+      .references(() => characters.id, { onDelete: "cascade" }),
+    nodeId: uuid("node_id")
+      .notNull()
+      .references(() => skillTreeNodes.id, { onDelete: "cascade" }),
+    grantType: varchar("grant_type", { length: 20 }).notNull(), // "item" | "skill" | "spell"
+    targetId: uuid("target_id").notNull(),
+    quantity: integer("quantity").notNull().default(1),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_char_skill_grants_char").on(table.characterId),
+    index("idx_char_skill_grants_node").on(table.nodeId),
+    uniqueIndex("idx_char_skill_grants_unique").on(
+      table.characterId,
+      table.nodeId,
+      table.grantType,
+      table.targetId,
+    ),
   ],
 );
 
@@ -2029,6 +2062,17 @@ export const characterSkillNodesRelations = relations(characterSkillNodes, ({ on
   }),
   node: one(skillTreeNodes, {
     fields: [characterSkillNodes.nodeId],
+    references: [skillTreeNodes.id],
+  }),
+}));
+
+export const characterSkillGrantsRelations = relations(characterSkillGrants, ({ one }) => ({
+  character: one(characters, {
+    fields: [characterSkillGrants.characterId],
+    references: [characters.id],
+  }),
+  node: one(skillTreeNodes, {
+    fields: [characterSkillGrants.nodeId],
     references: [skillTreeNodes.id],
   }),
 }));

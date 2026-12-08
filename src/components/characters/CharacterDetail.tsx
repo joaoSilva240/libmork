@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import { Backpack, GitBranch } from "lucide-react";
+import { useEffect, useState, useRef, useCallback } from "react";
+import { Backpack, Flame, GitBranch, Shield, Sparkles, Zap } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import type { Character, RpgRace } from "@/types";
+import { queryKeys } from "@/lib/client/queryKeys";
+import type { AggregatedSkillTreeEffects } from "@/lib/skill-tree/types";
 import { ATTRIBUTES } from "@/lib/utils/constants";
 import type { Attribute } from "@/lib/utils/constants";
 import { getActiveHeritageMovementSize, getDerivedStats } from "@/lib/engine/attributes";
@@ -14,7 +16,11 @@ import { rollD20WithModifier } from "@/lib/engine/dice";
 import { ShareLink } from "@/components/characters/ShareLink";
 import { ImageUpload } from "@/components/characters/ImageUpload";
 import { CharacterContent } from "@/components/characters/CharacterContent";
-import { CharacterSkillTreeTab } from "@/components/skill-tree/CharacterSkillTreeTab";
+import {
+  CharacterSkillTreeTab,
+  type ActivatedSkillAbilityResult,
+} from "@/components/skill-tree/CharacterSkillTreeTab";
+import { SkillTreeIcon } from "@/components/skill-tree/SkillTreeIcons";
 import { Pf2eSheetDefense } from "@/components/characters/Pf2eSheetDefense";
 import { Pf2eSheetSkills } from "@/components/characters/Pf2eSheetSkills";
 import {
@@ -69,6 +75,7 @@ const ATTRIBUTE_LABELS: Record<Attribute, string> = {
 export function CharacterDetail() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const {
     socket,
     updateActorStatus,
@@ -96,6 +103,9 @@ export function CharacterDetail() {
   const [activeTab, setActiveTab] = useState<TabType>("status");
   const [inventorySubTab, setInventorySubTab] = useState<"backpack" | "skill-tree">("backpack");
   const [availableSkillPoints, setAvailableSkillPoints] = useState(0);
+  const [skillTreeEffects, setSkillTreeEffects] = useState<AggregatedSkillTreeEffects | null>(null);
+  const [activeRollModifierKeys, setActiveRollModifierKeys] = useState<string[]>([]);
+  const [activatingStatusNodeId, setActivatingStatusNodeId] = useState<string | null>(null);
   const [skillTreeRefreshNonce, setSkillTreeRefreshNonce] = useState(0);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [showSkillsToast, setShowSkillsToast] = useState(false);
@@ -290,20 +300,24 @@ export function CharacterDetail() {
     0,
   );
 
-  // Busca leve de pontos disponíveis na Árvore de Habilidades para badge do Inventário
+  // Busca pontos disponíveis e resumo de efeitos da Árvore de Habilidades para toda a ficha
   useEffect(() => {
     if (!character?.id || !character.classId) {
       setAvailableSkillPoints(0);
+      setSkillTreeEffects(null);
       return;
     }
     let cancelled = false;
     fetch(`/api/characters/${character.id}/skill-tree`, { credentials: "include" })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
-        if (cancelled || !json?.success || !json.data?.state) return;
-        const st = json.data.state;
-        const remaining = Math.max(0, (st.totalPoints ?? 0) - (st.committedSpentPoints ?? 0));
-        setAvailableSkillPoints(remaining);
+        if (cancelled || !json?.success) return;
+        if (json.data?.state) {
+          const st = json.data.state;
+          const remaining = Math.max(0, (st.totalPoints ?? 0) - (st.committedSpentPoints ?? 0));
+          setAvailableSkillPoints(remaining);
+        }
+        setSkillTreeEffects(json.data?.effectsSummary ?? null);
       })
       .catch(() => {});
 
@@ -318,6 +332,15 @@ export function CharacterDetail() {
     skillTreeRefreshNonce,
   ]);
 
+  // Invalida queries de conteúdo da ficha para refletir imediatamente grants (itens/perícias/magias)
+  const invalidateCharacterContentQueries = useCallback(() => {
+    const charId = characterRef.current?.id;
+    if (!charId) return;
+    void queryClient.invalidateQueries({ queryKey: queryKeys.characterContent.all(charId) });
+    void queryClient.invalidateQueries({ queryKey: ["character-items", charId] });
+    setSkillTreeRefreshNonce((prev) => prev + 1);
+  }, [queryClient]);
+
   // Escuta evento Socket.IO de atualização da Árvore de Habilidades (Respec / +1 Ponto do Mestre)
   useEffect(() => {
     if (!socket || !character?.id) return;
@@ -327,7 +350,7 @@ export function CharacterDetail() {
       if (!current) return;
       if (payload.characterId && payload.characterId !== current.id) return;
 
-      setSkillTreeRefreshNonce((prev) => prev + 1);
+      invalidateCharacterContentQueries();
       fetch(`/api/characters/${current.id}`, { credentials: "include" })
         .then((res) => (res.ok ? res.json() : null))
         .then((json) => {
@@ -342,7 +365,7 @@ export function CharacterDetail() {
     return () => {
       socket.off("skill-tree-updated", handleSkillTreeUpdated);
     };
-  }, [socket, character?.id]);
+  }, [socket, character?.id, invalidateCharacterContentQueries]);
 
   // Sincronizar configurações de dados 3D da campanha associada (Issue #74)
   useEffect(() => {
@@ -794,6 +817,155 @@ export function CharacterDetail() {
     router.push("/player");
   };
 
+  const presentActivatedSkillRoll = (result: ActivatedSkillAbilityResult) => {
+    const currentChar = characterRef.current;
+    const attack = result.rollResult?.attack;
+    const damage = result.rollResult?.damage;
+    const generic = result.rollResult?.roll;
+
+    const allDice = [
+      ...(attack?.rolledDice ?? []),
+      ...(damage?.rolledDice ?? []),
+      ...(generic?.rolledDice ?? []),
+    ];
+    if (allDice.length > 0) {
+      showDice3D(allDice);
+    }
+
+    if (attack?.valid || damage?.valid || generic?.valid) {
+      const primaryTotal = attack?.valid
+        ? attack.total
+        : damage?.valid
+          ? damage.total
+          : (generic?.total ?? 0);
+      const formulaParts = [
+        attack?.valid ? `Atq: ${attack.formula}` : null,
+        damage?.valid
+          ? `Dano: ${damage.formula}${result.damageType ? ` (${result.damageType})` : ""}`
+          : null,
+        generic?.valid ? generic.formula : null,
+      ].filter(Boolean);
+      const detailParts = [
+        attack?.valid ? `Ataque: ${attack.detail}` : null,
+        damage?.valid
+          ? `Dano${result.damageType ? ` ${result.damageType}` : ""}: ${damage.detail}`
+          : null,
+        generic?.valid ? generic.detail : null,
+        result.manaCost > 0 ? `-${result.manaCost} Mana` : null,
+        typeof result.usesRemaining === "number" && typeof result.usesPerRest === "number"
+          ? `Usos: ${result.usesRemaining}/${result.usesPerRest}`
+          : null,
+      ].filter(Boolean);
+
+      const formula = formulaParts.join(" · ") || result.nodeName;
+      const detail = detailParts.join(" | ");
+
+      setActiveRollResult({
+        title: result.nodeName,
+        formula,
+        result: primaryTotal,
+        detail,
+      });
+
+      if (currentChar?.campaignId) {
+        rollDice({
+          campaignId: currentChar.campaignId,
+          actorId: currentChar.id,
+          actorName: currentChar.name,
+          rollType: `Habilidade: ${result.nodeName}`,
+          formula,
+          result: primaryTotal,
+          diceDetail: detail,
+          senderRole: "player",
+          rolledDice: allDice,
+        });
+      }
+      return;
+    }
+
+    const usesPart =
+      typeof result.usesRemaining === "number" && typeof result.usesPerRest === "number"
+        ? ` (${result.usesRemaining}/${result.usesPerRest} usos)`
+        : "";
+    addToast(
+      `${result.nodeName} ativada!${result.manaCost > 0 ? ` (-${result.manaCost} Mana)` : ""}${usesPart}`,
+      "success",
+    );
+  };
+
+  const handleActivateStatusAbility = async (nodeId: string) => {
+    if (!character || activatingStatusNodeId) return;
+    setActivatingStatusNodeId(nodeId);
+    try {
+      const res = await fetch(`/api/characters/${character.id}/skill-tree/activate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          nodeId,
+          campaignId: character.campaignId ?? null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        addToast(json.error || "Não foi possível ativar habilidade.", "error");
+        return;
+      }
+
+      const payload = json.data;
+      if (typeof payload.manaPointsCurrent === "number") {
+        setCharacter((prev) =>
+          prev ? { ...prev, manaPointsCurrent: payload.manaPointsCurrent } : prev,
+        );
+      }
+      if (typeof payload.usesRemaining === "number") {
+        setSkillTreeEffects((prev) =>
+          prev
+            ? {
+                ...prev,
+                activeAbilities: prev.activeAbilities.map((ab) =>
+                  ab.nodeId === nodeId ? { ...ab, usesRemaining: payload.usesRemaining } : ab,
+                ),
+              }
+            : prev,
+        );
+      }
+
+      const targetAbility = skillTreeEffects?.activeAbilities.find((a) => a.nodeId === nodeId);
+      presentActivatedSkillRoll({
+        nodeId,
+        nodeName: payload.nodeName ?? targetAbility?.name ?? "Habilidade",
+        activationType: targetAbility?.activationType ?? "active",
+        manaCost: payload.manaCost ?? 0,
+        manaPointsCurrent:
+          typeof payload.manaPointsCurrent === "number"
+            ? payload.manaPointsCurrent
+            : character.manaPointsCurrent,
+        usesRemaining: payload.usesRemaining ?? null,
+        usesPerRest: payload.usesPerRest ?? null,
+        attackExpression: payload.attackExpression ?? null,
+        damageExpression: payload.damageExpression ?? null,
+        damageType: payload.damageType ?? null,
+        rollExpression: payload.rollExpression ?? null,
+        rollResult: payload.rollResult ?? null,
+      });
+
+      if (character.campaignId && socket) {
+        socket.emit("skill-tree-updated", {
+          campaignId: character.campaignId,
+          characterId: character.id,
+          action: "activate",
+          summary: payload.nodeName,
+          log: payload.log ?? null,
+        });
+      }
+    } catch {
+      addToast("Erro de conexão ao ativar habilidade.", "error");
+    } finally {
+      setActivatingStatusNodeId(null);
+    }
+  };
+
   const handleRest = async (restType: RestType) => {
     if (!character || isResting) return;
 
@@ -806,7 +978,19 @@ export function CharacterDetail() {
       restType,
     });
 
-    if (result.hpRecovered === 0 && result.manaRecovered === 0) {
+    const hasDepletedSkillAbilities = Boolean(
+      skillTreeEffects?.activeAbilities.some((ab) => {
+        const maxUses = ab.resourceConfig.usesPerRest ?? 0;
+        return (
+          maxUses > 0 &&
+          ab.usesRemaining !== null &&
+          ab.usesRemaining !== undefined &&
+          ab.usesRemaining < maxUses
+        );
+      }),
+    );
+
+    if (result.hpRecovered === 0 && result.manaRecovered === 0 && !hasDepletedSkillAbilities) {
       addToast("Você já está com a vida e a mana totalmente recuperadas!", "info");
       return;
     }
@@ -828,13 +1012,18 @@ export function CharacterDetail() {
     setIsResting(true);
 
     try {
+      const patchPayload: Record<string, unknown> = {
+        hitPointsCurrent: result.newHp,
+        manaPointsCurrent: result.newMana,
+      };
+      if (character.classId) {
+        patchPayload.restType = restType;
+      }
+
       const response = await fetch(`/api/characters/${character.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          hitPointsCurrent: result.newHp,
-          manaPointsCurrent: result.newMana,
-        }),
+        body: JSON.stringify(patchPayload),
         credentials: "include",
       });
 
@@ -851,6 +1040,20 @@ export function CharacterDetail() {
         );
         addToast("Falha ao salvar descanso. Tente novamente.", "error");
         return;
+      }
+
+      let resetAbilitiesCount = 0;
+      try {
+        const responseJson = await response.json();
+        if (typeof responseJson?.resetAbilitiesCount === "number") {
+          resetAbilitiesCount = responseJson.resetAbilitiesCount;
+        }
+      } catch {
+        // Corpo opcional
+      }
+
+      if (character.classId) {
+        setSkillTreeRefreshNonce((prev) => prev + 1);
       }
 
       // Sincronizar status em tempo real via socket / campanha se aplicável
@@ -886,8 +1089,12 @@ export function CharacterDetail() {
         }
       }
 
+      const resetSuffix =
+        resetAbilitiesCount > 0
+          ? ` · ${resetAbilitiesCount} habilidade(s) recarregada(s).`
+          : ".";
       addToast(
-        `${REST_OPTIONS[restType].label}: recuperados +${result.hpRecovered} HP e +${result.manaRecovered} MP.`,
+        `${REST_OPTIONS[restType].label}: recuperados +${result.hpRecovered} HP e +${result.manaRecovered} MP${resetSuffix}`,
         "success",
       );
     } catch {
@@ -933,7 +1140,15 @@ export function CharacterDetail() {
     setIsRollingDice(true);
 
     const stats = getDerivedStats(character.attributes, character.level);
-    const mod = stats.modifiers[attr];
+    const baseMod = stats.modifiers[attr];
+    const activeTreeModifiers = (skillTreeEffects?.rollModifiers ?? []).filter((rm, idx) =>
+      activeRollModifierKeys.includes(`${rm.sourceNodeId}:${rm.scope}:${idx}`),
+    );
+    const extraNumericTreeBonus = activeTreeModifiers.reduce((sum, rm) => {
+      const trimmed = rm.expression.trim();
+      return /^[+-]?\d+$/.test(trimmed) ? sum + Number(trimmed) : sum;
+    }, 0);
+    const mod = baseMod + extraNumericTreeBonus;
     const luckMod = stats.modifiers.sorte;
     const rollRes = rollD20WithModifier(mod, luckMod);
     showDice3D(d20s(rollRes.die));
@@ -945,7 +1160,11 @@ export function CharacterDetail() {
         rollRes.luckActivated && rollRes.luckRoll
           ? ` [Sorte: ${rollRes.luckRoll.original} → ${rollRes.luckRoll.final}]`
           : "";
-      const formula = `1d20 + ${label} (${mod >= 0 ? `+${mod}` : mod})`;
+      const treeBonusLabel =
+        activeTreeModifiers.length > 0
+          ? ` + Árvore (${activeTreeModifiers.map((m) => `${m.label} ${m.expression}`).join(", ")})`
+          : "";
+      const formula = `1d20 + ${label} (${baseMod >= 0 ? `+${baseMod}` : baseMod})${treeBonusLabel}`;
       const detail = `Dado [${rollRes.luckRoll?.original ?? rollRes.die}]${luckDetail} ${mod >= 0 ? `+ ${mod}` : `- ${Math.abs(mod)}`} = ${total}`;
 
       setActiveRollResult({
@@ -1053,11 +1272,24 @@ export function CharacterDetail() {
   }
 
   const stats = getDerivedStats(character.attributes, character.level);
+  const effectiveBlock =
+    typeof character.block === "number" ? character.block : stats.block;
+  const treeArmorClassBonus = skillTreeEffects?.statBonuses.armor_class ?? 0;
+  const treeSpeedBonus = skillTreeEffects?.statBonuses.speed ?? 0;
+  const treeExtraTrainedSkills = skillTreeEffects?.statBonuses.extra_trained_skills ?? 0;
+  const treeSaveBonus = (skillTreeEffects?.rollModifiers ?? [])
+    .filter((rm) => rm.scope === "save" && /^[+-]?\d+$/.test(rm.expression.trim()))
+    .reduce((sum, rm) => sum + Number(rm.expression.trim()), 0);
   const raceData = raceDetailsQuery.data?.data as RpgRace | undefined;
   const movementSize = raceData
     ? getActiveHeritageMovementSize(raceData, character.activeHeritages ?? [])
     : { speed: 0, size: "" };
-  const movementLabel = raceData ? `${movementSize.speed}m` : "—";
+  const totalSpeed = movementSize.speed + treeSpeedBonus;
+  const movementLabel = raceData
+    ? `${totalSpeed}m`
+    : treeSpeedBonus > 0
+      ? `+${treeSpeedBonus}m`
+      : "—";
   const sizeLabel = raceData && movementSize.size ? movementSize.size : "—";
   const hpPercent = Math.min(
     100,
@@ -1176,11 +1408,21 @@ export function CharacterDetail() {
                   </span>
                   <span
                     className="inline-flex items-center gap-1 rounded-md bg-gray-900/90 px-2 py-0.5 text-[10px] font-bold text-gray-200 border border-gray-800"
-                    title="Bloqueio: mitigação tática com Vigor"
+                    title="Bloqueio: mitigação tática com Vigor + Árvore de Habilidades"
                   >
                     <span className="text-gray-400 font-semibold">Bloqueio</span>
-                    <span className="text-white font-black">{stats.block}</span>
+                    <span className="text-white font-black">{effectiveBlock}</span>
                   </span>
+                  {!isPf2eCampaign && treeArmorClassBonus > 0 && (
+                    <span
+                      data-testid="character-hero-ac-bonus"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-emerald-700/60 bg-emerald-950/60 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200"
+                      title={`Bônus de CA da Árvore de Habilidades: +${treeArmorClassBonus}`}
+                    >
+                      <Shield size={10} className="text-emerald-400" aria-hidden="true" />
+                      <span>CA +{treeArmorClassBonus}</span>
+                    </span>
+                  )}
                   <span
                     className="inline-flex shrink-0 items-center gap-1 rounded-md border border-gray-800 bg-gray-900/90 px-1.5 py-0.5 text-[10px] font-bold text-gray-200"
                     title={`Deslocamento: ${movementLabel}`}
@@ -1306,6 +1548,8 @@ export function CharacterDetail() {
             rulesEngine={campaignRulesEngine}
             attributes={character.attributes}
             level={character.level}
+            armorClassBonus={treeArmorClassBonus}
+            saveBonus={treeSaveBonus}
           />
         )}
 
@@ -1361,7 +1605,172 @@ export function CharacterDetail() {
                   );
                 })}
               </div>
+
+              {/* Chips toggleáveis de Modificadores de Rolagem da Árvore */}
+              {skillTreeEffects && skillTreeEffects.rollModifiers.length > 0 && (
+                <div
+                  data-testid="status-skill-tree-roll-modifiers"
+                  className="mt-3 border-t border-secondary-border/60 pt-2.5 space-y-1.5"
+                >
+                  <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-secondary-muted">
+                    <Sparkles size={11} className="text-accent" aria-hidden="true" />
+                    <span>Bônus de Rolagem (Árvore)</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {skillTreeEffects.rollModifiers.map((rm, idx) => {
+                      const modKey = `${rm.sourceNodeId}:${rm.scope}:${idx}`;
+                      const isActive = activeRollModifierKeys.includes(modKey);
+                      return (
+                        <button
+                          key={modKey}
+                          type="button"
+                          aria-pressed={isActive}
+                          onClick={() =>
+                            setActiveRollModifierKeys((prev) =>
+                              prev.includes(modKey)
+                                ? prev.filter((k) => k !== modKey)
+                                : [...prev, modKey],
+                            )
+                          }
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-semibold transition-colors cursor-pointer ${
+                            isActive
+                              ? "border-accent bg-accent text-white"
+                              : "border-secondary-border bg-dominant-deep text-secondary-offwhite hover:border-accent/60"
+                          }`}
+                          title={`Toque para ${isActive ? "desativar" : "aplicar"} nas rolagens de atributo`}
+                        >
+                          <span>{rm.label}</span>
+                          <span className="font-bold">{rm.expression}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
+
+            {/* Habilidades Ativas & Reações da Árvore (acesso direto na aba Status) */}
+            {skillTreeEffects && skillTreeEffects.activeAbilities.length > 0 && (
+              <div
+                data-testid="status-skill-tree-active-abilities"
+                className="rounded-2xl border border-secondary-border bg-secondary-card p-4 shadow-sm space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-secondary-muted">
+                    <Zap size={13} className="text-amber-400" aria-hidden="true" />
+                    <span>Habilidades Ativas de Classe</span>
+                  </h3>
+                  <span className="text-[10px] font-semibold text-secondary-muted">
+                    {skillTreeEffects.activeAbilities.length} desbloqueada(s)
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  {skillTreeEffects.activeAbilities.map((ability) => {
+                    const manaCost = ability.resourceConfig.manaCost ?? 0;
+                    const usesPerRest = ability.resourceConfig.usesPerRest ?? 0;
+                    const remainingUses =
+                      usesPerRest > 0
+                        ? ability.usesRemaining !== null && ability.usesRemaining !== undefined
+                          ? ability.usesRemaining
+                          : usesPerRest
+                        : null;
+                    const isOutOfUses = usesPerRest > 0 && remainingUses === 0;
+                    const isOutOfMana = manaCost > 0 && character.manaPointsCurrent < manaCost;
+                    const formulaText = [
+                      ability.resourceConfig.attackExpression
+                        ? `Atq ${ability.resourceConfig.attackExpression}`
+                        : null,
+                      ability.resourceConfig.damageExpression
+                        ? `Dano ${ability.resourceConfig.damageExpression}`
+                        : null,
+                      !ability.resourceConfig.attackExpression &&
+                      !ability.resourceConfig.damageExpression &&
+                      ability.resourceConfig.rollExpression
+                        ? ability.resourceConfig.rollExpression
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
+
+                    return (
+                      <div
+                        key={ability.nodeId}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-secondary-border bg-dominant-deep/70 p-2.5"
+                      >
+                        <div className="flex items-start gap-2 min-w-0">
+                          <div
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border bg-secondary-card"
+                            style={{ borderColor: ability.branchColor }}
+                          >
+                            <SkillTreeIcon
+                              name={ability.icon}
+                              size={15}
+                              className="text-secondary-pure"
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-xs font-bold text-secondary-pure truncate">
+                                {ability.name}
+                              </span>
+                              <span className="rounded bg-accent/20 px-1.5 py-0.2 text-[9px] font-semibold text-accent-hover">
+                                {ability.activationType === "reaction" ? "Reação" : "Ativa"}
+                              </span>
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-secondary-muted">
+                              {manaCost > 0 && (
+                                <span className={isOutOfMana ? "text-rose-400" : "text-sky-300"}>
+                                  {manaCost} Mana
+                                </span>
+                              )}
+                              {formulaText && (
+                                <span className="text-amber-300">{formulaText}</span>
+                              )}
+                              {usesPerRest > 0 && remainingUses !== null && (
+                                <span
+                                  className={
+                                    isOutOfUses
+                                      ? "font-semibold text-rose-400"
+                                      : "text-emerald-300"
+                                  }
+                                >
+                                  {remainingUses}/{usesPerRest} usos
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          data-testid={`status-skill-activate-${ability.nodeId}`}
+                          disabled={
+                            isTurnLocked ||
+                            activatingStatusNodeId === ability.nodeId ||
+                            isOutOfUses ||
+                            isOutOfMana
+                          }
+                          onClick={() => void handleActivateStatusAbility(ability.nodeId)}
+                          className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg bg-accent px-2.5 py-1.5 text-[11px] font-bold text-white hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          <Flame size={12} aria-hidden="true" />
+                          <span>
+                            {activatingStatusNodeId === ability.nodeId
+                              ? "..."
+                              : isOutOfUses
+                                ? "Sem usos"
+                                : isOutOfMana
+                                  ? "Sem mana"
+                                  : "Ativar"}
+                          </span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Armas com os 3 ataques e penalidade de ataque múltiplo (MAP) */}
             {isPf2eCampaign && (
@@ -1391,7 +1800,14 @@ export function CharacterDetail() {
                       </h4>
                       <p className="mt-0.5 text-xs text-gray-300 leading-snug">
                         Slots de perícias treinadas disponíveis por Inteligência:{" "}
-                        <span className="font-bold text-purple-400">{stats.trainedSkillSlots}</span>
+                        <span className="font-bold text-purple-400">
+                          {stats.trainedSkillSlots + treeExtraTrainedSkills}
+                        </span>
+                        {treeExtraTrainedSkills > 0 && (
+                          <span className="ml-1 text-[11px] text-emerald-300">
+                            (+{treeExtraTrainedSkills} da Árvore)
+                          </span>
+                        )}
                       </p>
                     </div>
                   </div>
@@ -1533,6 +1949,8 @@ export function CharacterDetail() {
                   setCharacter((prev) => (prev ? { ...prev, ...updated } : prev))
                 }
                 onAvailablePointsChange={setAvailableSkillPoints}
+                onAbilityActivated={presentActivatedSkillRoll}
+                onTreeCommitted={invalidateCharacterContentQueries}
               />
             ) : (
               <>
@@ -1576,6 +1994,10 @@ export function CharacterDetail() {
                   defaultType="items"
                   allowedTypes={["items", "spells", "conditions"]}
                   rulesEngine={campaignRulesEngine}
+                  skillTreeImmunities={
+                    skillTreeEffects?.conditionImmunities.map((c) => c.conditionName) ?? []
+                  }
+                  skillTreeMaxSpellCircle={skillTreeEffects?.maxSpellCircleUnlocked ?? 0}
                   isTurnLocked={isTurnLocked}
                   onStartRolling={() => setIsRollingDice(true)}
                   onEndRolling={() => setIsRollingDice(false)}

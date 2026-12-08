@@ -8,6 +8,11 @@ import { rpgClasses, classLevelBenefits } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
 import { translateContentWithLLM } from "@/lib/server/content-translation";
 import { logger } from "@/lib/logger";
+import {
+  ensureClassInitialItemsInLibrary,
+  persistCompiledSkillTreeInTx,
+} from "@/lib/server/skill-tree-service";
+import type { ClassLevelBenefit } from "@/types";
 
 interface DnDClassDetail {
   index: string;
@@ -36,19 +41,38 @@ interface DnDLevelDetail {
 
 async function fetchAndImportDndClass(index: string, translateWithLLM: boolean) {
   try {
-    const [classRes, levelsRes] = await Promise.all([
+    const [classRes, levelsRes, subclassesRes] = await Promise.all([
       fetch(`https://www.dnd5eapi.co/api/classes/${index}`, {
         headers: { Accept: "application/json" },
       }),
       fetch(`https://www.dnd5eapi.co/api/classes/${index}/levels`, {
         headers: { Accept: "application/json" },
       }),
+      fetch(`https://www.dnd5eapi.co/api/classes/${index}/subclasses`, {
+        headers: { Accept: "application/json" },
+      }).catch(() => null),
     ]);
 
     if (!classRes.ok) return null;
 
     const classData: DnDClassDetail = await classRes.json();
     const levelsData: DnDLevelDetail[] = levelsRes.ok ? await levelsRes.json() : [];
+
+    // Busca nomes de subclasses (best-effort) para rotular caminhos da árvore quando aplicável
+    let customBranchNames: string[] = [];
+    if (subclassesRes && subclassesRes.ok) {
+      try {
+        const subData = (await subclassesRes.json()) as {
+          results?: Array<{ name?: string }>;
+        };
+        customBranchNames = (subData.results ?? [])
+          .map((s) => s.name?.trim())
+          .filter((name): name is string => Boolean(name))
+          .slice(0, 3);
+      } catch {
+        customBranchNames = [];
+      }
+    }
 
     // Parse proficiências
     const weapons: string[] = [];
@@ -230,12 +254,14 @@ async function fetchAndImportDndClass(index: string, translateWithLLM: boolean) 
     }
 
     const createdClass = await db.transaction(async (tx) => {
+      const resolvedInitialItems = await ensureClassInitialItemsInLibrary(tx, finalInitialItems);
+
       const [newClass] = await tx
         .insert(rpgClasses)
         .values({
           name: finalName,
           description: finalDescription,
-          initialItems: finalInitialItems,
+          initialItems: resolvedInitialItems,
           proficiencies: finalProficiencies,
         })
         .returning();
@@ -256,6 +282,21 @@ async function fetchAndImportDndClass(index: string, translateWithLLM: boolean) 
       if (benefitRows.length > 0) {
         await tx.insert(classLevelBenefits).values(benefitRows);
       }
+
+      // Compila e persiste automaticamente a Árvore de Habilidades híbrida da classe D&D 5e
+      await persistCompiledSkillTreeInTx(
+        tx,
+        newClass.id,
+        { name: newClass.name, description: newClass.description },
+        benefitRows.map((row) => ({
+          level: row.level,
+          benefits: row.benefits as ClassLevelBenefit,
+        })),
+        {
+          mode: "hybrid",
+          customBranchNames: customBranchNames.length >= 2 ? customBranchNames : undefined,
+        },
+      );
 
       return newClass;
     });

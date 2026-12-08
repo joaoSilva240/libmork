@@ -4,7 +4,7 @@
 // aplicação segura de deltas mecânicos e snapshots de Comunidade.
 // =============================================================================
 
-import { and, asc, eq, ilike, inArray, isNull, notInArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   campaigns,
@@ -15,22 +15,28 @@ import {
   characters,
   classLevelBenefits,
   classSkillTrees,
+  items,
   rpgClasses,
   skillTreeEdges,
   skillTreeNodes,
-  skills,
-  spells,
 } from "@/lib/db/schema";
 import { normalizeAttributeMap, type AttributeMap } from "@/lib/engine/attributes";
+import {
+  compileClassSkillTreeFromBenefits,
+  type CompileSkillTreeOptions,
+  type SkillTreeCompileMode,
+} from "@/lib/skill-tree/benefit-compiler";
+import {
+  resolveOrCreateItemForGrant,
+  resolveSkillId,
+  resolveSpellId,
+} from "@/lib/skill-tree/catalog-resolver";
 import {
   computeNodeStates,
   computeSkillTreeEffects,
   detectCycle,
 } from "@/lib/skill-tree/engine";
-import {
-  buildSkillTreeFromClassBenefits,
-  resolveDefaultSkillTreeBlueprint,
-} from "@/lib/skill-tree/templates";
+import type { ClassBenefitRowInput } from "@/lib/skill-tree/templates";
 import {
   SKILL_ATTRIBUTE_KEYS,
   SKILL_STAT_KEYS,
@@ -51,7 +57,7 @@ import {
   type SkillTreeStateSnapshot,
 } from "@/lib/skill-tree/types";
 import type { SaveSkillTreeInput } from "@/lib/validators/skill-tree";
-import type { ClassLevelBenefit } from "@/types";
+import type { ClassLevelBenefit, InitialItem } from "@/types";
 
 export class SkillTreeServiceError extends Error {
   status: number;
@@ -75,8 +81,10 @@ export function createEmptyAggregatedEffects(): AggregatedSkillTreeEffects {
     statBonuses: Object.fromEntries(
       SKILL_STAT_KEYS.map((key) => [key, 0]),
     ) as Record<SkillStatKey, number>,
+    grantedItems: [],
     grantedSkills: [],
     grantedSpells: [],
+    maxSpellCircleUnlocked: 0,
     conditionImmunities: [],
     rollModifiers: [],
     narrativeEffects: [],
@@ -330,9 +338,159 @@ async function persistBlueprintAsNewTree(
 }
 
 /**
+ * Garante que todos os `initialItems` de uma classe existam na tabela global `items`
+ * (busca case-insensitive; cria registro se ausente) e retorna a lista com `item_id` preenchido.
+ */
+export async function ensureClassInitialItemsInLibrary(
+  tx: DbClientOrTx,
+  initialItems: Array<{
+    item_id?: string | null;
+    name: string;
+    quantity?: number;
+    description?: string;
+    hitRoll?: string | null;
+    damageRoll?: string | null;
+  }>,
+): Promise<InitialItem[]> {
+  if (!Array.isArray(initialItems) || initialItems.length === 0) return [];
+
+  const resolved: InitialItem[] = [];
+  for (const raw of initialItems) {
+    const trimmedName = raw?.name?.trim();
+    if (!trimmedName) continue;
+
+    let itemId: string | null = raw.item_id ?? null;
+
+    if (itemId) {
+      const [exists] = await tx
+        .select({ id: items.id })
+        .from(items)
+        .where(eq(items.id, itemId))
+        .limit(1);
+      if (!exists) itemId = null;
+    }
+
+    if (!itemId) {
+      const [found] = await tx
+        .select({ id: items.id })
+        .from(items)
+        .where(sql`LOWER(${items.name}) = LOWER(${trimmedName})`)
+        .limit(1);
+
+      if (found) {
+        itemId = found.id;
+      } else {
+        const [created] = await tx
+          .insert(items)
+          .values({
+            name: trimmedName,
+            description: raw.description?.trim() || null,
+            campaignId: null,
+          })
+          .returning({ id: items.id });
+        itemId = created.id;
+      }
+    }
+
+    resolved.push({
+      item_id: itemId,
+      name: trimmedName,
+      quantity: Math.max(1, Math.trunc(raw.quantity ?? 1)),
+      description: raw.description,
+      hitRoll: raw.hitRoll ?? null,
+      damageRoll: raw.damageRoll ?? null,
+    });
+  }
+
+  return resolved;
+}
+
+/**
+ * Compila e persiste uma nova Árvore de Habilidades global dentro da transação ativa
+ * (usado na criação e importação de classes para garantir que toda classe nasça com árvore).
+ */
+export async function persistCompiledSkillTreeInTx(
+  tx: DbClientOrTx,
+  classId: string,
+  rpgClass: { name: string; description?: string | null },
+  benefits: ClassBenefitRowInput[],
+  options?: CompileSkillTreeOptions,
+): Promise<ClassSkillTreeDTO> {
+  const blueprint = compileClassSkillTreeFromBenefits(rpgClass, benefits, {
+    mode: "hybrid",
+    ...options,
+  });
+  return persistBlueprintAsNewTree(tx, classId, blueprint, null);
+}
+
+/**
+ * Clona a Árvore de Habilidades global de `sourceClassId` para `targetClassId` na mesma transação.
+ * Se a classe de origem não tiver árvore persistida ainda, compila uma nova a partir dos benefícios.
+ */
+export async function cloneClassSkillTreeInTx(
+  tx: DbClientOrTx,
+  sourceClassId: string,
+  targetClassId: string,
+  targetClassInfo: { name: string; description?: string | null },
+  targetBenefits: ClassBenefitRowInput[],
+): Promise<ClassSkillTreeDTO> {
+  const [sourceTreeRow] = await tx
+    .select()
+    .from(classSkillTrees)
+    .where(and(eq(classSkillTrees.classId, sourceClassId), isNull(classSkillTrees.campaignId)))
+    .limit(1);
+
+  if (!sourceTreeRow) {
+    return persistCompiledSkillTreeInTx(tx, targetClassId, targetClassInfo, targetBenefits, {
+      mode: "hybrid",
+    });
+  }
+
+  const sourceGraph = await loadTreeGraphById(tx, sourceTreeRow);
+  const idToSlug = new Map(sourceGraph.nodes.map((n) => [n.id, n.slug]));
+
+  const clonedBlueprint: SkillTreeBlueprint = {
+    name: `Árvore de ${targetClassInfo.name}`,
+    description: sourceGraph.description ?? "",
+    layoutMode: sourceGraph.layoutMode,
+    pointsPerLevel: sourceGraph.pointsPerLevel,
+    nodes: sourceGraph.nodes.map((n) => ({
+      slug: n.slug,
+      name: n.name,
+      description: n.description ?? null,
+      icon: n.icon,
+      nodeType: n.nodeType,
+      branchName: n.branchName ?? null,
+      branchColor: n.branchColor,
+      x: n.x,
+      y: n.y,
+      tier: n.tier,
+      minLevel: n.minLevel,
+      pointCost: n.pointCost,
+      maxRank: n.maxRank,
+      exclusiveGroup: n.exclusiveGroup ?? null,
+      prerequisiteMode: n.prerequisiteMode,
+      activationType: n.activationType,
+      resourceConfig: n.resourceConfig ?? {},
+      effects: n.effects ?? [],
+    })),
+    edges: sourceGraph.edges
+      .map((e) => ({
+        sourceSlug: idToSlug.get(e.sourceNodeId),
+        targetSlug: idToSlug.get(e.targetNodeId),
+      }))
+      .filter((e): e is { sourceSlug: string; targetSlug: string } =>
+        Boolean(e.sourceSlug && e.targetSlug),
+      ),
+  };
+
+  return persistBlueprintAsNewTree(tx, targetClassId, clonedBlueprint, null);
+}
+
+/**
  * Obtém a árvore de habilidades de uma classe (com fallback global).
- * Se a classe ainda não possuir árvore persistida, gera automaticamente a partir
- * dos templates ricos (23 PF2e + 12 D&D 5e) ou dos `class_level_benefits` e salva em transação.
+ * Se a classe ainda não possuir árvore persistida, compila automaticamente no modo híbrido
+ * (combinando templates pré-ramificados + `class_level_benefits`) e salva em transação.
  */
 export async function getOrCreateClassSkillTree(
   classId: string,
@@ -355,12 +513,13 @@ export async function getOrCreateClassSkillTree(
     .where(eq(classLevelBenefits.classId, classId))
     .orderBy(asc(classLevelBenefits.level));
 
-  const blueprint = resolveDefaultSkillTreeBlueprint(
-    rpgClass.name,
+  const blueprint = compileClassSkillTreeFromBenefits(
+    { name: rpgClass.name, description: rpgClass.description },
     benefits.map((b) => ({
       level: b.level,
       benefits: (b.benefits as ClassLevelBenefit) ?? {},
     })),
+    { mode: "hybrid" },
   );
 
   return db.transaction(async (tx) => {
@@ -380,14 +539,16 @@ export async function getOrCreateClassSkillTree(
 }
 
 /**
- * Regenera a árvore de uma classe a partir do template padrão ou diretamente de `class_level_benefits`.
+ * Regenera a árvore de uma classe usando o compilador semântico (`hybrid`, `benefits_only` ou `template`).
  */
 export async function regenerateClassSkillTree(
   classId: string,
   options?: {
+    mode?: SkillTreeCompileMode;
     preferTemplate?: boolean;
     layoutMode?: "radial" | "vertical";
     campaignId?: string | null;
+    customBranchNames?: string[];
   },
 ): Promise<ClassSkillTreeDTO> {
   const [rpgClass] = await db
@@ -411,13 +572,18 @@ export async function regenerateClassSkillTree(
     benefits: (b.benefits as ClassLevelBenefit) ?? {},
   }));
 
-  const blueprint =
-    options?.preferTemplate === false
-      ? buildSkillTreeFromClassBenefits(
-          { name: rpgClass.name, description: rpgClass.description },
-          mappedBenefits,
-        )
-      : resolveDefaultSkillTreeBlueprint(rpgClass.name, mappedBenefits);
+  const effectiveMode: SkillTreeCompileMode =
+    options?.mode ?? (options?.preferTemplate === false ? "benefits_only" : "hybrid");
+
+  const blueprint = compileClassSkillTreeFromBenefits(
+    { name: rpgClass.name, description: rpgClass.description },
+    mappedBenefits,
+    {
+      mode: effectiveMode,
+      layoutMode: options?.layoutMode,
+      customBranchNames: options?.customBranchNames,
+    },
+  );
 
   const targetLayout = options?.layoutMode ?? blueprint.layoutMode;
 
@@ -706,7 +872,7 @@ export async function applySkillTreeEffectDeltaToCharacter(
     .where(eq(characters.id, characterId))
     .returning();
 
-  // Concede perícias recém-desbloqueadas (se existirem na biblioteca)
+  // Concede perícias recém-desbloqueadas (resolvedor bilíngue PT-BR ↔ EN)
   const prevSkillNames = new Set(
     previousEffects.grantedSkills.map((s) => s.skillName.trim().toLowerCase()),
   );
@@ -714,16 +880,7 @@ export async function applySkillTreeEffectDeltaToCharacter(
     const key = granted.skillName.trim().toLowerCase();
     if (!key || prevSkillNames.has(key)) continue;
 
-    let skillId = granted.skillId ?? null;
-    if (!skillId) {
-      const [foundSkill] = await tx
-        .select({ id: skills.id })
-        .from(skills)
-        .where(ilike(skills.name, granted.skillName.trim()))
-        .limit(1);
-      skillId = foundSkill?.id ?? null;
-    }
-
+    const skillId = await resolveSkillId(tx, granted);
     if (skillId) {
       await tx
         .insert(characterSkills)
@@ -732,7 +889,7 @@ export async function applySkillTreeEffectDeltaToCharacter(
     }
   }
 
-  // Concede magias recém-desbloqueadas (se existirem na biblioteca)
+  // Concede magias recém-desbloqueadas (resolvedor bilíngue PT-BR ↔ EN)
   const prevSpellNames = new Set(
     previousEffects.grantedSpells.map((s) => s.spellName.trim().toLowerCase()),
   );
@@ -740,16 +897,7 @@ export async function applySkillTreeEffectDeltaToCharacter(
     const key = granted.spellName.trim().toLowerCase();
     if (!key || prevSpellNames.has(key)) continue;
 
-    let spellId = granted.spellId ?? null;
-    if (!spellId) {
-      const [foundSpell] = await tx
-        .select({ id: spells.id })
-        .from(spells)
-        .where(ilike(spells.name, granted.spellName.trim()))
-        .limit(1);
-      spellId = foundSpell?.id ?? null;
-    }
-
+    const spellId = await resolveSpellId(tx, granted);
     if (spellId) {
       await tx
         .insert(characterSpells)
@@ -758,7 +906,61 @@ export async function applySkillTreeEffectDeltaToCharacter(
     }
   }
 
+  // Garante resolução de itens concedidos caso o caller use diretamente este helper
+  const prevItemNames = new Set(
+    previousEffects.grantedItems.map((i) => i.itemName.trim().toLowerCase()),
+  );
+  for (const granted of nextEffects.grantedItems) {
+    const key = granted.itemName.trim().toLowerCase();
+    if (!key || prevItemNames.has(key)) continue;
+    await resolveOrCreateItemForGrant(tx, granted);
+  }
+
   return updatedCharacter;
+}
+
+/**
+ * Aplica exclusivamente o delta de `attributeBonuses` `(nextEffects - previousEffects)`
+ * nos atributos persistidos do personagem (os stats derivados são reconciliados pelo
+ * `reconcileCharacterDerivedStats`).
+ */
+export async function applySkillTreeAttributeDelta(
+  tx: DbClientOrTx,
+  characterId: string,
+  previousEffects: AggregatedSkillTreeEffects,
+  nextEffects: AggregatedSkillTreeEffects,
+): Promise<Record<SkillAttributeKey, number>> {
+  const [character] = await tx
+    .select({ attributes: characters.attributes })
+    .from(characters)
+    .where(eq(characters.id, characterId))
+    .limit(1);
+
+  if (!character) {
+    throw new SkillTreeServiceError("Personagem não encontrado", 404);
+  }
+
+  const normalizedAttrs = normalizeAttributeMap((character.attributes as AttributeMap) ?? {});
+  const nextAttributes = { ...normalizedAttrs };
+  let changed = false;
+
+  for (const attr of SKILL_ATTRIBUTE_KEYS) {
+    const delta =
+      (nextEffects.attributeBonuses[attr] ?? 0) - (previousEffects.attributeBonuses[attr] ?? 0);
+    if (delta !== 0) {
+      nextAttributes[attr] = Math.max(1, (nextAttributes[attr] ?? 8) + delta);
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    await tx
+      .update(characters)
+      .set({ attributes: nextAttributes, updatedAt: new Date() })
+      .where(eq(characters.id, characterId));
+  }
+
+  return nextAttributes;
 }
 
 export interface CharacterSkillTreePayload {
@@ -888,6 +1090,7 @@ export async function getCharacterSkillTreePayload(
     rank: a.rank,
     unlockedAtLevel: a.unlockedAtLevel,
     lockedPermanent: a.lockedPermanent,
+    usesRemaining: a.usesRemaining ?? null,
     unlockedAt: a.unlockedAt,
   }));
 
@@ -904,10 +1107,12 @@ export async function getCharacterSkillTreePayload(
   });
 
   // Inclui raízes gratuitas efetivamente desbloqueadas no resumo de efeitos exibido
+  const allocByNodeId = new Map(allocations.map((a) => [a.nodeId, a]));
   const effectiveAllocationsForEffects = tree.nodes
     .map((n) => ({
       nodeId: n.id,
       rank: state.nodeStates[n.id]?.committedRank ?? 0,
+      usesRemaining: allocByNodeId.get(n.id)?.usesRemaining ?? null,
     }))
     .filter((entry) => entry.rank > 0);
 
@@ -1080,6 +1285,7 @@ export async function loadCharacterAllocations(
     rank: r.rank,
     unlockedAtLevel: r.unlockedAtLevel,
     lockedPermanent: r.lockedPermanent,
+    usesRemaining: r.usesRemaining ?? null,
     unlockedAt: r.unlockedAt,
   }));
 }

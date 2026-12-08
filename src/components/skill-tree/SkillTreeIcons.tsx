@@ -308,6 +308,7 @@ const STAT_PT: Record<SkillStatKey, string> = {
   hp_max: "HP Máximo",
   mana_max: "Mana Máxima",
   block: "Bloqueio",
+  armor_class: "CA",
   speed: "Deslocamento",
   extra_trained_skills: "Perícia Treinada Extra",
 };
@@ -336,6 +337,12 @@ export function formatSkillEffectLabel(effect: SkillNodeEffect, rank = 1): strin
       const suffix = effect.perRank !== false && rank === 1 ? " / rank" : "";
       return `${sign}${total} ${STAT_PT[effect.stat] ?? effect.stat}${suffix}`;
     }
+    case "grant_item":
+      return `Item: ${effect.itemName}${
+        effect.quantity && effect.quantity > 1 ? ` (x${effect.quantity})` : ""
+      }`;
+    case "spell_circle_unlock":
+      return `Libera Magias até ${effect.maxCircle}º Círculo`;
     case "grant_skill":
       return `Concede Perícia: ${effect.skillName}`;
     case "grant_spell":

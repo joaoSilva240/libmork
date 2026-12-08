@@ -8,6 +8,11 @@ import { rpgClasses, classLevelBenefits } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
 import { createClassSchema } from "@/lib/validators/class";
 import { logger } from "@/lib/logger";
+import {
+  ensureClassInitialItemsInLibrary,
+  persistCompiledSkillTreeInTx,
+} from "@/lib/server/skill-tree-service";
+import type { ClassLevelBenefit } from "@/types";
 
 export async function GET() {
   try {
@@ -64,24 +69,40 @@ export async function POST(request: NextRequest) {
     const { name, description, initialItems, proficiencies, levelBenefits } = validation.data;
 
     const newClass = await db.transaction(async (tx) => {
+      const resolvedInitialItems = await ensureClassInitialItemsInLibrary(tx, initialItems);
+
       const [created] = await tx
         .insert(rpgClasses)
         .values({
           name,
           description: description ?? null,
-          initialItems,
+          initialItems: resolvedInitialItems,
           proficiencies,
         })
         .returning();
 
-      if (levelBenefits && levelBenefits.length > 0) {
-        const benefitRows = levelBenefits.map((lb) => ({
+      const benefitInputs = (levelBenefits ?? []).map((lb) => ({
+        level: lb.level,
+        benefits: (lb.benefits as ClassLevelBenefit) ?? {},
+      }));
+
+      if (benefitInputs.length > 0) {
+        const benefitRows = benefitInputs.map((lb) => ({
           classId: created.id,
           level: lb.level,
           benefits: lb.benefits,
         }));
         await tx.insert(classLevelBenefits).values(benefitRows);
       }
+
+      // Garante que toda classe criada já nasce com Árvore de Habilidades compilada
+      await persistCompiledSkillTreeInTx(
+        tx,
+        created.id,
+        { name: created.name, description: created.description },
+        benefitInputs,
+        { mode: "hybrid" },
+      );
 
       return created;
     });

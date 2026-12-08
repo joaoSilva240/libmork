@@ -10,12 +10,14 @@ import { updateCharacterSchema } from "@/lib/validators/character";
 import { eq, and, inArray } from "drizzle-orm";
 import { logger } from "@/lib/logger";
 import {
-  getDerivedStats,
   AttributeMap,
   getActiveHeritageBonuses,
-  getHeritageHitPointsMax,
   transitionRaceHeritageAttributes,
 } from "@/lib/engine/attributes";
+import {
+  reconcileCharacterDerivedStats,
+  resetSkillNodeUsesOnRest,
+} from "@/lib/server/character-reconciler";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -107,18 +109,26 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    // Montar campos para atualização
+    const { restType, ...characterFields } = validation.data;
+
+    // Montar campos para atualização (excluindo campos virtuais como restType)
     const updateData: Record<string, unknown> = {
-      ...validation.data,
+      ...characterFields,
       updatedAt: new Date(),
     };
 
-    // Recalcula bônus cumulativos sempre que as heranças ou a raça mudam.
-    if (validation.data.activeHeritages !== undefined || validation.data.raceId !== undefined) {
+    let shouldReconcileDerived = false;
+    let reconcileOverrideAttrs: AttributeMap | undefined;
+    let reconcileOverrideRaceId: string | null | undefined;
+    let reconcileOverrideHeritages: string[] | undefined;
+
+    // Recalcula bônus cumulativos sempre que as heranças ou a raça mudam,
+    // preservando bônus da Árvore de Habilidades via Reconciliador Único.
+    if (characterFields.activeHeritages !== undefined || characterFields.raceId !== undefined) {
       const activeHeritages =
-        validation.data.activeHeritages ?? existingCharacter.activeHeritages ?? [];
+        characterFields.activeHeritages ?? existingCharacter.activeHeritages ?? [];
       const effectiveRaceId =
-        validation.data.raceId !== undefined ? validation.data.raceId : existingCharacter.raceId;
+        characterFields.raceId !== undefined ? characterFields.raceId : existingCharacter.raceId;
       const previousHeritages = existingCharacter.activeHeritages ?? [];
 
       if (activeHeritages.length > 0 && !effectiveRaceId) {
@@ -163,48 +173,52 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       }
 
       const effectiveAttributes = transitionRaceHeritageAttributes(
-        (validation.data.attributes ?? existingCharacter.attributes) as AttributeMap,
+        (characterFields.attributes ?? existingCharacter.attributes) as AttributeMap,
         previousBonuses.attributeBonuses,
         nextBonuses.attributeBonuses,
       );
-      const effectiveLevel = existingCharacter.level ?? 1;
-      const derived = getDerivedStats(effectiveAttributes, effectiveLevel);
-      const newHitPointsMax = getHeritageHitPointsMax(
-        effectiveAttributes,
-        effectiveLevel,
-        nextBonuses.hitPointsBonus,
-      );
 
       updateData.attributes = effectiveAttributes;
-      updateData.hitPointsMax = newHitPointsMax;
-      updateData.manaPointsMax = derived.manaPointsMax;
-      updateData.block = derived.block;
-
-      const currentHp =
-        validation.data.hitPointsCurrent !== undefined
-          ? validation.data.hitPointsCurrent
-          : existingCharacter.hitPointsCurrent;
-
-      updateData.hitPointsCurrent = Math.min(currentHp, newHitPointsMax);
-
-      const currentMana =
-        validation.data.manaPointsCurrent !== undefined
-          ? validation.data.manaPointsCurrent
-          : existingCharacter.manaPointsCurrent;
-
-      updateData.manaPointsCurrent = Math.min(currentMana, derived.manaPointsMax);
+      shouldReconcileDerived = true;
+      reconcileOverrideAttrs = effectiveAttributes;
+      reconcileOverrideRaceId = effectiveRaceId;
+      reconcileOverrideHeritages = activeHeritages;
     }
 
-    // Atualizar apenas os campos fornecidos
-    const [updatedCharacter] = await db
-      .update(characters)
-      .set(updateData)
-      .where(eq(characters.id, id))
-      .returning();
+    const { updatedCharacter, resetResult } = await db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(characters)
+        .set(updateData)
+        .where(eq(characters.id, id))
+        .returning();
+
+      let finalCharacter = updated;
+      if (shouldReconcileDerived) {
+        const reconciled = await reconcileCharacterDerivedStats(tx, id, {
+          overrideAttributes: reconcileOverrideAttrs,
+          overrideRaceId: reconcileOverrideRaceId,
+          overrideActiveHeritages: reconcileOverrideHeritages,
+          overrideHitPointsCurrent: characterFields.hitPointsCurrent,
+          overrideManaPointsCurrent: characterFields.manaPointsCurrent,
+        });
+        if (reconciled) {
+          finalCharacter = reconciled;
+        }
+      }
+
+      const restReset = restType ? await resetSkillNodeUsesOnRest(tx, id, restType) : null;
+      return { updatedCharacter: finalCharacter, resetResult: restReset };
+    });
 
     return NextResponse.json({
       success: true,
       data: updatedCharacter,
+      ...(resetResult
+        ? {
+            resetAbilitiesCount: resetResult.resetAbilitiesCount,
+            resetNodeNames: resetResult.resetNodeNames,
+          }
+        : {}),
     });
   } catch (error) {
     logger.error({ err: error }, "Erro ao atualizar personagem");

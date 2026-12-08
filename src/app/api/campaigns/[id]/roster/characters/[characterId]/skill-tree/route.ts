@@ -16,13 +16,17 @@ import { logger } from "@/lib/logger";
 import { computeSkillTreeEffects } from "@/lib/skill-tree/engine";
 import {
   SkillTreeServiceError,
-  applySkillTreeEffectDeltaToCharacter,
+  applySkillTreeAttributeDelta,
   assertCampaignMaster,
-  createEmptyAggregatedEffects,
   getCharacterSkillTreePayload,
   getOrCreateClassSkillTree,
   loadCharacterAllocations,
 } from "@/lib/server/skill-tree-service";
+import {
+  ensureRootSkillNodeAllocated,
+  reconcileCharacterDerivedStats,
+  syncCharacterSkillGrants,
+} from "@/lib/server/character-reconciler";
 import { masterSkillTreeActionSchema } from "@/lib/validators/skill-tree";
 
 type RouteContext = { params: Promise<{ id: string; characterId: string }> };
@@ -160,12 +164,14 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
             ),
           );
 
-        const updated = await applySkillTreeEffectDeltaToCharacter(
-          tx,
-          characterId,
-          prevEffects,
-          createEmptyAggregatedEffects(),
-        );
+        // Garante que o nó Raiz gratuito (Nv 1) permaneça ativo após o Respec
+        await ensureRootSkillNodeAllocated(tx, characterId, tree, character.level);
+        const nextAllocations = await loadCharacterAllocations(tx, characterId, tree.id);
+        const nextEffects = computeSkillTreeEffects(tree.nodes, nextAllocations);
+
+        await applySkillTreeAttributeDelta(tx, characterId, prevEffects, nextEffects);
+        const grantSync = await syncCharacterSkillGrants(tx, characterId, tree, nextAllocations);
+        const updated = (await reconcileCharacterDerivedStats(tx, characterId)) ?? character;
 
         const reasonPart = input.reason ? ` — ${input.reason}` : "";
         const [logRow] = await tx
@@ -182,6 +188,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
               actorImageUrl: character.imageUrl ?? null,
               treeId: tree.id,
               clearedCount: prevAllocations.length,
+              removedGrantsCount: grantSync.removedCount,
               reason: input.reason ?? null,
             },
           })
