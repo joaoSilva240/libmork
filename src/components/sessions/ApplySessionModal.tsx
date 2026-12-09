@@ -125,10 +125,10 @@ export function ApplySessionModal({ session, isOpen, onClose, onApplied }: Apply
               Disponibilidade para a sessão
             </h3>
           </div>
-          <Modal.CloseButton />
+          <Modal.CloseButton className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure" />
         </Modal.Header>
 
-        <Modal.Body className="flex flex-col gap-4 p-4 overflow-y-auto max-h-[70vh]">
+        <Modal.Body className="flex max-h-[75dvh] flex-col gap-4 overflow-y-auto p-4">
           {error && (
             <div className="rounded-lg bg-red-950/80 border border-red-800 p-2.5 text-xs text-red-300">
               {error}
@@ -172,7 +172,7 @@ export function ApplySessionModal({ session, isOpen, onClose, onApplied }: Apply
                     type="button"
                     data-testid={`apply-day-${day}`}
                     onClick={() => toggleDay(day)}
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-[36px] rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer touch-manipulation ${
                       selected
                         ? "border-accent bg-accent text-white"
                         : "border-secondary-border bg-secondary-input text-secondary-muted hover:text-secondary-pure"
@@ -198,7 +198,7 @@ export function ApplySessionModal({ session, isOpen, onClose, onApplied }: Apply
           </label>
 
           {!allDay && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="apply-time-start"

@@ -13,7 +13,7 @@ type CurrencyPouchProps = {
 
 export function CurrencyPouch({ characterId, coins, onChange, isLoading }: CurrencyPouchProps) {
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex w-full min-w-0 max-w-full items-center gap-1.5">
       <LmCoinOuroIcon size={20} className="mr-1 shrink-0" />
       <CurrencySummary
         balance={coins}

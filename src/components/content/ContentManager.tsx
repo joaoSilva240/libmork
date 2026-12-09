@@ -8,6 +8,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Pencil, Trash2, X } from "lucide-react";
 import { ATTRIBUTES } from "@/lib/utils/constants";
+import { parseItemBulk } from "@/lib/engine/encumbrance";
 import type { ContentType, ContentRuleSystem } from "@/lib/validators/content";
 import { Button, ConditionIcon, Form, Input, Spinner } from "@/components/ui";
 import type { Spell } from "@/types";
@@ -309,23 +310,7 @@ function getItemLevel(item: Item): number {
 }
 
 function getItemBulk(item: Item): number {
-  const system = getSourceSystem(item);
-  const sysBulk = system.bulk;
-  let val: unknown = sysBulk;
-  if (sysBulk && typeof sysBulk === "object" && "value" in sysBulk) {
-    val = (sysBulk as Record<string, unknown>).value;
-  }
-  if (val === null || val === undefined) {
-    val = item.bulk;
-  }
-  if (val === "L" || val === "l") return 0.1;
-  if (typeof val === "number") return val;
-  if (typeof val === "string") {
-    if (val.toUpperCase() === "L") return 0.1;
-    const n = parseFloat(val);
-    if (!isNaN(n)) return n;
-  }
-  return 0;
+  return parseItemBulk(item);
 }
 
 function getSpellActions(spell: Item): number | null {

@@ -34,39 +34,43 @@ export function NotificationCenter() {
         type="button"
         aria-label="Notificações"
         onClick={() => void show()}
-        className="rounded-full p-3 text-accent"
+        className="inline-flex min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] items-center justify-center rounded-full p-2 sm:p-2.5 text-accent hover:bg-dominant-container transition-colors cursor-pointer touch-manipulation"
       >
-        <Bell className="h-7 w-7" />
+        <Bell className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
       </button>
       <Modal
         isOpen={open}
         onClose={() => setOpen(false)}
         ariaLabel="Notificações"
-        className="max-w-lg bg-secondary-card"
+        className="max-w-lg rounded-2xl border border-secondary-border bg-secondary-card shadow-2xl"
       >
-        <Modal.Header className="flex justify-between p-4">
-          <h2>Notificações</h2>
-          <Modal.CloseButton />
+        <Modal.Header className="flex items-center justify-between border-b border-secondary-border p-4">
+          <h2 className="text-base font-bold text-secondary-pure">Notificações</h2>
+          <Modal.CloseButton className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure" />
         </Modal.Header>
         <Modal.Body className="space-y-4 p-4">
           <PushNotificationSettings />
-          <h3 className="font-semibold">Histórico</h3>
-          {status && <p role="status">{status}</p>}
+          <h3 className="font-semibold text-secondary-pure">Histórico</h3>
+          {status && (
+            <p role="status" className="text-sm text-secondary-muted">
+              {status}
+            </p>
+          )}
           {entries.map((entry) => (
             <a
               key={entry.id}
               href={entry.url}
-              className="block rounded-lg border border-secondary-border p-3"
+              className="block rounded-lg border border-secondary-border p-3 break-words hover:bg-dominant-container/60 transition-colors"
             >
-              <strong>{entry.title}</strong>
-              <p>{entry.body}</p>
+              <strong className="text-secondary-pure">{entry.title}</strong>
+              <p className="text-sm text-secondary-offwhite">{entry.body}</p>
               <time className="text-xs text-secondary-muted">
                 {new Date(entry.createdAt).toLocaleString("pt-BR")}
               </time>
             </a>
           ))}
         </Modal.Body>
-        <Modal.Footer className="p-4">
+        <Modal.Footer className="border-t border-secondary-border p-4">
           <LogoutButton />
         </Modal.Footer>
       </Modal>

@@ -15,3 +15,4 @@ export * from "./spells";
 export * from "./combat-actions";
 export * from "./skills";
 export * from "./rest";
+export * from "./encumbrance";

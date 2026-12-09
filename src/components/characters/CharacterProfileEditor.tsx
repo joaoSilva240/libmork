@@ -78,9 +78,12 @@ export function CharacterProfileEditor({
       ariaLabel="Editar personagem"
       className="max-w-md rounded-xl border border-secondary-border bg-secondary-card"
     >
-      <Modal.Header className="flex items-center justify-between p-4">
-        <h2 className="font-bold">Editar personagem</h2>
-        <Modal.CloseButton disabled={busy} />
+      <Modal.Header className="flex items-center justify-between border-b border-secondary-border p-4">
+        <h2 className="font-bold text-secondary-pure">Editar personagem</h2>
+        <Modal.CloseButton
+          disabled={busy}
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure"
+        />
       </Modal.Header>
       <form onSubmit={save} className="flex min-h-0 flex-col">
         <Modal.Body className="space-y-4 p-4">
@@ -93,7 +96,11 @@ export function CharacterProfileEditor({
                 aria-selected={field === item.id}
                 disabled={busy}
                 onClick={() => select(item.id)}
-                className={`rounded-lg px-2 py-3 text-sm ${field === item.id ? "bg-accent text-white" : "bg-secondary-input text-secondary-muted"}`}
+                className={`min-h-[40px] truncate rounded-lg px-1.5 py-2 text-xs font-semibold sm:px-2 touch-manipulation cursor-pointer ${
+                  field === item.id
+                    ? "bg-accent text-white"
+                    : "bg-secondary-input text-secondary-muted hover:text-secondary-pure"
+                }`}
               >
                 {item.label}
               </button>

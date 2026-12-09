@@ -3,10 +3,15 @@
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import {
   Backpack,
+  BookOpen,
   ChevronDown,
   ChevronUp,
+  Dices,
   Flame,
   GitBranch,
+  Lightbulb,
+  Lock,
+  Scale,
   Shield,
   Sparkles,
   Swords,
@@ -23,6 +28,7 @@ import type { AggregatedSkillTreeEffects } from "@/lib/skill-tree/types";
 import { ATTRIBUTES } from "@/lib/utils/constants";
 import type { Attribute } from "@/lib/utils/constants";
 import { getActiveHeritageMovementSize, getDerivedStats } from "@/lib/engine/attributes";
+import { calculateCharacterEncumbrance, formatTotalBulk } from "@/lib/engine/encumbrance";
 import { useRaceDetailsQuery } from "@/hooks/queries/useCharacterContentQueries";
 import { rollD20WithModifier } from "@/lib/engine/dice";
 import { ShareLink } from "@/components/characters/ShareLink";
@@ -49,7 +55,11 @@ import { Spinner } from "@/components/ui";
 import { CurrencyPouch } from "@/components/characters/CurrencyPouch";
 import type { CoinsBalance } from "@/lib/validators/character";
 import { StatusFilledIcon, SkillsFilledIcon } from "@/components/ui/Icons";
-import { PlayerHeader, PLAYER_HEADER_OFFSET_CLASS } from "@/components/player/PlayerHeader";
+import {
+  PlayerHeader,
+  PLAYER_HEADER_OFFSET_CLASS,
+  type PlayerHeaderMenuItem,
+} from "@/components/player/PlayerHeader";
 import { LmInventoryIcon, LmLogoutIcon, LmSettingsIcon } from "@/components/icons";
 import { LmAttributeIcon } from "@/components/assets";
 import { BottomNav } from "@/components/ui/BottomNav";
@@ -96,7 +106,27 @@ const ATTRIBUTE_LABELS: Record<Attribute, string> = {
   sorte: "Sorte",
 };
 
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mql = window.matchMedia("(min-width: 1024px)");
+    const update = () => setIsDesktop(mql.matches);
+    update();
+    if (typeof mql.addEventListener === "function") {
+      mql.addEventListener("change", update);
+      return () => mql.removeEventListener("change", update);
+    }
+    mql.addListener?.(update);
+    return () => mql.removeListener?.(update);
+  }, []);
+
+  return isDesktop;
+}
+
 export function CharacterDetail() {
+  const isDesktop = useIsDesktop();
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -131,6 +161,7 @@ export function CharacterDetail() {
     Record<string, CampaignLiveState>
   >({});
   const [inventorySubTab, setInventorySubTab] = useState<"backpack" | "skill-tree">("backpack");
+  const [desktopTab, setDesktopTab] = useState<"skills" | "backpack" | "skill-tree">("skills");
   const [availableSkillPoints, setAvailableSkillPoints] = useState(0);
   const [skillTreeEffects, setSkillTreeEffects] = useState<AggregatedSkillTreeEffects | null>(null);
   const [activeRollModifierKeys, setActiveRollModifierKeys] = useState<string[]>([]);
@@ -249,7 +280,9 @@ export function CharacterDetail() {
         setShowSkillsToast(true);
       }
       const savedCollapsed = localStorage.getItem(`libmork_status_card_collapsed_${character.id}`);
-      setIsStatusCardCollapsed(savedCollapsed === "true");
+      if (savedCollapsed !== null) {
+        setIsStatusCardCollapsed(savedCollapsed === "true");
+      }
     } catch {
       // Silencia erro de localStorage indisponível/bloqueado
     }
@@ -268,17 +301,15 @@ export function CharacterDetail() {
   }, [showSettingsOverlay]);
 
   const handleToggleStatusCardCollapsed = () => {
-    setIsStatusCardCollapsed((prev) => {
-      const next = !prev;
-      if (typeof window !== "undefined" && character?.id) {
-        try {
-          localStorage.setItem(`libmork_status_card_collapsed_${character.id}`, String(next));
-        } catch {
-          // Silencia erro de localStorage
-        }
+    const next = !isStatusCardCollapsed;
+    setIsStatusCardCollapsed(next);
+    if (typeof window !== "undefined" && character?.id) {
+      try {
+        localStorage.setItem(`libmork_status_card_collapsed_${character.id}`, String(next));
+      } catch {
+        // Silencia erro de localStorage
       }
-      return next;
-    });
+    }
   };
 
   useEffect(() => {
@@ -338,7 +369,9 @@ export function CharacterDetail() {
       });
       if (!res.ok) return [];
       const data = await res.json();
-      return Array.isArray(data?.data) ? data.data : [];
+      if (Array.isArray(data?.data)) return data.data;
+      if (Array.isArray(data?.data?.linked)) return data.data.linked;
+      return [];
     },
     enabled: !!character?.id,
   });
@@ -347,14 +380,10 @@ export function CharacterDetail() {
     enabled: Boolean(character?.raceId),
   });
 
-  // Calcular peso total carregado
-  const totalWeight = (Array.isArray(inventoryItems) ? inventoryItems : []).reduce(
-    (sum: number, item: any) => {
-      const weight = item.content?.weight || item.content?.sourceData?.weight || 0;
-      const quantity = item.junction?.quantity || 1;
-      return sum + (parseFloat(weight) || 0) * quantity;
-    },
-    0,
+  // Calcular carga total (Bulk/Peso) e limites de sobrecarga parametrizados
+  const encumbrance = useMemo(
+    () => calculateCharacterEncumbrance(inventoryItems, character?.attributes?.forca ?? 10),
+    [inventoryItems, character?.attributes?.forca],
   );
 
   // Busca pontos disponíveis e resumo de efeitos da Árvore de Habilidades para toda a ficha
@@ -1497,9 +1526,611 @@ export function CharacterDetail() {
   const isPf2eCampaign = campaignRulesEngine === "pf2e";
   const inventoryRows: Pf2eWeaponRow[] = Array.isArray(inventoryItems) ? inventoryItems : [];
 
+  const persistActorStatus = async (
+    actor: { id: string; characterId?: string | null; npcId?: string | null; type?: string },
+    hp: number,
+    mana?: number | null,
+  ) => {
+    if (
+      actor.characterId !== character.id &&
+      actor.id !== character.id &&
+      actor.type !== "npc" &&
+      !actor.npcId
+    )
+      return;
+    const response = await fetch(`/api/campaigns/${character.campaignId}/actors/${actor.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        hitPointsCurrent: hp,
+        ...(mana == null ? {} : { manaPointsCurrent: mana }),
+        reason: "combate",
+      }),
+    });
+    if (!response.ok) setError("Estado atualizado em tempo real, mas a persistência falhou.");
+  };
+
+  const sheetMenuItems: PlayerHeaderMenuItem[] = [
+    {
+      id: "toggle-status-card",
+      label: isStatusCardCollapsed ? "Mostrar resumo" : "Ocultar resumo",
+      icon: isStatusCardCollapsed ? (
+        <ChevronDown size={16} aria-hidden="true" />
+      ) : (
+        <ChevronUp size={16} aria-hidden="true" />
+      ),
+      onClick: handleToggleStatusCardCollapsed,
+      testId: "toggle-status-card-btn",
+      ariaLabel: isStatusCardCollapsed
+        ? "Mostrar resumo do personagem"
+        : "Ocultar resumo do personagem",
+      ariaExpanded: !isStatusCardCollapsed,
+    },
+    {
+      id: "sheet-settings",
+      label: "Configurações da Ficha",
+      icon: <LmSettingsIcon className="h-4 w-4 text-accent" aria-hidden={true} />,
+      onClick: () => setShowSettingsOverlay(true),
+      testId: "character-header-settings-btn",
+      ariaLabel: "Configurações da ficha",
+    },
+  ];
+
+  const heroCardNode = (
+    <div
+      className={`sticky ${isCombatActive ? "top-[calc(7.5rem+env(safe-area-inset-top,0px))]" : "top-[calc(5.25rem+env(safe-area-inset-top,0px))]"} z-30 overflow-hidden rounded-2xl border border-secondary-border bg-secondary-card/95 backdrop-blur-md p-3.5 shadow-xl space-y-2.5 transition-all`}
+      data-testid="character-status-summary"
+    >
+      <div className="flex items-center gap-3.5">
+        {character.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={character.imageUrl}
+            alt={character.name}
+            className="h-20 w-20 shrink-0 rounded-2xl border-2 border-accent/60 object-cover shadow-md"
+          />
+        ) : (
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border-2 border-accent/60 bg-accent/15 text-2xl font-black text-accent">
+            {character.name.slice(0, 2).toUpperCase()}
+          </div>
+        )}
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 overflow-hidden">
+            <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none]">
+              <span className="inline-block rounded-md border border-accent/40 bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-accent">
+                Nível {character.level}
+              </span>
+              <span
+                className="inline-flex items-center gap-1 rounded-md border border-secondary-border bg-dominant-deep/90 px-2 py-0.5 text-[10px] font-bold text-secondary-pure"
+                title="Bloqueio: mitigação tática com Vigor + Árvore de Habilidades"
+              >
+                <span className="font-semibold text-secondary-muted">Bloqueio</span>
+                <span className="font-black text-secondary-pure">{effectiveBlock}</span>
+              </span>
+              {!isPf2eCampaign && treeArmorClassBonus > 0 && (
+                <span
+                  data-testid="character-hero-ac-bonus"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-emerald-600/50 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 [data-theme-mode=dark]:text-emerald-200"
+                  title={`Bônus de CA da Árvore de Habilidades: +${treeArmorClassBonus}`}
+                >
+                  <Shield size={10} className="text-emerald-500" aria-hidden="true" />
+                  <span>CA +{treeArmorClassBonus}</span>
+                </span>
+              )}
+              <span
+                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-secondary-border bg-dominant-deep/90 px-1.5 py-0.5 text-[10px] font-bold text-secondary-pure"
+                title={`Deslocamento: ${movementLabel}`}
+                aria-label={`Deslocamento ${movementLabel}`}
+              >
+                <span className="font-semibold text-secondary-muted">Desloc.</span>
+                <span className="font-black text-secondary-pure">{movementLabel}</span>
+              </span>
+              <span
+                className="inline-flex max-w-[6.5rem] shrink-0 items-center gap-1 rounded-md border border-secondary-border bg-dominant-deep/90 px-1.5 py-0.5 text-[10px] font-bold text-secondary-pure"
+                title={`Tamanho: ${sizeLabel}`}
+                aria-label={`Tamanho ${sizeLabel}`}
+              >
+                <span className="font-semibold text-secondary-muted">Tamanho</span>
+                <span className="truncate font-black text-secondary-pure">{sizeLabel}</span>
+              </span>
+            </div>
+            <div className="shrink-0">
+              <RestPopover
+                currentHp={character.hitPointsCurrent}
+                maxHp={character.hitPointsMax}
+                currentMana={character.manaPointsCurrent}
+                maxMana={character.manaPointsMax}
+                vigor={character.attributes?.vigor ?? 10}
+                onSelectRest={handleRest}
+                disabled={isResting}
+              />
+            </div>
+          </div>
+
+          <h2 className="mt-1 truncate text-lg font-bold text-secondary-pure tracking-tight">
+            {character.name}
+          </h2>
+          <p className="text-[11px] text-secondary-muted">{character.xp} XP total</p>
+        </div>
+      </div>
+
+      {/* Barras de Status: Vida, Mana e XP */}
+      <div className="space-y-1.5 border-t border-secondary-border/80 pt-2">
+        {/* Vida (HP) */}
+        <div className="space-y-0.5">
+          <div className="flex justify-between text-[10px] font-medium leading-none">
+            <span className="font-bold uppercase tracking-wider text-red-500 [data-theme-mode=dark]:text-red-400">
+              Vida (HP)
+            </span>
+            <span className="font-semibold text-red-600 [data-theme-mode=dark]:text-red-300">
+              {character.hitPointsCurrent} / {character.hitPointsMax}
+            </span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-dominant-deep">
+            <div
+              className="h-full bg-red-500 transition-all duration-300"
+              style={{ width: `${hpPercent}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Mana (MP) */}
+        <div className="space-y-0.5">
+          <div className="flex justify-between text-[10px] font-medium leading-none">
+            <span className="font-bold uppercase tracking-wider text-blue-500 [data-theme-mode=dark]:text-blue-400">
+              Mana (MP)
+            </span>
+            <span className="font-semibold text-blue-600 [data-theme-mode=dark]:text-blue-300">
+              {character.manaPointsCurrent} / {character.manaPointsMax}
+            </span>
+          </div>
+          <div
+            className={`flex h-1.5 w-full items-center ${character.manaPointsMax > 15 ? "gap-px" : "gap-0.5"} overflow-hidden`}
+            role="progressbar"
+            aria-valuenow={character.manaPointsCurrent}
+            aria-valuemin={0}
+            aria-valuemax={character.manaPointsMax}
+            aria-label="Pontos de Mana"
+            data-testid="mana-bar-segmented"
+          >
+            {Math.max(0, Math.floor(character.manaPointsMax || 0)) > 0 ? (
+              Array.from(
+                { length: Math.max(0, Math.floor(character.manaPointsMax || 0)) },
+                (_, index) => {
+                  const isFilled =
+                    index <
+                    Math.max(
+                      0,
+                      Math.min(character.manaPointsMax, character.manaPointsCurrent || 0),
+                    );
+                  return (
+                    <div
+                      key={index}
+                      data-testid="mana-segment"
+                      data-filled={isFilled ? "true" : "false"}
+                      className={`h-full flex-1 rounded-sm transition-all duration-200 ${
+                        isFilled
+                          ? "bg-blue-500 shadow-[0_0_3px_rgba(59,130,246,0.6)]"
+                          : "border border-secondary-border/80 bg-dominant-deep"
+                      }`}
+                      title={`Mana ${index + 1}/${character.manaPointsMax}: ${isFilled ? "Ativo" : "Gasto"}`}
+                    />
+                  );
+                },
+              )
+            ) : (
+              <div className="h-full w-full rounded-sm border border-secondary-border/80 bg-dominant-deep" />
+            )}
+          </div>
+        </div>
+
+        {/* Progresso XP */}
+        <div className="space-y-0.5">
+          <div className="flex justify-between text-[10px] font-medium leading-none text-secondary-muted">
+            <span>Progresso XP</span>
+            <span>{character.xp % 100} / 100 XP</span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-dominant-deep">
+            <div
+              className="h-full bg-gradient-to-r from-accent to-blue-500 transition-all duration-300"
+              style={{ width: `${character.xp % 100}%` }}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const attributesCardNode = (
+    <div className="rounded-2xl border border-secondary-border bg-secondary-card p-4 shadow-sm">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-secondary-muted">
+          Atributos Principais
+        </h3>
+        <span className="text-[10px] font-medium text-accent-vibrant [data-theme-mode=light]:text-accent-dark">
+          Toque para rolar d20
+        </span>
+      </div>
+
+      <div
+        className={
+          isDesktop
+            ? "grid grid-cols-2 gap-2"
+            : "grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3"
+        }
+      >
+        {ATTRIBUTES.map((attr) => {
+          const mod = stats.modifiers[attr];
+          const value = character.attributes[attr];
+          return (
+            <button
+              key={attr}
+              onClick={() => handleRollAttribute(attr)}
+              disabled={isTurnLocked || isRollingDice}
+              className={`flex min-h-[48px] w-full items-center justify-between gap-1.5 rounded-xl border border-secondary-border bg-dominant-deep/70 p-2.5 transition-all cursor-pointer touch-manipulation ${
+                isTurnLocked || isRollingDice
+                  ? "opacity-50 cursor-not-allowed border-secondary-border bg-dominant-deep/40"
+                  : "hover:border-accent/60 hover:bg-accent-glow/20 active:scale-[0.99]"
+              }`}
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <LmAttributeIcon attribute={attr} size={isDesktop ? 24 : 28} className="shrink-0" />
+                <span className="truncate text-xs font-semibold text-secondary-pure">
+                  {ATTRIBUTE_LABELS[attr]}
+                </span>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                <span className="text-xs font-bold text-secondary-pure">{value}</span>
+                <span
+                  className={`min-w-7 rounded-md py-0.5 px-1.5 text-center text-xs font-black ${
+                    mod >= 0
+                      ? "border border-emerald-300 bg-emerald-50 text-emerald-800 [data-theme-mode=dark]:border-emerald-800/60 [data-theme-mode=dark]:bg-emerald-950 [data-theme-mode=dark]:text-emerald-400"
+                      : "border border-rose-300 bg-rose-50 text-rose-800 [data-theme-mode=dark]:border-rose-800/60 [data-theme-mode=dark]:bg-rose-950 [data-theme-mode=dark]:text-rose-400"
+                  }`}
+                >
+                  {mod >= 0 ? `+${mod}` : mod}
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Chips toggleáveis de Modificadores de Rolagem da Árvore */}
+      {skillTreeEffects && skillTreeEffects.rollModifiers.length > 0 && (
+        <div
+          data-testid="status-skill-tree-roll-modifiers"
+          className="mt-3 border-t border-secondary-border/60 pt-2.5 space-y-1.5"
+        >
+          <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-secondary-muted">
+            <Sparkles size={11} className="text-accent" aria-hidden="true" />
+            <span>Bônus de Rolagem (Árvore)</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {skillTreeEffects.rollModifiers.map((rm, idx) => {
+              const modKey = `${rm.sourceNodeId}:${rm.scope}:${idx}`;
+              const isActive = activeRollModifierKeys.includes(modKey);
+              return (
+                <button
+                  key={modKey}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() =>
+                    setActiveRollModifierKeys((prev) =>
+                      prev.includes(modKey)
+                        ? prev.filter((k) => k !== modKey)
+                        : [...prev, modKey],
+                    )
+                  }
+                  className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] font-semibold transition-colors cursor-pointer touch-manipulation ${
+                    isActive
+                      ? "border-accent bg-accent text-white"
+                      : "border-secondary-border bg-dominant-deep text-secondary-offwhite hover:border-accent/60"
+                  }`}
+                  title={`Toque para ${isActive ? "desativar" : "aplicar"} nas rolagens de atributo`}
+                >
+                  <span>{rm.label}</span>
+                  <span className="font-bold">{rm.expression}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const activeAbilitiesNode =
+    skillTreeEffects && skillTreeEffects.activeAbilities.length > 0 ? (
+      <div
+        data-testid="status-skill-tree-active-abilities"
+        className="rounded-2xl border border-secondary-border bg-secondary-card p-4 shadow-sm space-y-2.5"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-secondary-muted">
+            <Zap size={13} className="text-amber-400" aria-hidden="true" />
+            <span>Habilidades Ativas de Classe</span>
+          </h3>
+          <span className="text-[10px] font-semibold text-secondary-muted">
+            {skillTreeEffects.activeAbilities.length} desbloqueada(s)
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+          {skillTreeEffects.activeAbilities.map((ability) => {
+            const manaCost = ability.resourceConfig.manaCost ?? 0;
+            const usesPerRest = ability.resourceConfig.usesPerRest ?? 0;
+            const remainingUses =
+              usesPerRest > 0
+                ? ability.usesRemaining !== null && ability.usesRemaining !== undefined
+                  ? ability.usesRemaining
+                  : usesPerRest
+                : null;
+            const isOutOfUses = usesPerRest > 0 && remainingUses === 0;
+            const isOutOfMana = manaCost > 0 && character.manaPointsCurrent < manaCost;
+            const formulaText = [
+              ability.resourceConfig.attackExpression
+                ? `Atq ${ability.resourceConfig.attackExpression}`
+                : null,
+              ability.resourceConfig.damageExpression
+                ? `Dano ${ability.resourceConfig.damageExpression}`
+                : null,
+              !ability.resourceConfig.attackExpression &&
+              !ability.resourceConfig.damageExpression &&
+              ability.resourceConfig.rollExpression
+                ? ability.resourceConfig.rollExpression
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ");
+
+            return (
+              <div
+                key={ability.nodeId}
+                className="flex items-center justify-between gap-2 rounded-xl border border-secondary-border bg-dominant-deep/70 p-2.5"
+              >
+                <div className="flex items-start gap-2 min-w-0">
+                  <div
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border bg-secondary-card"
+                    style={{ borderColor: ability.branchColor }}
+                  >
+                    <SkillTreeIcon
+                      name={ability.icon}
+                      size={15}
+                      className="text-secondary-pure"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs font-bold text-secondary-pure truncate">
+                        {ability.name}
+                      </span>
+                      <span className="rounded bg-accent/20 px-1.5 py-0.5 text-[9px] font-semibold text-accent-hover">
+                        {ability.activationType === "reaction" ? "Reação" : "Ativa"}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-secondary-muted">
+                      {manaCost > 0 && (
+                        <span className={isOutOfMana ? "text-rose-400" : "text-sky-300"}>
+                          {manaCost} Mana
+                        </span>
+                      )}
+                      {formulaText && <span className="text-amber-300">{formulaText}</span>}
+                      {usesPerRest > 0 && remainingUses !== null && (
+                        <span
+                          className={
+                            isOutOfUses ? "font-semibold text-rose-400" : "text-emerald-300"
+                          }
+                        >
+                          {remainingUses}/{usesPerRest} usos
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  data-testid={`status-skill-activate-${ability.nodeId}`}
+                  disabled={
+                    isTurnLocked ||
+                    activatingStatusNodeId === ability.nodeId ||
+                    isOutOfUses ||
+                    isOutOfMana
+                  }
+                  onClick={() => void handleActivateStatusAbility(ability.nodeId)}
+                  className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg bg-accent px-2.5 py-1.5 text-[11px] font-bold text-white hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <Flame size={12} aria-hidden="true" />
+                  <span>
+                    {activatingStatusNodeId === ability.nodeId
+                      ? "..."
+                      : isOutOfUses
+                        ? "Sem usos"
+                        : isOutOfMana
+                          ? "Sem mana"
+                          : "Ativar"}
+                  </span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    ) : null;
+
+  const skillsContentNode = (
+    <CharacterContent
+      characterId={character.id}
+      characterClassId={character.classId}
+      characterRaceId={character.raceId}
+      characterLevel={character.level}
+      characterActiveHeritages={character.activeHeritages ?? []}
+      onCharacterUpdate={(updated) =>
+        setCharacter((prev) => (prev ? { ...prev, ...updated } : prev))
+      }
+      characterAttributeModifiers={stats.modifiers}
+      campaignId={character.campaignId}
+      characterManaCurrent={character.manaPointsCurrent}
+      characterManaMax={character.manaPointsMax}
+      characterHpCurrent={character.hitPointsCurrent}
+      characterHpMax={character.hitPointsMax}
+      combatState={combatState}
+      onCombatStateChange={handleCombatStateChange}
+      onActorStatusChange={handleActorStatusChange}
+      onActionResult={handleActionResult}
+      combatants={combatState?.combatants ?? []}
+      defaultType="skills"
+      allowedTypes={["skills"]}
+      rulesEngine={campaignRulesEngine}
+      isTurnLocked={isTurnLocked}
+      onStartRolling={() => setIsRollingDice(true)}
+      onEndRolling={() => setIsRollingDice(false)}
+      onPersistActorStatus={persistActorStatus}
+    />
+  );
+
+  const encumbranceStatusMeta =
+    encumbrance.status === "overloaded"
+      ? {
+          label: "Excesso de carga",
+          badgeClass:
+            "border-red-500/40 bg-red-500/15 text-red-600 [data-theme-mode=dark]:text-red-300",
+          valueClass: "text-red-600 [data-theme-mode=dark]:text-red-400",
+          barClass: "bg-red-500",
+        }
+      : encumbrance.status === "encumbered"
+        ? {
+            label: "Sobrecarregado",
+            badgeClass:
+              "border-amber-500/40 bg-amber-500/15 text-amber-600 [data-theme-mode=dark]:text-amber-300",
+            valueClass: "text-amber-600 [data-theme-mode=dark]:text-amber-400",
+            barClass: "bg-amber-500",
+          }
+        : {
+            label: null,
+            badgeClass: "",
+            valueClass: "text-emerald-600 [data-theme-mode=dark]:text-emerald-400",
+            barClass: "bg-emerald-500",
+          };
+
+  const encumbranceTooltip = `Limite confortável: 5 + mod FOR (${encumbrance.encumberedLimit} Bulk) · Limite máximo: 10 + mod FOR (${encumbrance.maxLimit} Bulk) · 10 itens L = 1 Bulk`;
+
+  const encumbranceBarNode = (
+    <div
+      data-testid="character-encumbrance-bar"
+      data-encumbrance-status={encumbrance.status}
+      title={encumbranceTooltip}
+      className="flex flex-col gap-1.5 rounded-lg border border-secondary-border bg-secondary-card/70 px-3 py-2 text-xs"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Scale size={14} className="shrink-0 text-secondary-muted" aria-hidden="true" />
+          <span className="font-semibold text-secondary-muted">Bulk/Peso:</span>
+          <span className={`font-bold tabular-nums ${encumbranceStatusMeta.valueClass}`}>
+            {formatTotalBulk(encumbrance.effectiveBulk)} / {encumbrance.encumberedLimit} Bulk
+          </span>
+          <span className="text-[11px] text-secondary-muted tabular-nums">
+            (Máx {encumbrance.maxLimit})
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {encumbrance.ignoredBulk > 0 && (
+            <span className="rounded-md border border-secondary-border bg-dominant-deep/60 px-1.5 py-0.5 text-[10px] font-medium text-secondary-muted tabular-nums">
+              -{formatTotalBulk(encumbrance.ignoredBulk)} mochila
+            </span>
+          )}
+          {encumbranceStatusMeta.label && (
+            <span
+              className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${encumbranceStatusMeta.badgeClass}`}
+            >
+              {encumbranceStatusMeta.label}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div
+        role="progressbar"
+        aria-label="Carga carregada em Bulk"
+        aria-valuemin={0}
+        aria-valuemax={encumbrance.maxLimit}
+        aria-valuenow={encumbrance.effectiveBulk}
+        className="relative h-1.5 w-full overflow-hidden rounded-full bg-dominant-deep/80"
+      >
+        <div
+          className={`h-full rounded-full transition-all duration-300 ${encumbranceStatusMeta.barClass}`}
+          style={{ width: `${encumbrance.percentOfMax}%` }}
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-secondary-pure/60"
+          style={{ left: `${encumbrance.encumberedThresholdPercent}%` }}
+        />
+      </div>
+    </div>
+  );
+
+  const backpackContentNode = (
+    <CharacterContent
+      characterId={character.id}
+      characterClassId={character.classId}
+      characterRaceId={character.raceId}
+      characterLevel={character.level}
+      characterActiveHeritages={character.activeHeritages ?? []}
+      onCharacterUpdate={(updated) =>
+        setCharacter((prev) => (prev ? { ...prev, ...updated } : prev))
+      }
+      characterAttributeModifiers={stats.modifiers}
+      campaignId={character.campaignId}
+      characterManaCurrent={character.manaPointsCurrent}
+      characterManaMax={character.manaPointsMax}
+      characterHpCurrent={character.hitPointsCurrent}
+      characterHpMax={character.hitPointsMax}
+      combatState={combatState}
+      onCombatStateChange={handleCombatStateChange}
+      onActorStatusChange={handleActorStatusChange}
+      onActionResult={handleActionResult}
+      combatants={combatState?.combatants ?? []}
+      defaultType="items"
+      allowedTypes={["items", "spells", "conditions"]}
+      rulesEngine={campaignRulesEngine}
+      skillTreeImmunities={
+        skillTreeEffects?.conditionImmunities.map((c) => c.conditionName) ?? []
+      }
+      skillTreeMaxSpellCircle={skillTreeEffects?.maxSpellCircleUnlocked ?? 0}
+      isTurnLocked={isTurnLocked}
+      onStartRolling={() => setIsRollingDice(true)}
+      onEndRolling={() => setIsRollingDice(false)}
+      onPersistActorStatus={persistActorStatus}
+    />
+  );
+
+  const skillTreeNode = (
+    <CharacterSkillTreeTab
+      characterId={character.id}
+      characterLevel={character.level}
+      campaignId={effectiveCampaignId}
+      refreshNonce={skillTreeRefreshNonce}
+      expandedHeight={!isDesktop && isStatusCardCollapsed}
+      onCharacterUpdate={(updated) =>
+        setCharacter((prev) => (prev ? { ...prev, ...updated } : prev))
+      }
+      onAvailablePointsChange={setAvailableSkillPoints}
+      onAbilityActivated={presentActivatedSkillRoll}
+      onTreeCommitted={invalidateCharacterContentQueries}
+    />
+  );
+
   return (
     <div
-      className={`relative mx-auto min-h-screen max-w-md bg-gray-950 text-gray-100 ${PLAYER_HEADER_OFFSET_CLASS} pb-[calc(6rem+env(safe-area-inset-bottom))] shadow-2xl font-sans`}
+      data-testid="character-sheet-root"
+      className={`relative mx-auto min-h-[100dvh] w-full ${
+        isDesktop ? "max-w-[1440px]" : "max-w-md md:max-w-3xl lg:max-w-6xl"
+      } bg-dominant-deep text-secondary-pure shadow-2xl font-sans ${PLAYER_HEADER_OFFSET_CLASS}`}
     >
       {/* Cabeçalho Unificado do Jogador — Reativo à Capa e Nome do Mundo Ativo */}
       <PlayerHeader
@@ -1512,94 +2143,59 @@ export function CharacterDetail() {
             ? effectiveCampaignContext.campaignName
             : "Ficha do Personagem"
         }
+        statusIndicator={
+          <span
+            aria-label={isConnected ? "Conectado à mesa" : "Desconectado da mesa"}
+            title={isConnected ? "Conectado à mesa" : "Desconectado da mesa"}
+            className={`inline-block h-2.5 w-2.5 rounded-full ${isConnected ? "bg-emerald-400" : "bg-red-500"}`}
+          />
+        }
         backHref={`/player/characters/${params.id}`}
         backAriaLabel="Voltar para o hub do personagem"
         backTitle={`Voltar para o hub do personagem — ${headerTitle}`}
         backgroundImageUrl={headerCoverUrl}
         backgroundImageTestId="character-header-world-cover"
-        actions={
-          <>
-            <span
-              aria-label={isConnected ? "Conectado à mesa" : "Desconectado da mesa"}
-              title={isConnected ? "Conectado à mesa" : "Desconectado da mesa"}
-              className={`h-2.5 w-2.5 shrink-0 rounded-full ${isConnected ? "bg-emerald-400" : "bg-red-500"}`}
-            />
-            <button
-              type="button"
-              data-testid="toggle-status-card-btn"
-              aria-expanded={!isStatusCardCollapsed}
-              aria-label={
-                isStatusCardCollapsed
-                  ? "Mostrar resumo do personagem"
-                  : "Ocultar resumo do personagem"
-              }
-              title={
-                isStatusCardCollapsed
-                  ? "Mostrar resumo do personagem"
-                  : "Ocultar resumo do personagem"
-              }
-              onClick={handleToggleStatusCardCollapsed}
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
-                headerCoverUrl
-                  ? "border-white/15 bg-black/40 text-gray-200 hover:bg-black/60 hover:text-white"
-                  : "border-secondary-border bg-dominant-container/70 text-secondary-pure hover:bg-dominant-container"
-              }`}
-            >
-              {isStatusCardCollapsed ? (
-                <ChevronDown size={16} aria-hidden="true" />
-              ) : (
-                <ChevronUp size={16} aria-hidden="true" />
-              )}
-            </button>
-          </>
-        }
-        trailingActions={
-          <button
-            type="button"
-            data-testid="character-header-settings-btn"
-            aria-label="Configurações"
-            title="Configurações"
-            onClick={() => setShowSettingsOverlay(true)}
-            className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
-              headerCoverUrl
-                ? "border-white/15 bg-black/40 text-gray-200 hover:bg-black/60 hover:text-white"
-                : "border-secondary-border bg-dominant-container/70 text-secondary-pure hover:bg-dominant-container"
-            }`}
-          >
-            <LmSettingsIcon className="h-4 w-4" aria-hidden={true} />
-          </button>
-        }
+        pageMenuLabel="Ações da Ficha"
+        pageMenuItems={sheetMenuItems}
       />
 
       {/* Banner de Combate Ativo */}
       {combatState?.active && combatState.combatants.length > 0 && (
-        <div className="relative z-30 bg-purple-950/80 border-b border-purple-800/60 px-4 py-2 text-xs flex items-center justify-between">
-          <span className="font-bold text-purple-300 flex items-center gap-1.5">
-            ⚔️ Combate Rodada {combatState.round}
+        <div className="relative z-30 flex items-center justify-between gap-2 border-b border-accent/40 bg-accent/15 px-4 py-2 text-xs">
+          <span className="flex items-center gap-1.5 font-bold text-accent">
+            <Swords size={14} aria-hidden="true" />
+            <span>Combate Rodada {combatState.round}</span>
           </span>
-          <span className="text-gray-300">
+          <span className="truncate text-secondary-muted">
             Turno:{" "}
-            <strong className="text-white">
+            <strong className="text-secondary-pure">
               {combatState.combatants[combatState.currentTurnIndex]?.name}
             </strong>
           </span>
         </div>
       )}
 
-      {/* Main Tab Content */}
-      <main className="p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] space-y-4 min-h-[calc(100vh-120px)] flex flex-col">
+      {/* Main Content */}
+      <main
+        className={`flex min-h-[calc(100dvh-5.25rem)] flex-1 flex-col space-y-4 ${
+          isDesktop
+            ? "p-4 lg:px-6 lg:py-5 pb-8"
+            : "p-3 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] sm:p-4 lg:p-6"
+        }`}
+      >
         {isTurnLocked && (
-          <div className="flex items-center justify-center gap-1.5 rounded-full border border-amber-800/60 bg-amber-950/40 px-3 py-1 text-xs font-bold text-amber-300 shadow-sm w-fit mx-auto">
-            🔒 <span>Turno de {currentCombatant?.name}</span>
+          <div className="mx-auto flex w-fit items-center justify-center gap-1.5 rounded-full border border-amber-600/50 bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-500 shadow-sm [data-theme-mode=dark]:text-amber-300">
+            <Lock size={12} aria-hidden="true" />
+            <span>Turno de {currentCombatant?.name}</span>
           </div>
         )}
 
         {/* Loading Spinner for Dice Roll */}
         {isRollingDice && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-purple-600/50 bg-gray-900 p-6 text-center shadow-2xl animate-in fade-in">
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-accent/50 bg-secondary-card p-6 text-center shadow-2xl animate-in fade-in">
               <Spinner size="md" />
-              <p className="mt-3 text-xs text-purple-300 font-medium">Rolando dados...</p>
+              <p className="mt-3 text-xs font-medium text-accent">Rolando dados...</p>
             </div>
           </div>
         )}
@@ -1607,26 +2203,30 @@ export function CharacterDetail() {
         {/* Modal de Resultado de Rolagem de Dados */}
         {activeRollResult && (
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={activeRollResult.title}
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
             onClick={() => setActiveRollResult(null)}
           >
             <div
-              className="w-full max-w-xs rounded-2xl border border-secondary-border bg-secondary-card p-5 text-center shadow-2xl animate-in fade-in zoom-in"
+              className="max-h-[85dvh] w-full max-w-xs overflow-y-auto rounded-2xl border border-secondary-border bg-secondary-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center shadow-2xl animate-in fade-in zoom-in"
               onClick={(e) => e.stopPropagation()}
             >
               <h4 className="text-sm font-bold text-secondary-pure">{activeRollResult.title}</h4>
-              <p className="text-xs text-accent-vibrant [data-theme-mode=light]:text-accent-dark font-semibold mb-3">
+              <p className="mb-3 text-xs font-semibold text-accent-vibrant [data-theme-mode=light]:text-accent-dark">
                 {activeRollResult.formula}
               </p>
-              <div className="my-2 rounded-xl bg-accent-glow border border-accent/40 [data-theme-mode=light]:bg-accent/15 [data-theme-mode=light]:border-accent/30 py-4">
+              <div className="my-2 rounded-xl border border-accent/40 bg-accent-glow py-4 [data-theme-mode=light]:border-accent/30 [data-theme-mode=light]:bg-accent/15">
                 <span className="text-4xl font-black text-accent-vibrant [data-theme-mode=light]:text-accent-dark">
                   {activeRollResult.result}
                 </span>
               </div>
-              <p className="text-[11px] text-secondary-muted mb-4">{activeRollResult.detail}</p>
+              <p className="mb-4 text-[11px] text-secondary-muted">{activeRollResult.detail}</p>
               <button
+                type="button"
                 onClick={() => setActiveRollResult(null)}
-                className="w-full rounded-xl bg-accent py-2 text-xs font-bold text-white hover:bg-accent-hover transition-colors"
+                className="min-h-[42px] w-full rounded-xl bg-accent py-2 text-xs font-bold text-white transition-colors hover:bg-accent-hover cursor-pointer touch-manipulation"
               >
                 Fechar
               </button>
@@ -1634,658 +2234,360 @@ export function CharacterDetail() {
           </div>
         )}
 
-        {/* Header Hero Card com Síntese de Status (100% retrátil pelo cabeçalho) */}
-        {!isStatusCardCollapsed && (
-        <div
-          className={`sticky ${isCombatActive ? "top-[calc(7.5rem+env(safe-area-inset-top,0px))]" : "top-[calc(5.25rem+env(safe-area-inset-top,0px))]"} z-30 overflow-hidden rounded-2xl border border-secondary-border bg-secondary-card/95 backdrop-blur-md p-3.5 shadow-xl space-y-2.5 transition-all`}
-          data-testid="character-status-summary"
-        >
-          <div className="flex items-center gap-3.5">
-            {character.imageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={character.imageUrl}
-                alt={character.name}
-                className="h-20 w-20 shrink-0 rounded-2xl border-2 border-purple-600/60 object-cover shadow-md"
-              />
-            ) : (
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border-2 border-purple-700/60 bg-purple-950/60 text-2xl font-black text-purple-300">
-                {character.name.slice(0, 2).toUpperCase()}
-              </div>
-            )}
-
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 overflow-hidden">
-                <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none]">
-                  <span className="inline-block rounded-md bg-purple-950/80 px-2 py-0.5 text-[10px] font-bold text-purple-300 border border-purple-800/60">
-                    Nível {character.level}
-                  </span>
-                  <span
-                    className="inline-flex items-center gap-1 rounded-md bg-gray-900/90 px-2 py-0.5 text-[10px] font-bold text-gray-200 border border-gray-800"
-                    title="Bloqueio: mitigação tática com Vigor + Árvore de Habilidades"
-                  >
-                    <span className="text-gray-400 font-semibold">Bloqueio</span>
-                    <span className="text-white font-black">{effectiveBlock}</span>
-                  </span>
-                  {!isPf2eCampaign && treeArmorClassBonus > 0 && (
-                    <span
-                      data-testid="character-hero-ac-bonus"
-                      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-emerald-700/60 bg-emerald-950/60 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200"
-                      title={`Bônus de CA da Árvore de Habilidades: +${treeArmorClassBonus}`}
-                    >
-                      <Shield size={10} className="text-emerald-400" aria-hidden="true" />
-                      <span>CA +{treeArmorClassBonus}</span>
-                    </span>
-                  )}
-                  <span
-                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-gray-800 bg-gray-900/90 px-1.5 py-0.5 text-[10px] font-bold text-gray-200"
-                    title={`Deslocamento: ${movementLabel}`}
-                    aria-label={`Deslocamento ${movementLabel}`}
-                  >
-                    <span className="text-gray-400 font-semibold">Desloc.</span>
-                    <span className="text-white font-black">{movementLabel}</span>
-                  </span>
-                  <span
-                    className="inline-flex max-w-[6.5rem] shrink-0 items-center gap-1 rounded-md border border-gray-800 bg-gray-900/90 px-1.5 py-0.5 text-[10px] font-bold text-gray-200"
-                    title={`Tamanho: ${sizeLabel}`}
-                    aria-label={`Tamanho ${sizeLabel}`}
-                  >
-                    <span className="text-gray-400 font-semibold">Tamanho</span>
-                    <span className="truncate text-white font-black">{sizeLabel}</span>
-                  </span>
-                </div>
-                <div className="shrink-0">
-                  <RestPopover
-                    currentHp={character.hitPointsCurrent}
-                    maxHp={character.hitPointsMax}
-                    currentMana={character.manaPointsCurrent}
-                    maxMana={character.manaPointsMax}
-                    vigor={character.attributes?.vigor ?? 10}
-                    onSelectRest={handleRest}
-                    disabled={isResting}
-                  />
-                </div>
-              </div>
-
-              <h2 className="mt-1 truncate text-lg font-bold text-secondary-pure tracking-tight">
-                {character.name}
-              </h2>
-              <p className="text-[11px] text-secondary-muted">{character.xp} XP total</p>
-            </div>
-          </div>
-
-          {/* Barras de Status: Vida, Mana e XP */}
-          <div className="space-y-1.5 border-t border-gray-800/80 pt-2">
-            {/* Vida (HP) */}
-            <div className="space-y-0.5">
-              <div className="flex justify-between text-[10px] font-medium leading-none">
-                <span className="font-bold text-red-400 uppercase tracking-wider">Vida (HP)</span>
-                <span className="text-red-300 font-semibold">
-                  {character.hitPointsCurrent} / {character.hitPointsMax}
-                </span>
-              </div>
-              <div className="h-1 w-full overflow-hidden rounded-full bg-gray-900">
-                <div
-                  className="h-full bg-red-500 transition-all duration-300"
-                  style={{ width: `${hpPercent}%` }}
+        {isDesktop ? (
+          /* MODO DESKTOP (>= 1024px): COLUNA ESQUERDA FIXA (HERO + ATRIBUTOS) + PAINEL COM 3 ABAS (PERÍCIAS | MOCHILA | ÁRVORE) */
+          <div
+            data-testid="character-desktop-all-in-one"
+            className="grid flex-1 grid-cols-1 items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]"
+          >
+            {/* Coluna Esquerda: Hero Card (ocultável), Defesa PF2e e Atributos Principais */}
+            <div className="space-y-4">
+              {!isStatusCardCollapsed && heroCardNode}
+              {isPf2eCampaign && (
+                <Pf2eSheetDefense
+                  rulesEngine={campaignRulesEngine}
+                  attributes={character.attributes}
+                  level={character.level}
+                  armorClassBonus={treeArmorClassBonus}
+                  saveBonus={treeSaveBonus}
                 />
-              </div>
+              )}
+              {attributesCardNode}
             </div>
 
-            {/* Mana (MP) */}
-            <div className="space-y-0.5">
-              <div className="flex justify-between text-[10px] font-medium leading-none">
-                <span className="font-bold text-blue-400 uppercase tracking-wider">Mana (MP)</span>
-                <span className="text-blue-300 font-semibold">
-                  {character.manaPointsCurrent} / {character.manaPointsMax}
-                </span>
-              </div>
-              <div
-                className="flex h-1.5 w-full items-center gap-0.5 overflow-hidden"
-                role="progressbar"
-                aria-valuenow={character.manaPointsCurrent}
-                aria-valuemin={0}
-                aria-valuemax={character.manaPointsMax}
-                aria-label="Pontos de Mana"
-                data-testid="mana-bar-segmented"
-              >
-                {Math.max(0, Math.floor(character.manaPointsMax || 0)) > 0 ? (
-                  Array.from(
-                    { length: Math.max(0, Math.floor(character.manaPointsMax || 0)) },
-                    (_, index) => {
-                      const isFilled =
-                        index <
-                        Math.max(
-                          0,
-                          Math.min(character.manaPointsMax, character.manaPointsCurrent || 0),
-                        );
-                      return (
-                        <div
-                          key={index}
-                          data-testid="mana-segment"
-                          data-filled={isFilled ? "true" : "false"}
-                          className={`h-full flex-1 rounded-sm transition-all duration-200 ${
-                            isFilled
-                              ? "bg-blue-500 shadow-[0_0_3px_rgba(59,130,246,0.6)]"
-                              : "bg-gray-900 border border-gray-800/80"
-                          }`}
-                          title={`Mana ${index + 1}/${character.manaPointsMax}: ${isFilled ? "Ativo" : "Gasto"}`}
+            {/* Coluna Direita: Combate Rápido + Abas (Perícias | Mochila | Árvore de Habilidades) */}
+            <div className="min-w-0 space-y-4">
+              {activeAbilitiesNode}
+
+              {isPf2eCampaign && (
+                <Pf2eSheetWeapons
+                  rows={inventoryRows}
+                  level={character.level}
+                  attributes={character.attributes}
+                  onRollAttack={handlePf2eWeaponRoll}
+                />
+              )}
+
+              <div className="space-y-4 rounded-2xl border border-secondary-border bg-secondary-card p-4 shadow-sm">
+                {/* Barra de 3 Abas do Desktop (Perícias é a primeira aba) */}
+                <div
+                  role="tablist"
+                  aria-label="Seções da ficha no desktop"
+                  className="grid grid-cols-3 gap-1.5 rounded-xl border border-secondary-border bg-dominant-deep/80 p-1"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    data-testid="desktop-tab-skills"
+                    aria-selected={desktopTab === "skills"}
+                    onClick={() => setDesktopTab("skills")}
+                    className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer touch-manipulation ${
+                      desktopTab === "skills"
+                        ? "bg-accent text-white shadow-sm"
+                        : "text-secondary-muted hover:bg-dominant-container/60 hover:text-secondary-pure"
+                    }`}
+                  >
+                    <BookOpen size={15} className="shrink-0" aria-hidden="true" />
+                    <span>Perícias</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                        desktopTab === "skills"
+                          ? "bg-white/20 text-white"
+                          : "bg-accent/15 text-accent"
+                      }`}
+                    >
+                      {stats.trainedSkillSlots + treeExtraTrainedSkills}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="tab"
+                    data-testid="desktop-tab-backpack"
+                    aria-selected={desktopTab === "backpack"}
+                    onClick={() => setDesktopTab("backpack")}
+                    className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer touch-manipulation ${
+                      desktopTab === "backpack"
+                        ? "bg-accent text-white shadow-sm"
+                        : "text-secondary-muted hover:bg-dominant-container/60 hover:text-secondary-pure"
+                    }`}
+                  >
+                    <Backpack size={15} className="shrink-0" aria-hidden="true" />
+                    <span>Mochila</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="tab"
+                    data-testid="desktop-tab-skill-tree"
+                    aria-selected={desktopTab === "skill-tree"}
+                    onClick={() => setDesktopTab("skill-tree")}
+                    className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer touch-manipulation ${
+                      desktopTab === "skill-tree"
+                        ? "bg-accent text-white shadow-sm"
+                        : "text-secondary-muted hover:bg-dominant-container/60 hover:text-secondary-pure"
+                    }`}
+                  >
+                    <GitBranch size={15} className="shrink-0" aria-hidden="true" />
+                    <span className="truncate">Árvore de Habilidades</span>
+                    {availableSkillPoints > 0 && (
+                      <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-extrabold leading-none text-slate-950 animate-pulse tabular-nums">
+                        {availableSkillPoints}
+                      </span>
+                    )}
+                  </button>
+                </div>
+
+                {/* Conteúdo da Aba 1: Perícias */}
+                {desktopTab === "skills" && (
+                  <section
+                    data-testid="desktop-skills-panel"
+                    aria-label="Perícias do personagem"
+                    className="space-y-3"
+                  >
+                    {isPf2eCampaign && (
+                      <Pf2eSheetSkills characterId={character.id} level={character.level} />
+                    )}
+                    {skillsContentNode}
+                  </section>
+                )}
+
+                {/* Conteúdo da Aba 2: Mochila */}
+                {desktopTab === "backpack" && (
+                  <section
+                    data-testid="desktop-backpack-panel"
+                    aria-label="Mochila e Poderes"
+                    className="space-y-3"
+                  >
+                    <div className="grid grid-cols-1 gap-3 rounded-xl border border-secondary-border bg-dominant-deep/50 p-3 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-center">
+                      <div className="min-w-0">
+                        <CurrencyPouch
+                          characterId={character.id}
+                          coins={
+                            character.coins || {
+                              bronze: 0,
+                              prata: 0,
+                              ouro: 0,
+                              platina: 0,
+                              diamante: 0,
+                            }
+                          }
+                          onChange={handleCoinsChange}
+                          isLoading={isSavingCoins}
                         />
-                      );
-                    },
-                  )
-                ) : (
-                  <div className="h-full w-full rounded-sm bg-gray-900 border border-gray-800/80" />
+                      </div>
+                      {encumbranceBarNode}
+                    </div>
+
+                    {backpackContentNode}
+                  </section>
+                )}
+
+                {/* Conteúdo da Aba 3: Árvore de Habilidades */}
+                {desktopTab === "skill-tree" && (
+                  <section
+                    data-testid="desktop-skill-tree-panel"
+                    aria-label="Árvore de Habilidades"
+                    className="space-y-3"
+                  >
+                    {skillTreeNode}
+                  </section>
                 )}
               </div>
             </div>
-
-            {/* Progresso XP */}
-            <div className="space-y-0.5">
-              <div className="flex justify-between text-[10px] text-gray-400 font-medium leading-none">
-                <span>Progresso XP</span>
-                <span>{character.xp % 100} / 100 XP</span>
-              </div>
-              <div className="h-1 w-full overflow-hidden rounded-full bg-gray-800">
-                <div
-                  className="h-full bg-gradient-to-r from-purple-600 to-blue-500 transition-all duration-300"
-                  style={{ width: `${character.xp % 100}%` }}
-                />
-              </div>
-            </div>
           </div>
-        </div>
-        )}
+        ) : (
+          /* MODO MOBILE & TABLET (< 1024px): 100% PRESERVADO COM ABAS E BOTTOMNAV */
+          <div
+            data-testid="character-sheet-layout"
+            className={
+              !isStatusCardCollapsed
+                ? "flex flex-1 flex-col gap-4 lg:grid lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start lg:gap-6"
+                : "flex flex-1 flex-col gap-4"
+            }
+          >
+            {(!isStatusCardCollapsed || isPf2eCampaign) && (
+              <div
+                className={
+                  !isStatusCardCollapsed
+                    ? "space-y-4 lg:sticky lg:top-[calc(5.25rem+env(safe-area-inset-top,0px))]"
+                    : "space-y-4"
+                }
+              >
+                {!isStatusCardCollapsed && heroCardNode}
 
-        {/* Topo da ficha PF2e: CA, Percepção e Salvaguardas */}
-        {isPf2eCampaign && (
-          <Pf2eSheetDefense
-            rulesEngine={campaignRulesEngine}
-            attributes={character.attributes}
-            level={character.level}
-            armorClassBonus={treeArmorClassBonus}
-            saveBonus={treeSaveBonus}
-          />
-        )}
-
-        {/* TAB 1: STATUS */}
-        {activeTab === "status" && (
-          <div className="space-y-4 animate-in fade-in duration-200 flex-1 flex flex-col">
-            {/* Atributos do Personagem com Rolagem Instantânea */}
-            <div className="rounded-2xl border border-secondary-border bg-secondary-card p-4 shadow-sm">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-secondary-muted">
-                  Atributos Principais
-                </h3>
-                <span className="text-[10px] text-accent-vibrant [data-theme-mode=light]:text-accent-dark font-medium">
-                  Toque para rolar d20
-                </span>
+                {/* Topo da ficha PF2e: CA, Percepção e Salvaguardas */}
+                {isPf2eCampaign && (
+                  <Pf2eSheetDefense
+                    rulesEngine={campaignRulesEngine}
+                    attributes={character.attributes}
+                    level={character.level}
+                    armorClassBonus={treeArmorClassBonus}
+                    saveBonus={treeSaveBonus}
+                  />
+                )}
               </div>
+            )}
 
-              <div className="space-y-2">
-                {ATTRIBUTES.map((attr) => {
-                  const mod = stats.modifiers[attr];
-                  const value = character.attributes[attr];
-                  return (
+            <div className="flex min-w-0 flex-1 flex-col space-y-4">
+              {/* TAB 1: STATUS */}
+              {activeTab === "status" && (
+                <div className="space-y-4 animate-in fade-in duration-200 flex-1 flex flex-col">
+                  {attributesCardNode}
+                  {activeAbilitiesNode}
+
+                  {/* Armas com os 3 ataques e penalidade de ataque múltiplo (MAP) */}
+                  {isPf2eCampaign && (
+                    <Pf2eSheetWeapons
+                      rows={inventoryRows}
+                      level={character.level}
+                      attributes={character.attributes}
+                      onRollAttack={handlePf2eWeaponRoll}
+                    />
+                  )}
+                </div>
+              )}
+
+              {/* TAB 2: PERÍCIAS */}
+              {activeTab === "skills" && (
+                <div className="space-y-4 animate-in fade-in duration-200 flex-1 flex flex-col">
+                  {showSkillsToast && (
+                    <div className="fixed top-[calc(5.25rem+env(safe-area-inset-top,0px))] left-4 right-4 z-50 mx-auto max-w-md animate-in fade-in slide-in-from-top-2 duration-300">
+                      <div className="flex items-start justify-between gap-3 rounded-2xl border border-accent/60 bg-secondary-card/95 p-3.5 shadow-2xl backdrop-blur-md">
+                        <div className="flex min-w-0 items-start gap-2.5">
+                          <Lightbulb
+                            size={16}
+                            className="mt-0.5 shrink-0 text-accent"
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0">
+                            <h4 className="text-xs font-bold uppercase tracking-wider text-accent">
+                              Perícias & Treinamento
+                            </h4>
+                            <p className="mt-0.5 text-xs leading-snug text-secondary-offwhite">
+                              Slots de perícias treinadas disponíveis por Inteligência:{" "}
+                              <span className="font-bold text-accent">
+                                {stats.trainedSkillSlots + treeExtraTrainedSkills}
+                              </span>
+                              {treeExtraTrainedSkills > 0 && (
+                                <span className="ml-1 text-[11px] text-emerald-600 [data-theme-mode=dark]:text-emerald-300">
+                                  (+{treeExtraTrainedSkills} da Árvore)
+                                </span>
+                              )}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleDismissSkillsToast}
+                          aria-label="Fechar e não mostrar novamente"
+                          title="Fechar e não mostrar novamente"
+                          className="inline-flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg text-secondary-muted transition-colors hover:bg-dominant-container hover:text-secondary-pure cursor-pointer touch-manipulation"
+                        >
+                          <X size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Perícias com proficiência TEML (Pathfinder 2e) */}
+                  {isPf2eCampaign && (
+                    <Pf2eSheetSkills characterId={character.id} level={character.level} />
+                  )}
+
+                  {/* Gerenciador completo de Perícias */}
+                  {skillsContentNode}
+                </div>
+              )}
+
+              {/* TAB 3: INVENTÁRIO */}
+              {activeTab === "inventory" && (
+                <div
+                  className={`animate-in fade-in duration-200 flex-1 flex flex-col ${
+                    inventorySubTab === "skill-tree" ? "space-y-2.5 sm:space-y-4" : "space-y-4"
+                  }`}
+                >
+                  {/* Sub-abas do Inventário: Mochila & Poderes | Árvore de Habilidades */}
+                  <div
+                    className="grid grid-cols-2 gap-1 rounded-xl border border-dominant-border bg-secondary-card p-1"
+                    role="tablist"
+                    aria-label="Sub-abas do inventário"
+                  >
                     <button
-                      key={attr}
-                      onClick={() => handleRollAttribute(attr)}
-                      disabled={isTurnLocked || isRollingDice}
-                      className={`flex w-full items-center justify-between rounded-xl border border-secondary-border bg-dominant-deep/70 p-2.5 transition-all ${
-                        isTurnLocked || isRollingDice
-                          ? "opacity-50 cursor-not-allowed border-secondary-border bg-dominant-deep/40"
-                          : "hover:border-accent/60 hover:bg-accent-glow/20 active:scale-[0.99]"
+                      type="button"
+                      role="tab"
+                      data-testid="inventory-subtab-backpack"
+                      aria-selected={inventorySubTab === "backpack"}
+                      onClick={() => setInventorySubTab("backpack")}
+                      className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 text-xs font-bold transition-colors sm:px-3 cursor-pointer ${
+                        inventorySubTab === "backpack"
+                          ? "bg-accent text-white shadow-xs"
+                          : "text-secondary-muted hover:text-secondary-pure"
                       }`}
                     >
-                      <div className="flex items-center gap-2.5">
-                        <LmAttributeIcon attribute={attr} size={28} className="shrink-0" />
-                        <span className="text-xs font-semibold text-secondary-pure">
-                          {ATTRIBUTE_LABELS[attr]}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-secondary-pure">{value}</span>
-                        <span
-                          className={`min-w-8 rounded-md py-0.5 px-1.5 text-center text-xs font-black ${
-                            mod >= 0
-                              ? "border border-emerald-300 bg-emerald-50 text-emerald-800 [data-theme-mode=dark]:border-emerald-800/60 [data-theme-mode=dark]:bg-emerald-950 [data-theme-mode=dark]:text-emerald-400"
-                              : "border border-rose-300 bg-rose-50 text-rose-800 [data-theme-mode=dark]:border-rose-800/60 [data-theme-mode=dark]:bg-rose-950 [data-theme-mode=dark]:text-rose-400"
-                          }`}
-                        >
-                          {mod >= 0 ? `+${mod}` : mod}
-                        </span>
-                      </div>
+                      <Backpack size={14} className="shrink-0" aria-hidden="true" />
+                      <span className="sm:hidden">Mochila</span>
+                      <span className="hidden sm:inline">Mochila &amp; Poderes</span>
                     </button>
-                  );
-                })}
-              </div>
 
-              {/* Chips toggleáveis de Modificadores de Rolagem da Árvore */}
-              {skillTreeEffects && skillTreeEffects.rollModifiers.length > 0 && (
-                <div
-                  data-testid="status-skill-tree-roll-modifiers"
-                  className="mt-3 border-t border-secondary-border/60 pt-2.5 space-y-1.5"
-                >
-                  <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-secondary-muted">
-                    <Sparkles size={11} className="text-accent" aria-hidden="true" />
-                    <span>Bônus de Rolagem (Árvore)</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {skillTreeEffects.rollModifiers.map((rm, idx) => {
-                      const modKey = `${rm.sourceNodeId}:${rm.scope}:${idx}`;
-                      const isActive = activeRollModifierKeys.includes(modKey);
-                      return (
-                        <button
-                          key={modKey}
-                          type="button"
-                          aria-pressed={isActive}
-                          onClick={() =>
-                            setActiveRollModifierKeys((prev) =>
-                              prev.includes(modKey)
-                                ? prev.filter((k) => k !== modKey)
-                                : [...prev, modKey],
-                            )
-                          }
-                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-semibold transition-colors cursor-pointer ${
-                            isActive
-                              ? "border-accent bg-accent text-white"
-                              : "border-secondary-border bg-dominant-deep text-secondary-offwhite hover:border-accent/60"
-                          }`}
-                          title={`Toque para ${isActive ? "desativar" : "aplicar"} nas rolagens de atributo`}
+                    <button
+                      type="button"
+                      role="tab"
+                      data-testid="inventory-subtab-skill-tree"
+                      aria-selected={inventorySubTab === "skill-tree"}
+                      onClick={() => setInventorySubTab("skill-tree")}
+                      className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 text-xs font-bold transition-colors sm:px-3 cursor-pointer ${
+                        inventorySubTab === "skill-tree"
+                          ? "bg-accent text-white shadow-xs"
+                          : "text-secondary-muted hover:text-secondary-pure"
+                      }`}
+                    >
+                      <GitBranch size={14} className="shrink-0" aria-hidden="true" />
+                      <span className="sm:hidden">Árvore</span>
+                      <span className="hidden sm:inline">Árvore de Habilidades</span>
+                      {availableSkillPoints > 0 && (
+                        <span
+                          data-testid="inventory-subtab-skill-points-badge"
+                          className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-extrabold leading-none text-slate-950 animate-pulse tabular-nums"
                         >
-                          <span>{rm.label}</span>
-                          <span className="font-bold">{rm.expression}</span>
-                        </button>
-                      );
-                    })}
+                          {availableSkillPoints}
+                        </span>
+                      )}
+                    </button>
                   </div>
+
+                  {inventorySubTab === "skill-tree" ? (
+                    skillTreeNode
+                  ) : (
+                    <>
+                      {/* Widget de Moedas (Issue #35) */}
+                      <CurrencyPouch
+                        characterId={character.id}
+                        coins={
+                          character.coins || {
+                            bronze: 0,
+                            prata: 0,
+                            ouro: 0,
+                            platina: 0,
+                            diamante: 0,
+                          }
+                        }
+                        onChange={handleCoinsChange}
+                        isLoading={isSavingCoins}
+                      />
+
+                      {/* Indicador de Peso / Bulk Carregado e Sobrecarga */}
+                      {encumbranceBarNode}
+
+                      {/* Conteúdo da Ficha (Itens, Magias, Habilidades, Condições) */}
+                      {backpackContentNode}
+                    </>
+                  )}
                 </div>
               )}
             </div>
-
-            {/* Habilidades Ativas & Reações da Árvore (acesso direto na aba Status) */}
-            {skillTreeEffects && skillTreeEffects.activeAbilities.length > 0 && (
-              <div
-                data-testid="status-skill-tree-active-abilities"
-                className="rounded-2xl border border-secondary-border bg-secondary-card p-4 shadow-sm space-y-2.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-secondary-muted">
-                    <Zap size={13} className="text-amber-400" aria-hidden="true" />
-                    <span>Habilidades Ativas de Classe</span>
-                  </h3>
-                  <span className="text-[10px] font-semibold text-secondary-muted">
-                    {skillTreeEffects.activeAbilities.length} desbloqueada(s)
-                  </span>
-                </div>
-
-                <div className="space-y-2">
-                  {skillTreeEffects.activeAbilities.map((ability) => {
-                    const manaCost = ability.resourceConfig.manaCost ?? 0;
-                    const usesPerRest = ability.resourceConfig.usesPerRest ?? 0;
-                    const remainingUses =
-                      usesPerRest > 0
-                        ? ability.usesRemaining !== null && ability.usesRemaining !== undefined
-                          ? ability.usesRemaining
-                          : usesPerRest
-                        : null;
-                    const isOutOfUses = usesPerRest > 0 && remainingUses === 0;
-                    const isOutOfMana = manaCost > 0 && character.manaPointsCurrent < manaCost;
-                    const formulaText = [
-                      ability.resourceConfig.attackExpression
-                        ? `Atq ${ability.resourceConfig.attackExpression}`
-                        : null,
-                      ability.resourceConfig.damageExpression
-                        ? `Dano ${ability.resourceConfig.damageExpression}`
-                        : null,
-                      !ability.resourceConfig.attackExpression &&
-                      !ability.resourceConfig.damageExpression &&
-                      ability.resourceConfig.rollExpression
-                        ? ability.resourceConfig.rollExpression
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ");
-
-                    return (
-                      <div
-                        key={ability.nodeId}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-secondary-border bg-dominant-deep/70 p-2.5"
-                      >
-                        <div className="flex items-start gap-2 min-w-0">
-                          <div
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border bg-secondary-card"
-                            style={{ borderColor: ability.branchColor }}
-                          >
-                            <SkillTreeIcon
-                              name={ability.icon}
-                              size={15}
-                              className="text-secondary-pure"
-                            />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-xs font-bold text-secondary-pure truncate">
-                                {ability.name}
-                              </span>
-                              <span className="rounded bg-accent/20 px-1.5 py-0.2 text-[9px] font-semibold text-accent-hover">
-                                {ability.activationType === "reaction" ? "Reação" : "Ativa"}
-                              </span>
-                            </div>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-secondary-muted">
-                              {manaCost > 0 && (
-                                <span className={isOutOfMana ? "text-rose-400" : "text-sky-300"}>
-                                  {manaCost} Mana
-                                </span>
-                              )}
-                              {formulaText && (
-                                <span className="text-amber-300">{formulaText}</span>
-                              )}
-                              {usesPerRest > 0 && remainingUses !== null && (
-                                <span
-                                  className={
-                                    isOutOfUses
-                                      ? "font-semibold text-rose-400"
-                                      : "text-emerald-300"
-                                  }
-                                >
-                                  {remainingUses}/{usesPerRest} usos
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          data-testid={`status-skill-activate-${ability.nodeId}`}
-                          disabled={
-                            isTurnLocked ||
-                            activatingStatusNodeId === ability.nodeId ||
-                            isOutOfUses ||
-                            isOutOfMana
-                          }
-                          onClick={() => void handleActivateStatusAbility(ability.nodeId)}
-                          className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg bg-accent px-2.5 py-1.5 text-[11px] font-bold text-white hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                        >
-                          <Flame size={12} aria-hidden="true" />
-                          <span>
-                            {activatingStatusNodeId === ability.nodeId
-                              ? "..."
-                              : isOutOfUses
-                                ? "Sem usos"
-                                : isOutOfMana
-                                  ? "Sem mana"
-                                  : "Ativar"}
-                          </span>
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Armas com os 3 ataques e penalidade de ataque múltiplo (MAP) */}
-            {isPf2eCampaign && (
-              <Pf2eSheetWeapons
-                rows={inventoryRows}
-                level={character.level}
-                attributes={character.attributes}
-                onRollAttack={handlePf2eWeaponRoll}
-              />
-            )}
           </div>
         )}
-
-        {/* TAB 2: PERÍCIAS */}
-        {activeTab === "skills" && (
-          <div className="space-y-4 animate-in fade-in duration-200 flex-1 flex flex-col">
-            {showSkillsToast && (
-              <div className="fixed top-16 left-4 right-4 z-50 mx-auto max-w-md animate-in fade-in slide-in-from-top-2 duration-300">
-                <div className="flex items-start justify-between gap-3 rounded-2xl border border-purple-600/70 bg-gray-900/95 p-3.5 shadow-2xl backdrop-blur-md">
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <span className="text-base leading-none mt-0.5" aria-hidden="true">
-                      💡
-                    </span>
-                    <div className="min-w-0">
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-purple-300">
-                        Perícias & Treinamento
-                      </h4>
-                      <p className="mt-0.5 text-xs text-gray-300 leading-snug">
-                        Slots de perícias treinadas disponíveis por Inteligência:{" "}
-                        <span className="font-bold text-purple-400">
-                          {stats.trainedSkillSlots + treeExtraTrainedSkills}
-                        </span>
-                        {treeExtraTrainedSkills > 0 && (
-                          <span className="ml-1 text-[11px] text-emerald-300">
-                            (+{treeExtraTrainedSkills} da Árvore)
-                          </span>
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleDismissSkillsToast}
-                    aria-label="Fechar e não mostrar novamente"
-                    title="Fechar e não mostrar novamente"
-                    className="shrink-0 rounded-lg p-1 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors"
-                  >
-                    <span className="text-xs font-bold leading-none block px-1.5 py-0.5">✕</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Perícias com proficiência TEML (Pathfinder 2e) */}
-            {isPf2eCampaign && (
-              <Pf2eSheetSkills characterId={character.id} level={character.level} />
-            )}
-
-            {/* Gerenciador completo de Perícias */}
-            <CharacterContent
-              characterId={character.id}
-              characterClassId={character.classId}
-              characterRaceId={character.raceId}
-              characterLevel={character.level}
-              characterActiveHeritages={character.activeHeritages ?? []}
-              onCharacterUpdate={(updated) =>
-                setCharacter((prev) => (prev ? { ...prev, ...updated } : prev))
-              }
-              characterAttributeModifiers={stats.modifiers}
-              campaignId={character.campaignId}
-              characterManaCurrent={character.manaPointsCurrent}
-              characterManaMax={character.manaPointsMax}
-              characterHpCurrent={character.hitPointsCurrent}
-              characterHpMax={character.hitPointsMax}
-              combatState={combatState}
-              onCombatStateChange={handleCombatStateChange}
-              onActorStatusChange={handleActorStatusChange}
-              onActionResult={handleActionResult}
-              combatants={combatState?.combatants ?? []}
-              defaultType="skills"
-              allowedTypes={["skills"]}
-              rulesEngine={campaignRulesEngine}
-              isTurnLocked={isTurnLocked}
-              onStartRolling={() => setIsRollingDice(true)}
-              onEndRolling={() => setIsRollingDice(false)}
-              onPersistActorStatus={async (actor, hp, mana) => {
-                if (
-                  actor.characterId !== character.id &&
-                  actor.id !== character.id &&
-                  actor.type !== "npc" &&
-                  !actor.npcId
-                )
-                  return;
-                const response = await fetch(
-                  `/api/campaigns/${character.campaignId}/actors/${actor.id}`,
-                  {
-                    method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      hitPointsCurrent: hp,
-                      ...(mana == null ? {} : { manaPointsCurrent: mana }),
-                      reason: "combate",
-                    }),
-                  },
-                );
-                if (!response.ok)
-                  setError("Estado atualizado em tempo real, mas a persistência falhou.");
-              }}
-            />
-          </div>
-        )}
-
-        {/* TAB 3: INVENTÁRIO */}
-        {activeTab === "inventory" && (
-          <div
-            className={`animate-in fade-in duration-200 flex-1 flex flex-col ${
-              inventorySubTab === "skill-tree" ? "space-y-2.5 sm:space-y-4" : "space-y-4"
-            }`}
-          >
-            {/* Sub-abas do Inventário: Mochila & Poderes | Árvore de Habilidades */}
-            <div
-              className="grid grid-cols-2 gap-1 rounded-xl border border-dominant-border bg-secondary-card p-1"
-              role="tablist"
-              aria-label="Sub-abas do inventário"
-            >
-              <button
-                type="button"
-                role="tab"
-                data-testid="inventory-subtab-backpack"
-                aria-selected={inventorySubTab === "backpack"}
-                onClick={() => setInventorySubTab("backpack")}
-                className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 text-xs font-bold transition-colors sm:px-3 cursor-pointer ${
-                  inventorySubTab === "backpack"
-                    ? "bg-accent text-white shadow-xs"
-                    : "text-secondary-muted hover:text-secondary-pure"
-                }`}
-              >
-                <Backpack size={14} className="shrink-0" aria-hidden="true" />
-                <span className="sm:hidden">Mochila</span>
-                <span className="hidden sm:inline">Mochila &amp; Poderes</span>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                data-testid="inventory-subtab-skill-tree"
-                aria-selected={inventorySubTab === "skill-tree"}
-                onClick={() => setInventorySubTab("skill-tree")}
-                className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 text-xs font-bold transition-colors sm:px-3 cursor-pointer ${
-                  inventorySubTab === "skill-tree"
-                    ? "bg-accent text-white shadow-xs"
-                    : "text-secondary-muted hover:text-secondary-pure"
-                }`}
-              >
-                <GitBranch size={14} className="shrink-0" aria-hidden="true" />
-                <span className="sm:hidden">Árvore</span>
-                <span className="hidden sm:inline">Árvore de Habilidades</span>
-                {availableSkillPoints > 0 && (
-                  <span
-                    data-testid="inventory-subtab-skill-points-badge"
-                    className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-extrabold leading-none text-slate-950 animate-pulse tabular-nums"
-                  >
-                    {availableSkillPoints}
-                  </span>
-                )}
-              </button>
-            </div>
-
-            {inventorySubTab === "skill-tree" ? (
-              <CharacterSkillTreeTab
-                characterId={character.id}
-                characterLevel={character.level}
-                campaignId={effectiveCampaignId}
-                refreshNonce={skillTreeRefreshNonce}
-                expandedHeight={isStatusCardCollapsed}
-                onCharacterUpdate={(updated) =>
-                  setCharacter((prev) => (prev ? { ...prev, ...updated } : prev))
-                }
-                onAvailablePointsChange={setAvailableSkillPoints}
-                onAbilityActivated={presentActivatedSkillRoll}
-                onTreeCommitted={invalidateCharacterContentQueries}
-              />
-            ) : (
-              <>
-                {/* Widget de Moedas (Issue #35) */}
-                <CurrencyPouch
-                  characterId={character.id}
-                  coins={
-                    character.coins || { bronze: 0, prata: 0, ouro: 0, platina: 0, diamante: 0 }
-                  }
-                  onChange={handleCoinsChange}
-                  isLoading={isSavingCoins}
-                />
-
-                {/* Indicador de Peso Carregado */}
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-gray-800/50 bg-gray-900/40 text-xs">
-                  <span className="text-gray-500 font-semibold">⚖️ Peso:</span>
-                  <span className="text-amber-400 font-bold">{totalWeight.toFixed(1)} kg</span>
-                </div>
-
-                {/* Conteúdo da Ficha (Itens, Magias, Habilidades, Condições) */}
-                <CharacterContent
-                  characterId={character.id}
-                  characterClassId={character.classId}
-                  characterRaceId={character.raceId}
-                  characterLevel={character.level}
-                  characterActiveHeritages={character.activeHeritages ?? []}
-                  onCharacterUpdate={(updated) =>
-                    setCharacter((prev) => (prev ? { ...prev, ...updated } : prev))
-                  }
-                  characterAttributeModifiers={stats.modifiers}
-                  campaignId={character.campaignId}
-                  characterManaCurrent={character.manaPointsCurrent}
-                  characterManaMax={character.manaPointsMax}
-                  characterHpCurrent={character.hitPointsCurrent}
-                  characterHpMax={character.hitPointsMax}
-                  combatState={combatState}
-                  onCombatStateChange={handleCombatStateChange}
-                  onActorStatusChange={handleActorStatusChange}
-                  onActionResult={handleActionResult}
-                  combatants={combatState?.combatants ?? []}
-                  defaultType="items"
-                  allowedTypes={["items", "spells", "conditions"]}
-                  rulesEngine={campaignRulesEngine}
-                  skillTreeImmunities={
-                    skillTreeEffects?.conditionImmunities.map((c) => c.conditionName) ?? []
-                  }
-                  skillTreeMaxSpellCircle={skillTreeEffects?.maxSpellCircleUnlocked ?? 0}
-                  isTurnLocked={isTurnLocked}
-                  onStartRolling={() => setIsRollingDice(true)}
-                  onEndRolling={() => setIsRollingDice(false)}
-                  onPersistActorStatus={async (actor, hp, mana) => {
-                    if (
-                      actor.characterId !== character.id &&
-                      actor.id !== character.id &&
-                      actor.type !== "npc" &&
-                      !actor.npcId
-                    )
-                      return;
-                    const response = await fetch(
-                      `/api/campaigns/${character.campaignId}/actors/${actor.id}`,
-                      {
-                        method: "PATCH",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          hitPointsCurrent: hp,
-                          ...(mana == null ? {} : { manaPointsCurrent: mana }),
-                          reason: "combate",
-                        }),
-                      },
-                    );
-                    if (!response.ok)
-                      setError("Estado atualizado em tempo real, mas a persistência falhou.");
-                  }}
-                />
-              </>
-            )}
-          </div>
-        )}
-
       </main>
 
       {/* Overlay de Configurações da Ficha (aberto pelo botão na extrema direita do cabeçalho) */}
@@ -2300,7 +2602,7 @@ export function CharacterDetail() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border-t border-secondary-border bg-secondary-card shadow-2xl sm:rounded-2xl sm:border"
+            className="flex max-h-[88dvh] w-full max-w-md sm:max-w-lg flex-col overflow-hidden rounded-t-2xl border-t border-secondary-border bg-secondary-card shadow-2xl sm:rounded-2xl sm:border"
           >
             <div className="flex items-center justify-between border-b border-secondary-border px-4 py-3">
               <div className="flex items-center gap-2">
@@ -2314,9 +2616,9 @@ export function CharacterDetail() {
                 data-testid="character-settings-close-btn"
                 onClick={() => setShowSettingsOverlay(false)}
                 aria-label="Fechar configurações"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-secondary-border bg-dominant-deep text-secondary-muted hover:text-secondary-pure cursor-pointer"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-secondary-border bg-dominant-deep text-secondary-muted hover:text-secondary-pure cursor-pointer touch-manipulation"
               >
-                <X size={15} aria-hidden="true" />
+                <X size={16} aria-hidden="true" />
               </button>
             </div>
 
@@ -2423,40 +2725,42 @@ export function CharacterDetail() {
         <PlayerTurnOverlay combatState={combatState} characterId={character.id} />
       )}
 
-      <BottomNav
-        activeId={activeTab}
-        onChange={(id) => setActiveTab(id as TabType)}
-        tabs={[
-          {
-            id: "status",
-            label: "Status",
-            icon: <StatusFilledIcon className="h-6 w-6" />,
-          },
-          {
-            id: "skills",
-            label: "Perícias",
-            icon: <SkillsFilledIcon className="h-6 w-6" />,
-          },
-          {
-            id: "inventory",
-            label: "Inventário",
-            icon: (
-              <span className="relative inline-flex">
-                <LmInventoryIcon className="h-6 w-6" />
-                {availableSkillPoints > 0 && (
-                  <span
-                    data-testid="bottom-nav-skill-points-dot"
-                    title={`${availableSkillPoints} ponto(s) na Árvore de Habilidades`}
-                    className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-amber-500 px-0.5 text-[9px] font-extrabold leading-none text-slate-950 ring-1 ring-dominant-deep animate-pulse"
-                  >
-                    {availableSkillPoints}
-                  </span>
-                )}
-              </span>
-            ),
-          },
-        ]}
-      />
+      {!isDesktop && (
+        <BottomNav
+          activeId={activeTab}
+          onChange={(id) => setActiveTab(id as TabType)}
+          tabs={[
+            {
+              id: "status",
+              label: "Status",
+              icon: <StatusFilledIcon className="h-6 w-6" />,
+            },
+            {
+              id: "skills",
+              label: "Perícias",
+              icon: <SkillsFilledIcon className="h-6 w-6" />,
+            },
+            {
+              id: "inventory",
+              label: "Inventário",
+              icon: (
+                <span className="relative inline-flex">
+                  <LmInventoryIcon className="h-6 w-6" />
+                  {availableSkillPoints > 0 && (
+                    <span
+                      data-testid="bottom-nav-skill-points-dot"
+                      title={`${availableSkillPoints} ponto(s) na Árvore de Habilidades`}
+                      className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-amber-500 px-0.5 text-[9px] font-extrabold leading-none text-slate-950 ring-1 ring-dominant-deep animate-pulse"
+                    >
+                      {availableSkillPoints}
+                    </span>
+                  )}
+                </span>
+              ),
+            },
+          ]}
+        />
+      )}
 
       {/* Modais de Fase 5 — Pontos de Sombra e Duelo P2P */}
       {character && (
@@ -2501,39 +2805,49 @@ export function CharacterDetail() {
 
       {/* Pop-up Requisitado pelo Mestre: Rolar Iniciativa (RF-039) */}
       {showInitiativeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md">
-          <div className="flex w-full max-w-xs flex-col rounded-3xl border border-purple-600 bg-gray-950 p-6 text-center shadow-2xl space-y-4">
-            <span className="text-4xl">⚔️</span>
-            <h3 className="text-lg font-bold text-white">REQUISITADO PELO MESTRE</h3>
-            <p className="text-xs text-purple-300">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Teste de Iniciativa"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
+        >
+          <div className="flex max-h-[85dvh] w-full max-w-xs flex-col space-y-4 overflow-y-auto rounded-3xl border border-accent bg-secondary-card p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center shadow-2xl">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/15 text-accent">
+              <Swords size={26} aria-hidden="true" />
+            </span>
+            <h3 className="text-lg font-bold text-secondary-pure">REQUISITADO PELO MESTRE</h3>
+            <p className="text-xs text-accent">
               Role seu teste de Iniciativa para a rodada de combate!
             </p>
 
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               <button
+                type="button"
                 onClick={() => {
                   const mod = Math.floor(((character?.attributes?.destreza ?? 10) - 10) / 2);
                   const die = Math.floor(Math.random() * 20) + 1;
                   showDice3D(d20s(die));
                   handleSendInitiative(die + mod);
                 }}
-                className="w-full rounded-2xl bg-purple-600 py-3 text-sm font-bold text-white shadow-lg hover:bg-purple-500"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl bg-accent py-3 text-sm font-bold text-white shadow-lg hover:bg-accent-hover cursor-pointer touch-manipulation"
               >
-                🎲 Rolar Digitalmente (1d20 + Mod)
+                <Dices size={16} aria-hidden="true" />
+                <span>Rolar Digitalmente (1d20 + Mod)</span>
               </button>
 
-              <div className="flex items-center gap-2 pt-2 border-t border-gray-800">
+              <div className="flex items-center gap-2 border-t border-secondary-border pt-2.5">
                 <input
                   type="number"
                   placeholder="Ou digite o dado físico..."
                   value={manualInitiative}
                   onChange={(e) => setManualInitiative(e.target.value)}
-                  className="w-full rounded-xl border border-gray-800 bg-gray-900 px-3 py-2 text-center text-xs text-white"
+                  className="min-h-[42px] w-full rounded-xl border border-secondary-border bg-secondary-input px-3 py-2 text-center text-xs text-secondary-pure"
                 />
                 <button
+                  type="button"
                   onClick={() => handleSendInitiative()}
                   disabled={!manualInitiative}
-                  className="rounded-xl bg-purple-900 px-3 py-2 text-xs font-bold text-purple-200 disabled:opacity-40"
+                  className="min-h-[42px] shrink-0 rounded-xl bg-accent/20 px-3.5 py-2 text-xs font-bold text-accent disabled:opacity-40 cursor-pointer touch-manipulation"
                 >
                   Enviar
                 </button>

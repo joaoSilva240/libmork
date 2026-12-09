@@ -33,6 +33,8 @@ import {
   spendCombatActions,
   spendSpell,
   hasEnoughMana,
+  parseItemBulk,
+  formatItemBulkLabel,
 } from "@/lib/engine";
 
 // API da engine para normalizar fórmulas de itens (hitRoll/damageRoll com fallback legado)
@@ -568,6 +570,18 @@ export function CharacterContent({
     row: LinkedRow;
     type: "spells" | "items" | "conditions";
   } | null>(null);
+
+  useEffect(() => {
+    if (!selectedDetailItem && !selectedRaceFeature) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSelectedDetailItem(null);
+        setSelectedRaceFeature(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedDetailItem, selectedRaceFeature]);
   const [toasts, setToasts] = useState<
     Array<{ id: string; message: string; type?: "error" | "success" | "info" | "warning" }>
   >([]);
@@ -643,6 +657,11 @@ export function CharacterContent({
       queryClient.invalidateQueries({
         queryKey: queryKeys.characterContent.all(characterId),
       });
+      if (payload.contentType === "items") {
+        queryClient.invalidateQueries({
+          queryKey: ["character-items", characterId],
+        });
+      }
     });
 
     return () => {
@@ -1228,6 +1247,11 @@ export function CharacterContent({
       await queryClient.invalidateQueries({
         queryKey: queryKeys.characterContent.byType(characterId, rowType),
       });
+      if (rowType === "items") {
+        await queryClient.invalidateQueries({
+          queryKey: ["character-items", characterId],
+        });
+      }
 
       if (campaignId) {
         notifyCharacterInventoryChange({
@@ -1441,11 +1465,11 @@ export function CharacterContent({
                           </p>
                           <div className="mt-0.5 flex items-center justify-center gap-1 flex-wrap">
                             {isEquipped && (
-                              <span className="rounded bg-emerald-950/80 px-1.5 py-0.2 text-[9px] font-bold text-emerald-300 border border-emerald-700/60">
+                              <span className="rounded bg-emerald-950/80 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300 border border-emerald-700/60">
                                 Equipado
                               </span>
                             )}
-                            <span className="rounded bg-amber-950/70 px-1.5 py-0.2 text-[9px] font-medium text-amber-300 border border-amber-800/60">
+                            <span className="rounded bg-amber-950/70 px-1.5 py-0.5 text-[9px] font-medium text-amber-300 border border-amber-800/60">
                               Qtd: {qty}
                             </span>
                           </div>
@@ -1542,11 +1566,11 @@ export function CharacterContent({
                             {conditionName}
                           </p>
                           {"permanent" in row.junction && row.junction.permanent ? (
-                            <span className="mt-0.5 rounded bg-rose-950/80 px-1.5 py-0.2 text-[9px] font-bold text-rose-300 border border-rose-800/60">
+                            <span className="mt-0.5 rounded bg-rose-950/80 px-1.5 py-0.5 text-[9px] font-bold text-rose-300 border border-rose-800/60">
                               Permanente
                             </span>
                           ) : (
-                            <span className="mt-0.5 rounded bg-gray-900 px-1.5 py-0.2 text-[9px] font-medium text-gray-400 border border-gray-800">
+                            <span className="mt-0.5 rounded bg-dominant-deep px-1.5 py-0.5 text-[9px] font-medium text-secondary-muted border border-secondary-border">
                               Ativa
                             </span>
                           )}
@@ -1639,7 +1663,7 @@ export function CharacterContent({
 
                         {/* Badge de Categoria */}
                         <div
-                          className={`absolute top-1.5 right-1.5 z-20 flex items-center rounded-full px-1.5 py-0.2 border text-[8px] font-bold ${badgeStyle}`}
+                          className={`absolute top-1.5 right-1.5 z-20 flex items-center rounded-full px-1.5 py-0.5 border text-[8px] font-bold ${badgeStyle}`}
                         >
                           {badgeLabel}
                         </div>
@@ -1667,9 +1691,9 @@ export function CharacterContent({
           </div>
         ) : (
           <div
-            className={`flex-1 flex flex-col ${activeType === "skills" ? "" : "overflow-y-auto max-h-[60vh]"}`}
+            className={`flex-1 flex flex-col ${activeType === "skills" ? "" : "overflow-y-auto max-h-[60dvh] md:max-h-none"}`}
           >
-            <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-gray-400">
+            <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-secondary-muted">
               {activeType === "skills" ? "Todas as Perícias" : `Na ficha (${data.linked.length})`}
             </h4>
             {(() => {
@@ -1691,14 +1715,20 @@ export function CharacterContent({
 
               if (displayRows.length === 0) {
                 return (
-                  <p className="py-4 text-center text-xs text-gray-500 italic">
+                  <p className="py-4 text-center text-xs italic text-secondary-muted">
                     Nenhum item ou elemento vinculado nesta categoria.
                   </p>
                 );
               }
 
               return (
-                <div className="space-y-2 pb-2">
+                <div
+                  className={
+                    activeType === "skills"
+                      ? "grid grid-cols-1 gap-2.5 pb-2 md:grid-cols-2 lg:grid-cols-3"
+                      : "space-y-2 pb-2"
+                  }
+                >
                   {displayRows.map((row) => {
                     const isClickable =
                       activeType === "skills" || activeType === "spells" || activeType === "items";
@@ -1719,9 +1749,9 @@ export function CharacterContent({
                             });
                           }
                         }}
-                        className={`flex items-center justify-between rounded-xl border border-gray-800 bg-gray-950 p-3 shadow-sm ${
+                        className={`flex items-center justify-between rounded-xl border border-secondary-border bg-secondary-card p-3 shadow-sm ${
                           isClickable
-                            ? "cursor-pointer hover:border-purple-600 hover:bg-purple-950/20 transition-all active:scale-[0.98]"
+                            ? "cursor-pointer hover:border-accent hover:bg-accent/10 transition-all active:scale-[0.98]"
                             : ""
                         }`}
                       >
@@ -1761,7 +1791,7 @@ export function CharacterContent({
                                   return (
                                     <div className="flex items-center gap-1.5 flex-wrap">
                                       {isEquipped && (
-                                        <span className="rounded bg-emerald-950 px-1.5 py-0.2 text-[10px] font-bold text-emerald-300 border border-emerald-800/60">
+                                        <span className="rounded bg-emerald-950 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 border border-emerald-800/60">
                                           Equipado
                                         </span>
                                       )}
@@ -1795,7 +1825,7 @@ export function CharacterContent({
                                 handleUnlink(row.junction.id, "conditions");
                               }}
                               disabled={isBusy}
-                              className="shrink-0 text-xs font-semibold text-red-400 hover:text-red-300 disabled:opacity-50"
+                              className="min-h-[32px] shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50 cursor-pointer touch-manipulation"
                             >
                               Remover
                             </button>
@@ -1876,13 +1906,13 @@ export function CharacterContent({
                 aria-label={name}
               >
                 <div
-                  className="relative w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl border border-gray-800 bg-gray-950 shadow-2xl overflow-hidden"
+                  className="relative flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-secondary-border bg-secondary-card shadow-2xl"
                   onClick={(e) => e.stopPropagation()}
                 >
                   {/* Cabeçalho */}
-                  <div className="flex items-center justify-between border-b border-gray-800 p-4">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="h-10 w-10 shrink-0 rounded-lg overflow-hidden bg-gray-900 border border-gray-800 flex items-center justify-center">
+                  <div className="flex items-center justify-between border-b border-secondary-border p-4">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-secondary-border bg-dominant-deep">
                         <ContentImageIcon
                           src={row.content.imageUrl}
                           type={type}
@@ -1896,10 +1926,10 @@ export function CharacterContent({
                         />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-sm font-bold text-white truncate" title={name}>
+                        <h3 className="truncate text-sm font-bold text-secondary-pure" title={name}>
                           {name}
                         </h3>
-                        <span className="text-[11px] font-medium text-gray-400">
+                        <span className="text-[11px] font-medium text-secondary-muted">
                           {categoryLabel}
                         </span>
                       </div>
@@ -1908,16 +1938,18 @@ export function CharacterContent({
                       type="button"
                       onClick={() => setSelectedDetailItem(null)}
                       aria-label="Fechar"
-                      className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors cursor-pointer"
+                      className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg p-1.5 text-secondary-muted transition-colors hover:bg-dominant-container hover:text-secondary-pure cursor-pointer touch-manipulation"
                     >
                       ✕
                     </button>
                   </div>
 
                   {/* Corpo com Scroll */}
-                  <div className="overflow-y-auto p-4 space-y-4 max-h-[60vh]">
+                  <div className="max-h-[65dvh] space-y-4 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
                     {/* Grid de Metadados */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <div
+                      className={`grid grid-cols-2 ${type === "items" ? "sm:grid-cols-4" : "sm:grid-cols-3"} gap-2`}
+                    >
                       {type === "spells" && (
                         <>
                           <div className="rounded-lg bg-gray-900/80 border border-gray-800/80 p-2 text-center">
@@ -1963,30 +1995,41 @@ export function CharacterContent({
 
                       {type === "items" && (
                         <>
-                          <div className="rounded-lg bg-gray-900/80 border border-gray-800/80 p-2 text-center">
-                            <span className="text-[10px] uppercase tracking-wider text-gray-400 block">
+                          <div className="rounded-lg bg-dominant-deep/80 border border-secondary-border p-2 text-center">
+                            <span className="text-[10px] uppercase tracking-wider text-secondary-muted block">
                               Quantidade
                             </span>
-                            <span className="text-xs font-bold text-gray-200">
+                            <span className="text-xs font-bold text-secondary-pure">
                               {String(row.junction.quantity ?? 1)}
                             </span>
                           </div>
-                          <div className="rounded-lg bg-gray-900/80 border border-gray-800/80 p-2 text-center">
-                            <span className="text-[10px] uppercase tracking-wider text-gray-400 block">
+                          <div className="rounded-lg bg-dominant-deep/80 border border-secondary-border p-2 text-center">
+                            <span className="text-[10px] uppercase tracking-wider text-secondary-muted block">
+                              Bulk/Peso
+                            </span>
+                            <span
+                              data-testid="item-detail-bulk"
+                              className="text-xs font-bold text-amber-500 [data-theme-mode=dark]:text-amber-400"
+                            >
+                              {formatItemBulkLabel(parseItemBulk(row.content))}
+                            </span>
+                          </div>
+                          <div className="rounded-lg bg-dominant-deep/80 border border-secondary-border p-2 text-center">
+                            <span className="text-[10px] uppercase tracking-wider text-secondary-muted block">
                               Status
                             </span>
                             <span
-                              className={`text-xs font-bold ${isItemEquipped ? "text-emerald-400" : "text-gray-400"}`}
+                              className={`text-xs font-bold ${isItemEquipped ? "text-emerald-500 [data-theme-mode=dark]:text-emerald-400" : "text-secondary-muted"}`}
                             >
                               {isItemEquipped ? "Equipado" : "Na mochila"}
                             </span>
                           </div>
-                          <div className="rounded-lg bg-gray-900/80 border border-gray-800/80 p-2 text-center">
-                            <span className="text-[10px] uppercase tracking-wider text-gray-400 block">
+                          <div className="rounded-lg bg-dominant-deep/80 border border-secondary-border p-2 text-center">
+                            <span className="text-[10px] uppercase tracking-wider text-secondary-muted block">
                               Custo em Ações
                             </span>
                             <div className="flex items-center justify-center gap-1 mt-1">
-                              <span className="text-xs font-bold text-amber-400 mr-1">
+                              <span className="text-xs font-bold text-amber-500 [data-theme-mode=dark]:text-amber-400 mr-1">
                                 {detailActionCost}
                               </span>
                               <div className="flex gap-0.5 items-center">
@@ -1996,7 +2039,7 @@ export function CharacterContent({
                                     className={`h-1.5 w-1.5 rounded-full ${
                                       dot <= (detailActionCost ?? 0)
                                         ? "bg-amber-400 shadow-[0_0_4px_rgba(251,191,36,0.8)]"
-                                        : "bg-gray-700/60"
+                                        : "bg-secondary-border"
                                     }`}
                                   />
                                 ))}
@@ -2184,14 +2227,14 @@ export function CharacterContent({
                 aria-label={selectedRaceFeature.name}
               >
                 <div
-                  className="relative w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl border border-gray-800 bg-gray-950 shadow-2xl overflow-hidden"
+                  className="relative flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-secondary-border bg-secondary-card shadow-2xl"
                   onClick={(e) => e.stopPropagation()}
                 >
                   {/* Cabeçalho */}
-                  <div className="flex items-center justify-between border-b border-gray-800 p-4">
-                    <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center justify-between border-b border-secondary-border p-4">
+                    <div className="flex min-w-0 items-center gap-3">
                       <div
-                        className={`h-10 w-10 shrink-0 rounded-lg overflow-hidden bg-gray-900 border flex items-center justify-center ${
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-dominant-deep ${
                           isHeritage ? "border-teal-500/40" : "border-emerald-500/40"
                         }`}
                       >
@@ -2201,13 +2244,13 @@ export function CharacterContent({
                       </div>
                       <div className="min-w-0">
                         <h3
-                          className="text-sm font-bold text-white truncate"
+                          className="truncate text-sm font-bold text-secondary-pure"
                           title={selectedRaceFeature.name}
                         >
                           {selectedRaceFeature.name}
                         </h3>
                         <span
-                          className={`text-[11px] font-medium ${isHeritage ? "text-teal-300" : "text-emerald-300"}`}
+                          className={`text-[11px] font-medium ${isHeritage ? "text-teal-500 [data-theme-mode=dark]:text-teal-300" : "text-emerald-600 [data-theme-mode=dark]:text-emerald-300"}`}
                         >
                           {raceData.name} · {isHeritage ? "Herança / Linhagem" : "Traço Racial"}
                         </span>
@@ -2217,14 +2260,14 @@ export function CharacterContent({
                       type="button"
                       onClick={() => setSelectedRaceFeature(null)}
                       aria-label="Fechar"
-                      className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors cursor-pointer"
+                      className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg p-1.5 text-secondary-muted transition-colors hover:bg-dominant-container hover:text-secondary-pure cursor-pointer touch-manipulation"
                     >
                       ✕
                     </button>
                   </div>
 
                   {/* Corpo com Scroll */}
-                  <div className="overflow-y-auto p-4 space-y-4 max-h-[60vh]">
+                  <div className="max-h-[65dvh] space-y-4 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
                     {/* Status / Origem */}
                     <div
                       className={`rounded-lg border p-3 flex items-center gap-3 ${

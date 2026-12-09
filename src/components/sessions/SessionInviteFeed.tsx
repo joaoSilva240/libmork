@@ -90,7 +90,7 @@ export function SessionInviteFeed({ onApplied, initialSessionId }: SessionInvite
           Nenhum convite de sessão no momento.
         </p>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {items.map((session) => (
             <SessionInviteCard key={session.id} session={session} onOpen={setSelected} />
           ))}
@@ -103,7 +103,7 @@ export function SessionInviteFeed({ onApplied, initialSessionId }: SessionInvite
           data-testid="load-more-invites"
           onClick={() => void load(page + 1, true)}
           disabled={loadingMore}
-          className="mx-auto flex items-center gap-2 rounded-lg border border-secondary-border px-4 py-2 text-xs font-semibold text-secondary-pure transition-colors hover:border-accent/50 cursor-pointer disabled:opacity-50"
+          className="mx-auto flex min-h-[40px] items-center gap-2 rounded-lg border border-secondary-border px-4 py-2 text-xs font-semibold text-secondary-pure transition-colors hover:border-accent/50 cursor-pointer disabled:opacity-50 touch-manipulation"
         >
           {loadingMore && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           Carregar mais

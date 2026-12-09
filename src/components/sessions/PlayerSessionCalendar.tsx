@@ -119,9 +119,9 @@ export function PlayerSessionCalendar({ refreshKey = 0 }: PlayerSessionCalendarP
             <h3 className="truncate text-base font-bold text-secondary-pure">
               {selected.campaignName}
             </h3>
-            <Modal.CloseButton />
+            <Modal.CloseButton className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure" />
           </Modal.Header>
-          <Modal.Body className="flex flex-col gap-3 p-4">
+          <Modal.Body className="flex max-h-[75dvh] flex-col gap-3 overflow-y-auto p-4">
             <p className="whitespace-pre-wrap text-sm text-secondary-offwhite">
               {selected.description}
             </p>

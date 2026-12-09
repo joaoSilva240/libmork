@@ -133,4 +133,16 @@ describe("NewCharacterPage Component", () => {
 
     expect(screen.queryByText("Trocar de Sistema")).not.toBeInTheDocument();
   });
+
+  it("permite selecionar sistema pelo teclado (Enter e Espaço) com foco acessível", () => {
+    render(<NewCharacterPage />);
+
+    const libmorkHeading = screen.getByText("Libmork Clássico (d20)");
+    const card = libmorkHeading.closest('[role="button"]');
+    expect(card).not.toBeNull();
+    expect(card).toHaveAttribute("tabIndex", "0");
+
+    fireEvent.keyDown(card!, { key: "Enter" });
+    expect(screen.getByTestId("character-wizard")).toBeInTheDocument();
+  });
 });

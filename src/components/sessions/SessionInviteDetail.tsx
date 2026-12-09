@@ -50,7 +50,7 @@ export function SessionInviteDetail({ session, onClose, onApply }: SessionInvite
             )}
           </div>
         </div>
-        <Modal.CloseButton />
+        <Modal.CloseButton className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure" />
       </Modal.Header>
 
       <Modal.Body className="flex flex-col gap-4 p-4">
@@ -62,11 +62,11 @@ export function SessionInviteDetail({ session, onClose, onApply }: SessionInvite
 
         <div className="flex flex-wrap items-center gap-3 text-xs text-secondary-muted">
           <span className="flex items-center gap-1">
-            <CalendarDays className="h-3.5 w-3.5" />
+            <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
             {formatDay(startDay)} – {formatDay(endDay)}
           </span>
-          <span className="flex items-center gap-1 text-green-300">
-            <Users className="h-3.5 w-3.5" />
+          <span className="flex items-center gap-1 font-semibold text-emerald-600 [data-theme-mode=dark]:text-emerald-300">
+            <Users className="h-3.5 w-3.5" aria-hidden="true" />
             {session.remainingSlots} de {session.maxSlots} vagas
           </span>
           {session.xpReward !== null && (

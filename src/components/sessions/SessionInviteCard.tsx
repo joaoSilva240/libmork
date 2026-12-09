@@ -55,8 +55,8 @@ export function SessionInviteCard({ session, onOpen }: SessionInviteCardProps) {
         <p className="line-clamp-2 text-xs text-secondary-offwhite">{session.description}</p>
 
         <div className="flex flex-wrap items-center gap-2 text-[11px] text-secondary-muted">
-          <span className="flex items-center gap-1 rounded-full bg-secondary-input px-2 py-0.5 font-semibold text-green-300">
-            <Users className="h-3 w-3" />
+          <span className="flex items-center gap-1 rounded-full bg-secondary-input px-2 py-0.5 font-semibold text-emerald-600 [data-theme-mode=dark]:text-emerald-300">
+            <Users className="h-3 w-3" aria-hidden="true" />
             {session.remainingSlots} vagas
           </span>
           {session.xpReward !== null && (

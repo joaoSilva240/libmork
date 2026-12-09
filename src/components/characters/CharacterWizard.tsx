@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Sparkles } from "lucide-react";
+import { Backpack, Check, Minus, Plus, Sparkles, X, Zap } from "lucide-react";
 import {
   ATTRIBUTES,
   ATTRIBUTE_BASE_VALUE,
@@ -505,10 +505,10 @@ export function CharacterWizard() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-2 sm:px-6 pb-8">
+    <div className="mx-auto w-full max-w-7xl px-3 sm:px-6 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))]">
       {/* Toast Container */}
       {toasts.length > 0 && (
-        <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-2">
+        <div className="fixed top-[calc(5.25rem+env(safe-area-inset-top,0px))] right-4 z-[9999] flex flex-col gap-2">
           {toasts.map((toast) => (
             <Toast
               key={toast.id}
@@ -520,12 +520,17 @@ export function CharacterWizard() {
         </div>
       )}
 
-      {/* Cabeçalho e Stepper Fixos no Topo */}
-      <div className="sticky top-0 z-30 bg-gray-950/95 backdrop-blur-md pt-4 pb-3 border-b border-purple-900/30 mb-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-2xl font-bold text-white font-serif">Criar Personagem</h2>
-          <Button onClick={() => setIsAICreationOpen(true)} className="gap-2">
-            <Sparkles size={16} /> Conversar com a IA
+      {/* Cabeçalho e Stepper Fixos abaixo do PlayerHeader */}
+      <div className="sticky top-[calc(4.75rem+env(safe-area-inset-top,0px))] z-20 mb-6 border-b border-secondary-border bg-dominant-deep/95 pt-3 pb-3 backdrop-blur-md">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+          <h2 className="font-serif text-xl sm:text-2xl font-bold text-secondary-pure">
+            Criar Personagem
+          </h2>
+          <Button
+            onClick={() => setIsAICreationOpen(true)}
+            className="min-h-[40px] gap-2 touch-manipulation"
+          >
+            <Sparkles size={16} aria-hidden="true" /> Conversar com a IA
           </Button>
         </div>
         <WizardStepper
@@ -536,61 +541,66 @@ export function CharacterWizard() {
         />
       </div>
 
-      {/* Conteúdo com Rolagem Independente */}
-      <div className="max-h-[calc(100vh-200px)] overflow-y-auto pr-1 pb-20">
-        {/* Conteúdo da Etapa */}
-        <div>
-          {currentStep === 0 && (
-            <WizardStepBasicInfo
-              data={wizardData}
-              updateData={updateData}
-              pendingImagePreview={pendingImagePreview}
-              onImageFileChange={(file: File | null) => {
-                if (pendingImagePreview && pendingImagePreview.startsWith("blob:")) {
-                  URL.revokeObjectURL(pendingImagePreview);
-                }
-                setPendingImageFile(file);
-                if (file) {
-                  setPendingImagePreview(URL.createObjectURL(file));
-                  updateData({ imageUrl: null }); // clear URL when file selected
-                } else {
-                  setPendingImagePreview(null);
-                }
-              }}
-            />
-          )}
-          {currentStep === 1 && <WizardStepRace data={wizardData} updateData={updateData} />}
-          {currentStep === 2 && <WizardStepClass data={wizardData} updateData={updateData} />}
-          {currentStep === 3 && <WizardStepAttributes data={wizardData} updateData={updateData} />}
-          {currentStep === 4 && <WizardStepSkills data={wizardData} updateData={updateData} />}
-          {currentStep === 5 && <WizardStepSpells data={wizardData} updateData={updateData} />}
-          {currentStep === 6 && (
-            <WizardStepReview data={wizardData} pendingImagePreview={pendingImagePreview} />
-          )}
-        </div>
+      {/* Conteúdo da Etapa em fluxo natural (sem scroll duplo) */}
+      <div className="space-y-4">
+        {currentStep === 0 && (
+          <WizardStepBasicInfo
+            data={wizardData}
+            updateData={updateData}
+            pendingImagePreview={pendingImagePreview}
+            onImageFileChange={(file: File | null) => {
+              if (pendingImagePreview && pendingImagePreview.startsWith("blob:")) {
+                URL.revokeObjectURL(pendingImagePreview);
+              }
+              setPendingImageFile(file);
+              if (file) {
+                setPendingImagePreview(URL.createObjectURL(file));
+                updateData({ imageUrl: null }); // clear URL when file selected
+              } else {
+                setPendingImagePreview(null);
+              }
+            }}
+          />
+        )}
+        {currentStep === 1 && <WizardStepRace data={wizardData} updateData={updateData} />}
+        {currentStep === 2 && <WizardStepClass data={wizardData} updateData={updateData} />}
+        {currentStep === 3 && <WizardStepAttributes data={wizardData} updateData={updateData} />}
+        {currentStep === 4 && <WizardStepSkills data={wizardData} updateData={updateData} />}
+        {currentStep === 5 && <WizardStepSpells data={wizardData} updateData={updateData} />}
+        {currentStep === 6 && (
+          <WizardStepReview data={wizardData} pendingImagePreview={pendingImagePreview} />
+        )}
       </div>
 
       {/* Barra de Navegação Fixa na Parte Inferior */}
       <div
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4"
         style={{ paddingBottom: `max(0.75rem, env(safe-area-inset-bottom, 0px))` }}
       >
-        <div className="liquid-glass-dock pointer-events-auto flex w-full max-w-7xl items-center justify-between gap-4 rounded-full px-4 py-3 sm:px-8">
+        <div className="liquid-glass-dock pointer-events-auto flex w-full max-w-4xl items-center justify-between gap-3 rounded-full px-4 py-2.5 sm:px-6">
           <Button
             variant="secondary"
             onClick={goBack}
             disabled={currentStep === 0 || isSubmitting}
-            className="min-w-[100px]"
+            className="min-h-[44px] min-w-[100px] touch-manipulation"
           >
             Voltar
           </Button>
 
           {currentStep < STEPS.length - 1 ? (
-            <Button onClick={goNext} disabled={isSubmitting} className="min-w-[100px]">
+            <Button
+              onClick={goNext}
+              disabled={isSubmitting}
+              className="min-h-[44px] min-w-[100px] touch-manipulation"
+            >
               Próximo
             </Button>
           ) : (
-            <Button onClick={handleSubmit} isLoading={isSubmitting} className="min-w-[160px]">
+            <Button
+              onClick={handleSubmit}
+              isLoading={isSubmitting}
+              className="min-h-[44px] min-w-[150px] touch-manipulation"
+            >
               Criar Personagem
             </Button>
           )}
@@ -657,13 +667,11 @@ function WizardStepper({
   }, [wizardData.name, currentStep]);
 
   useEffect(() => {
-    if (activeStepRef.current) {
-      activeStepRef.current.scrollIntoView({
-        behavior: "smooth",
-        block: "nearest",
-        inline: "center",
-      });
-    }
+    activeStepRef.current?.scrollIntoView?.({
+      behavior: "smooth",
+      block: "nearest",
+      inline: "center",
+    });
   }, [currentStep]);
 
   return (
@@ -692,36 +700,38 @@ function WizardStepper({
                   if (canAdvance) onStepClick(idx);
                 }
               }}
-              className={`flex flex-col items-center gap-1.5 rounded-xl px-3 py-2 transition-all duration-200 shrink-0 snap-center border ${
+              className={`flex min-h-[44px] flex-col items-center gap-1.5 rounded-xl border px-3 py-2 transition-all duration-200 shrink-0 snap-center cursor-pointer touch-manipulation ${
                 isActive
-                  ? "bg-purple-950/60 border-purple-500/80 shadow-[0_0_12px_rgba(168,85,247,0.25)]"
+                  ? "border-accent bg-accent/15 shadow-sm"
                   : isCompleted
-                    ? "bg-gray-900/60 border-emerald-500/30 opacity-90 hover:opacity-100"
-                    : "bg-gray-900/40 border-gray-800/80 opacity-60 hover:opacity-100"
+                    ? "border-emerald-500/40 bg-secondary-card opacity-95 hover:opacity-100"
+                    : "border-secondary-border bg-secondary-card/60 opacity-75 hover:opacity-100"
               }`}
             >
               <span
                 className={`flex h-7 w-7 items-center justify-center rounded-full transition-all duration-200 ${
                   isActive
-                    ? "bg-purple-600 text-white shadow-[0_0_10px_rgba(168,85,247,0.5)]"
+                    ? "bg-accent text-white shadow-sm"
                     : isCompleted
-                      ? "bg-emerald-600 text-white text-xs font-extrabold"
-                      : "bg-gray-800 text-gray-400 border border-gray-700/80"
+                      ? "bg-emerald-600 text-white"
+                      : "border border-secondary-border bg-dominant-container text-secondary-muted"
                 }`}
               >
                 {isCompleted ? (
-                  "✓"
+                  <Check className="h-4 w-4" aria-hidden="true" />
                 ) : (
-                  <span className="font-fantasy text-lg leading-none">{STEP_GLYPHS[idx]}</span>
+                  <span aria-hidden="true" className="font-fantasy text-lg leading-none">
+                    {STEP_GLYPHS[idx]}
+                  </span>
                 )}
               </span>
               <span
                 className={`text-xs font-semibold whitespace-nowrap tracking-wide ${
                   isActive
-                    ? "text-purple-300 font-bold"
+                    ? "font-bold text-accent"
                     : isCompleted
-                      ? "text-emerald-400"
-                      : "text-gray-400"
+                      ? "text-emerald-500"
+                      : "text-secondary-muted"
                 }`}
               >
                 {step.shortLabel}
@@ -751,10 +761,10 @@ function WizardStepBasicInfo({
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   return (
-    <div className="space-y-5 rounded-xl border border-gray-800 bg-gray-900/60 p-5 sm:p-6 shadow-xl backdrop-blur-sm">
+    <div className="mx-auto max-w-3xl space-y-5 rounded-xl border border-secondary-border bg-secondary-card p-4 sm:p-6 shadow-md">
       <div>
-        <h3 className="text-lg font-bold text-white tracking-wide">Informações Básicas</h3>
-        <p className="text-xs text-gray-400 mt-0.5">
+        <h3 className="text-lg font-bold text-secondary-pure tracking-wide">Informações Básicas</h3>
+        <p className="mt-0.5 text-xs text-secondary-muted">
           Defina o nome, histórico e imagem do seu herói.
         </p>
       </div>
@@ -768,28 +778,28 @@ function WizardStepBasicInfo({
         required
         placeholder="Ex: Gandalf, Thorin, Lyra..."
         autoComplete="off"
-        className="bg-gray-900/90 text-white border-gray-700/80 focus:border-purple-500"
+        className="border-secondary-border bg-secondary-input text-secondary-pure focus:border-accent"
       />
 
       <div className="space-y-1.5">
-        <label className="block text-sm font-medium text-gray-300">
+        <label className="block text-sm font-medium text-secondary-pure">
           Descrição / Background{" "}
-          <span className="text-xs font-normal text-gray-400">(opcional)</span>
+          <span className="text-xs font-normal text-secondary-muted">(opcional)</span>
         </label>
-        <div className="relative rounded-lg border border-gray-700/80 bg-gray-900/90 p-1.5 focus-within:border-purple-500 focus-within:ring-1 focus-within:ring-purple-500/50 transition-all">
+        <div className="relative rounded-lg border border-secondary-border bg-secondary-input p-1.5 focus-within:border-accent focus-within:ring-1 focus-within:ring-accent/50 transition-all">
           <textarea
             value={data.description}
             onChange={(e) => updateData({ description: e.target.value })}
             placeholder="Um breve histórico, personalidade ou aparência do herói..."
             rows={4}
             maxLength={500}
-            className="w-full min-h-[120px] resize-y rounded-md bg-transparent p-2 text-sm text-white placeholder-gray-500 scrollbar-hide focus:outline-none"
+            className="w-full min-h-[120px] resize-y rounded-md bg-transparent p-2 text-sm text-secondary-pure placeholder:text-secondary-muted/70 scrollbar-hide focus:outline-none"
           />
-          <div className="flex justify-end pt-1 pb-0.5 px-2 border-t border-gray-800/80">
-            <span className="text-[11px] font-medium text-gray-400">
+          <div className="flex justify-end border-t border-secondary-border px-2 pt-1 pb-0.5">
+            <span className="text-[11px] font-medium text-secondary-muted">
               <span
                 className={
-                  data.description.length >= 480 ? "text-amber-400 font-bold" : "text-gray-400"
+                  data.description.length >= 480 ? "text-amber-500 font-bold" : "text-secondary-muted"
                 }
               >
                 {data.description.length}
@@ -801,10 +811,11 @@ function WizardStepBasicInfo({
       </div>
 
       <div className="space-y-1.5">
-        <label className="block text-sm font-medium text-gray-300">
-          Imagem / Avatar <span className="text-xs font-normal text-gray-400">(opcional)</span>
+        <label className="block text-sm font-medium text-secondary-pure">
+          Imagem / Avatar{" "}
+          <span className="text-xs font-normal text-secondary-muted">(opcional)</span>
         </label>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           {/* Preview */}
           {pendingImagePreview || data.imageUrl ? (
             <div className="relative shrink-0">
@@ -812,7 +823,7 @@ function WizardStepBasicInfo({
               <img
                 src={pendingImagePreview || data.imageUrl!}
                 alt="Preview"
-                className="h-16 w-16 rounded-full border-2 border-purple-500 object-cover shadow-[0_0_10px_rgba(168,85,247,0.3)]"
+                className="h-16 w-16 rounded-full border-2 border-accent object-cover shadow-md"
                 onError={(e) => {
                   (e.target as HTMLImageElement).style.display = "none";
                 }}
@@ -823,14 +834,14 @@ function WizardStepBasicInfo({
                   onImageFileChange(null);
                   updateData({ imageUrl: null });
                 }}
-                className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] text-white hover:bg-red-500 transition-colors"
+                className="absolute -top-1.5 -right-1.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-white shadow-sm hover:bg-red-500 transition-colors cursor-pointer touch-manipulation"
                 aria-label="Remover imagem"
               >
-                ✕
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           ) : (
-            <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-dashed border-gray-700 bg-gray-900/50 text-gray-500 shrink-0">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-secondary-border bg-dominant-container/50 text-secondary-muted">
               <span className="font-fantasy text-2xl">A</span>
             </div>
           )}
@@ -850,11 +861,11 @@ function WizardStepBasicInfo({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-xs font-medium text-gray-300 hover:border-purple-500 hover:text-purple-300 transition-all"
+              className="min-h-[40px] rounded-lg border border-secondary-border bg-dominant-container px-3.5 py-2 text-xs font-semibold text-secondary-pure hover:border-accent hover:text-accent transition-all cursor-pointer touch-manipulation"
             >
               {pendingImagePreview || data.imageUrl ? "Trocar imagem" : "Enviar imagem"}
             </button>
-            <p className="mt-1 text-[10px] text-gray-500">JPG, PNG ou WEBP · máx. 5MB</p>
+            <p className="mt-1 text-[10px] text-secondary-muted">JPG, PNG ou WEBP · máx. 5MB</p>
           </div>
         </div>
       </div>
@@ -890,7 +901,7 @@ function WizardStepRace({
   const selectedRace = useMemo(() => races.find((r) => r.id === data.raceId), [races, data.raceId]);
 
   return (
-    <div className="relative overflow-hidden space-y-4 rounded-xl border border-gray-800 bg-gray-900/60 p-5">
+    <div className="relative space-y-4 overflow-hidden rounded-xl border border-secondary-border bg-secondary-card p-4 sm:p-5">
       {selectedRace && (
         <>
           {getImageUrl(selectedRace) ? (
@@ -916,10 +927,10 @@ function WizardStepRace({
       )}
 
       <div className="relative z-10">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-lg font-semibold text-white">Escolha a Raça</h3>
-            <p className="text-xs text-gray-400">
+            <h3 className="text-lg font-semibold text-secondary-pure">Escolha a Raça</h3>
+            <p className="text-xs text-secondary-muted">
               A raça define traços, velocidade e bônus de vida inicial.
             </p>
           </div>
@@ -927,7 +938,7 @@ function WizardStepRace({
             <button
               type="button"
               onClick={() => updateData({ raceId: null })}
-              className="text-xs text-purple-400 hover:underline"
+              className="min-h-[36px] rounded-lg px-2 py-1 text-xs font-semibold text-accent hover:underline cursor-pointer"
             >
               Limpar seleção
             </button>
@@ -939,28 +950,39 @@ function WizardStepRace({
           placeholder="Buscar raça por nome..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="mt-4 w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
+          className="mt-4 w-full rounded-lg border border-secondary-border bg-secondary-input px-3 py-2.5 text-sm text-secondary-pure placeholder:text-secondary-muted focus:border-accent focus:outline-none"
         />
 
         {isLoading ? (
-          <div className="flex min-h-[150px] items-center justify-center mt-4">
+          <div className="mt-4 flex min-h-[150px] items-center justify-center">
             <Spinner size="md" />
           </div>
         ) : filteredRaces.length === 0 ? (
-          <p className="text-xs text-gray-500 py-6 text-center mt-4">Nenhuma raça encontrada.</p>
+          <p className="mt-4 py-6 text-center text-xs text-secondary-muted">
+            Nenhuma raça encontrada.
+          </p>
         ) : (
-          <div className="grid gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mt-4">
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {filteredRaces.map((race) => {
               const isSelected = data.raceId === race.id;
               const raceImage = getImageUrl(race);
               return (
                 <div
                   key={race.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isSelected}
                   onClick={() => updateData({ raceId: isSelected ? null : race.id })}
-                  className={`relative overflow-hidden cursor-pointer rounded-xl border min-h-[140px] p-4 transition-all ${
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      updateData({ raceId: isSelected ? null : race.id });
+                    }
+                  }}
+                  className={`relative min-h-[140px] cursor-pointer overflow-hidden rounded-xl border p-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent touch-manipulation ${
                     isSelected
-                      ? "border-purple-500 bg-purple-950/40 shadow-lg shadow-purple-950/50"
-                      : "border-gray-800 bg-gray-900 hover:border-gray-700"
+                      ? "border-accent bg-accent/15 shadow-md"
+                      : "border-secondary-border bg-dominant-deep/70 hover:border-accent/60"
                   }`}
                 >
                   {raceImage ? (
@@ -979,41 +1001,43 @@ function WizardStepRace({
                         className="absolute inset-0"
                         style={{
                           background:
-                            "linear-gradient(to top, rgb(17 24 39), rgb(17 24 39 / 0.8), transparent)",
+                            "linear-gradient(to top, rgb(17 24 39 / 0.85), rgb(17 24 39 / 0.5), transparent)",
                         }}
                       />
                     </div>
                   ) : (
                     <div
                       className="absolute inset-0 z-0"
-                      style={{ ...getRaceBackgroundStyle(race), opacity: 0.3 }}
+                      style={{ ...getRaceBackgroundStyle(race), opacity: 0.25 }}
                     />
                   )}
 
                   <div className="relative z-10">
                     <div className="flex items-start justify-between gap-2">
-                      <h4 className="font-bold text-white text-sm">{race.name}</h4>
+                      <h4 className="text-sm font-bold text-secondary-pure">{race.name}</h4>
                       {isSelected && (
-                        <span className="rounded bg-purple-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-bold text-white">
                           Selecionada
                         </span>
                       )}
                     </div>
 
                     {race.description && (
-                      <p className="mt-1 text-xs text-gray-400 line-clamp-2">{race.description}</p>
+                      <p className="mt-1 line-clamp-2 text-xs text-secondary-muted">
+                        {race.description}
+                      </p>
                     )}
 
                     <div className="mt-3 flex flex-wrap gap-1.5 text-[10px]">
                       {race.hitPointsBonus > 0 && (
-                        <span className="rounded bg-red-950 border border-red-800/60 px-1.5 py-0.5 text-red-300 font-semibold">
+                        <span className="rounded border border-red-800/60 bg-red-950 px-1.5 py-0.5 font-semibold text-red-300">
                           +{race.hitPointsBonus} HP
                         </span>
                       )}
-                      <span className="rounded bg-gray-800 px-1.5 py-0.5 text-gray-300">
+                      <span className="rounded bg-dominant-container px-1.5 py-0.5 text-secondary-offwhite">
                         Desloc: {race.speed}ft
                       </span>
-                      <span className="rounded bg-gray-800 px-1.5 py-0.5 text-gray-300">
+                      <span className="rounded bg-dominant-container px-1.5 py-0.5 text-secondary-offwhite">
                         Tamanho: {race.size}
                       </span>
                     </div>
@@ -1025,8 +1049,8 @@ function WizardStepRace({
         )}
 
         {selectedRace && (
-          <div className="mt-4 rounded-lg border border-purple-800/50 bg-purple-950/30 p-3 text-xs text-purple-200">
-            <span className="font-bold text-purple-300">
+          <div className="mt-4 rounded-lg border border-accent/40 bg-accent/10 p-3 text-xs text-secondary-pure">
+            <span className="font-bold text-accent">
               Bônus da Raça selecionada ({selectedRace.name}):
             </span>{" "}
             +{selectedRace.hitPointsBonus} HP base máximo.
@@ -1068,11 +1092,11 @@ function WizardStepClass({
   );
 
   return (
-    <div className="space-y-4 rounded-xl border border-gray-800 bg-gray-900/60 p-5">
-      <div className="flex items-center justify-between">
+    <div className="space-y-4 rounded-xl border border-secondary-border bg-secondary-card p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-lg font-semibold text-white">Escolha a Classe</h3>
-          <p className="text-xs text-gray-400">
+          <h3 className="text-lg font-semibold text-secondary-pure">Escolha a Classe</h3>
+          <p className="text-xs text-secondary-muted">
             A classe determina seu treinamento em combate, magia e equipamentos iniciais.
           </p>
         </div>
@@ -1080,7 +1104,7 @@ function WizardStepClass({
           <button
             type="button"
             onClick={() => updateData({ classId: null })}
-            className="text-xs text-purple-400 hover:underline"
+            className="min-h-[36px] rounded-lg px-2 py-1 text-xs font-semibold text-accent hover:underline cursor-pointer"
           >
             Limpar seleção
           </button>
@@ -1092,7 +1116,7 @@ function WizardStepClass({
         placeholder="Buscar classe por nome..."
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        className="w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
+        className="w-full rounded-lg border border-secondary-border bg-secondary-input px-3 py-2.5 text-sm text-secondary-pure placeholder:text-secondary-muted focus:border-accent focus:outline-none"
       />
 
       {isLoading ? (
@@ -1100,42 +1124,53 @@ function WizardStepClass({
           <Spinner size="md" />
         </div>
       ) : filteredClasses.length === 0 ? (
-        <p className="text-xs text-gray-500 py-6 text-center">Nenhuma classe cadastrada.</p>
+        <p className="py-6 text-center text-xs text-secondary-muted">Nenhuma classe cadastrada.</p>
       ) : (
-        <div className="grid gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredClasses.map((cls) => {
             const isSelected = data.classId === cls.id;
             return (
               <div
                 key={cls.id}
+                role="button"
+                tabIndex={0}
+                aria-pressed={isSelected}
                 onClick={() => updateData({ classId: isSelected ? null : cls.id })}
-                className={`relative overflow-hidden cursor-pointer rounded-xl border p-4 transition-all ${
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    updateData({ classId: isSelected ? null : cls.id });
+                  }
+                }}
+                className={`relative cursor-pointer overflow-hidden rounded-xl border p-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent touch-manipulation ${
                   isSelected
-                    ? "border-purple-500 bg-purple-950/40 shadow-lg shadow-purple-950/50"
-                    : "border-gray-800 bg-gray-900 hover:border-gray-700"
+                    ? "border-accent bg-accent/15 shadow-md"
+                    : "border-secondary-border bg-dominant-deep/70 hover:border-accent/60"
                 }`}
               >
                 <div
                   className="absolute inset-0 z-0"
-                  style={{ ...getClassBackgroundStyle(cls.name), opacity: 0.3 }}
+                  style={{ ...getClassBackgroundStyle(cls.name), opacity: 0.25 }}
                 />
                 <div className="relative z-10">
                   <div className="flex items-start justify-between gap-2">
-                    <h4 className="font-bold text-white text-sm">{cls.name}</h4>
+                    <h4 className="text-sm font-bold text-secondary-pure">{cls.name}</h4>
                     {isSelected && (
-                      <span className="rounded bg-purple-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-bold text-white">
                         Selecionada
                       </span>
                     )}
                   </div>
 
                   {cls.description && (
-                    <p className="mt-1 text-xs text-gray-400 line-clamp-2">{cls.description}</p>
+                    <p className="mt-1 line-clamp-2 text-xs text-secondary-muted">
+                      {cls.description}
+                    </p>
                   )}
 
                   {cls.initialItems && cls.initialItems.length > 0 && (
-                    <div className="mt-2 text-[10px] text-gray-400">
-                      <span className="font-semibold text-purple-300">Equipamentos da classe:</span>{" "}
+                    <div className="mt-2 text-[10px] text-secondary-muted">
+                      <span className="font-semibold text-accent">Equipamentos da classe:</span>{" "}
                       {cls.initialItems.map((i) => i.name).join(", ")}
                     </div>
                   )}
@@ -1147,11 +1182,9 @@ function WizardStepClass({
       )}
 
       {selectedClass && (
-        <div className="mt-4 rounded-lg border border-purple-800/50 bg-purple-950/30 p-3 text-xs text-purple-200">
-          <span className="font-bold text-purple-300">
-            Classe Selecionada: {selectedClass.name}
-          </span>
-          . Os itens iniciais desta classe serão concedidos automaticamente ao inventário!
+        <div className="mt-4 rounded-lg border border-accent/40 bg-accent/10 p-3 text-xs text-secondary-pure">
+          <span className="font-bold text-accent">Classe Selecionada: {selectedClass.name}</span>.
+          Os itens iniciais desta classe serão concedidos automaticamente ao inventário!
         </div>
       )}
     </div>
@@ -1197,61 +1230,67 @@ function WizardStepAttributes({
   };
 
   return (
-    <div className="space-y-4 rounded-xl border border-gray-800 bg-gray-900/60 p-5">
-      <div className="flex items-center justify-between">
+    <div className="space-y-4 rounded-xl border border-secondary-border bg-secondary-card p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-lg font-semibold text-white">Distribuição de Atributos</h3>
-          <p className="text-xs text-gray-400">
+          <h3 className="text-lg font-semibold text-secondary-pure">Distribuição de Atributos</h3>
+          <p className="text-xs text-secondary-muted">
             Cada atributo começa em 8. Distribua os 8 pontos livres disponíveis.
           </p>
         </div>
         <span
-          className={`text-xs font-bold rounded-lg px-2.5 py-1 ${
+          className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
             remainingPoints === 0
-              ? "bg-green-950 border border-green-800 text-green-400"
-              : "bg-yellow-950 border border-yellow-800 text-yellow-400"
+              ? "border-emerald-600/50 bg-emerald-500/15 text-emerald-500"
+              : "border-amber-600/50 bg-amber-500/15 text-amber-500"
           }`}
         >
           {remainingPoints} ponto(s) restante(s)
         </span>
       </div>
 
-      <div className="space-y-2.5">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
         {ATTRIBUTES.map((attr) => {
           const val = data.attributes[attr];
           const mod = getModifier(val);
           return (
             <div
               key={attr}
-              className="flex items-center justify-between rounded-xl border border-gray-800 bg-gray-900 px-4 py-3"
+              className="flex items-center justify-between gap-2 rounded-xl border border-secondary-border bg-dominant-deep/70 px-4 py-3"
             >
-              <div className="flex items-center gap-2.5">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <LmAttributeIcon attribute={attr} size={28} className="shrink-0" />
-                <div>
-                  <span className="text-sm font-semibold text-white">{ATTRIBUTE_LABELS[attr]}</span>
-                  <span className="ml-2 text-xs text-gray-400">
+                <div className="min-w-0">
+                  <span className="block truncate text-sm font-semibold text-secondary-pure">
+                    {ATTRIBUTE_LABELS[attr]}
+                  </span>
+                  <span className="text-xs text-secondary-muted">
                     mod {mod >= 0 ? `+${mod}` : mod}
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex shrink-0 items-center gap-2.5">
                 <button
                   type="button"
+                  aria-label={`Diminuir ${ATTRIBUTE_LABELS[attr]}`}
                   onClick={() => handleDecrement(attr)}
                   disabled={val <= ATTRIBUTE_BASE_VALUE}
-                  className="h-8 w-8 rounded-lg bg-gray-800 font-bold text-white hover:bg-gray-700 disabled:opacity-30"
+                  className="inline-flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-lg border border-secondary-border bg-dominant-container text-secondary-pure hover:border-accent/60 hover:bg-dominant-container/80 disabled:opacity-30 cursor-pointer touch-manipulation"
                 >
-                  −
+                  <Minus className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <span className="w-8 text-center font-bold text-base text-white">{val}</span>
+                <span className="w-8 text-center text-base font-bold text-secondary-pure">
+                  {val}
+                </span>
                 <button
                   type="button"
+                  aria-label={`Aumentar ${ATTRIBUTE_LABELS[attr]}`}
                   onClick={() => handleIncrement(attr)}
                   disabled={remainingPoints <= 0}
-                  className="h-8 w-8 rounded-lg bg-gray-800 font-bold text-white hover:bg-gray-700 disabled:opacity-30"
+                  className="inline-flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-lg border border-secondary-border bg-dominant-container text-secondary-pure hover:border-accent/60 hover:bg-dominant-container/80 disabled:opacity-30 cursor-pointer touch-manipulation"
                 >
-                  +
+                  <Plus className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -1319,20 +1358,20 @@ function WizardStepSkills({
   };
 
   return (
-    <div className="space-y-4 rounded-xl border border-gray-800 bg-gray-900/60 p-5">
-      <div className="flex items-center justify-between">
+    <div className="space-y-4 rounded-xl border border-secondary-border bg-secondary-card p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-lg font-semibold text-white">Perícias Treinadas</h3>
-          <p className="text-xs text-gray-400">
+          <h3 className="text-lg font-semibold text-secondary-pure">Perícias Treinadas</h3>
+          <p className="text-xs text-secondary-muted">
             Sua Inteligência ({data.attributes.inteligencia}) concede vagas de Perícias Treinadas.
           </p>
         </div>
 
         <span
-          className={`text-xs font-bold rounded-lg px-2.5 py-1 ${
+          className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
             selectedCount === maxSlots
-              ? "bg-green-950 border border-green-800 text-green-400"
-              : "bg-purple-950 border border-purple-800 text-purple-300"
+              ? "border-emerald-600/50 bg-emerald-500/15 text-emerald-500"
+              : "border-accent/40 bg-accent/15 text-accent"
           }`}
         >
           {selectedCount} / {maxSlots} selecionada(s)
@@ -1344,7 +1383,7 @@ function WizardStepSkills({
         placeholder="Buscar perícia por nome..."
         value={search}
         onChange={handleSearchChange}
-        className="w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
+        className="w-full rounded-lg border border-secondary-border bg-secondary-input px-3 py-2.5 text-sm text-secondary-pure placeholder:text-secondary-muted focus:border-accent focus:outline-none"
       />
 
       {isLoading ? (
@@ -1352,10 +1391,10 @@ function WizardStepSkills({
           <Spinner size="md" />
         </div>
       ) : filteredSkills.length === 0 ? (
-        <p className="text-xs text-gray-500 py-6 text-center">Nenhuma perícia encontrada.</p>
+        <p className="py-6 text-center text-xs text-secondary-muted">Nenhuma perícia encontrada.</p>
       ) : (
         <>
-          <div className="grid gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {paginatedSkills.map((skill) => {
               const isSelected = data.skills.includes(skill.id);
               const isDisabled = !isSelected && selectedCount >= maxSlots;
@@ -1363,44 +1402,58 @@ function WizardStepSkills({
               return (
                 <div
                   key={skill.id}
+                  role="button"
+                  tabIndex={isDisabled ? -1 : 0}
+                  aria-pressed={isSelected}
+                  aria-disabled={isDisabled}
                   onClick={() => !isDisabled && toggleSkill(skill.id)}
-                  className={`relative overflow-hidden flex items-start gap-3 rounded-xl border p-3.5 transition-all ${
+                  onKeyDown={(e) => {
+                    if (!isDisabled && (e.key === "Enter" || e.key === " ")) {
+                      e.preventDefault();
+                      toggleSkill(skill.id);
+                    }
+                  }}
+                  className={`relative flex items-start gap-3 overflow-hidden rounded-xl border p-3.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent touch-manipulation ${
                     isDisabled
-                      ? "opacity-40 cursor-not-allowed border-gray-800 bg-gray-950"
+                      ? "cursor-not-allowed border-secondary-border bg-dominant-deep/40 opacity-40"
                       : "cursor-pointer"
                   } ${
                     isSelected
-                      ? "border-purple-500 bg-purple-950/40 shadow-md shadow-purple-950/40"
-                      : "border-gray-800 bg-gray-900 hover:border-gray-700"
+                      ? "border-accent bg-accent/15 shadow-sm"
+                      : "border-secondary-border bg-dominant-deep/70 hover:border-accent/60"
                   }`}
                 >
                   <div
                     className="absolute inset-0 z-0"
-                    style={{ ...getSkillBackgroundStyle(skill.keyAttribute), opacity: 0.3 }}
+                    style={{ ...getSkillBackgroundStyle(skill.keyAttribute), opacity: 0.25 }}
                   />
-                  <div className="relative z-10 flex items-start gap-3 w-full">
+                  <div className="relative z-10 flex w-full items-start gap-3">
                     <input
                       type="checkbox"
                       checked={isSelected}
                       onChange={() => {}}
                       disabled={isDisabled}
-                      className="mt-1 h-4 w-4 rounded border-gray-700 bg-gray-900 text-purple-600 focus:ring-purple-500"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      className="mt-1 h-4 w-4 rounded border-secondary-border bg-secondary-input text-accent focus:ring-accent"
                     />
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between">
-                        <h4 className="font-bold text-white text-xs truncate">{skill.name}</h4>
-                        <span className="rounded bg-purple-950/80 border border-purple-800/60 px-1.5 py-0.5 text-[9px] text-purple-300 font-bold uppercase">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="truncate text-xs font-bold text-secondary-pure">
+                          {skill.name}
+                        </h4>
+                        <span className="shrink-0 rounded border border-accent/40 bg-accent/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-accent">
                           {ATTRIBUTE_LABELS[skill.keyAttribute]}
                         </span>
                       </div>
                       {skill.description && (
-                        <p className="mt-1 text-[11px] text-gray-400 line-clamp-2">
+                        <p className="mt-1 line-clamp-2 text-[11px] text-secondary-muted">
                           {skill.description}
                         </p>
                       )}
                       {skill.rollExpression && (
-                        <span className="mt-1 inline-block text-[10px] text-purple-400 font-mono">
+                        <span className="mt-1 inline-block font-mono text-[10px] text-accent">
                           {skill.rollExpression}
                         </span>
                       )}
@@ -1411,25 +1464,25 @@ function WizardStepSkills({
             })}
           </div>
 
-          <div className="flex items-center justify-between border-t border-gray-800 pt-3 text-xs text-gray-400">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-secondary-border pt-3 text-xs text-secondary-muted">
             <button
               type="button"
               onClick={() => setPage((p) => Math.max(p - 1, 1))}
               disabled={currentPage <= 1}
-              className="rounded-lg bg-gray-800 px-3 py-1.5 text-xs text-white hover:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed"
+              className="min-h-[40px] rounded-lg border border-secondary-border bg-dominant-container px-3.5 py-1.5 text-xs font-semibold text-secondary-pure hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer touch-manipulation"
             >
               Anterior
             </button>
             <span>
-              Página <strong className="text-white">{currentPage}</strong> de{" "}
-              <strong className="text-white">{totalPages}</strong> ({filteredSkills.length}{" "}
+              Página <strong className="text-secondary-pure">{currentPage}</strong> de{" "}
+              <strong className="text-secondary-pure">{totalPages}</strong> ({filteredSkills.length}{" "}
               {filteredSkills.length === 1 ? "item" : "itens"})
             </span>
             <button
               type="button"
               onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
               disabled={currentPage >= totalPages}
-              className="rounded-lg bg-gray-800 px-3 py-1.5 text-xs text-white hover:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed"
+              className="min-h-[40px] rounded-lg border border-secondary-border bg-dominant-container px-3.5 py-1.5 text-xs font-semibold text-secondary-pure hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer touch-manipulation"
             >
               Próximo
             </button>
@@ -1497,20 +1550,22 @@ function WizardStepSpells({
   };
 
   return (
-    <div className="space-y-4 rounded-xl border border-gray-800 bg-gray-900/60 p-5">
-      <div className="flex items-center justify-between">
+    <div className="space-y-4 rounded-xl border border-secondary-border bg-secondary-card p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-lg font-semibold text-white">Magias & Habilidades (1º Círculo)</h3>
-          <p className="text-xs text-gray-400">
+          <h3 className="text-lg font-semibold text-secondary-pure">
+            Magias & Habilidades (1º Círculo)
+          </h3>
+          <p className="text-xs text-secondary-muted">
             No Nível 1, escolha até {maxSpells} magias do 1º Círculo.
           </p>
         </div>
 
         <span
-          className={`text-xs font-bold rounded-lg px-2.5 py-1 ${
+          className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
             selectedCount === maxSpells
-              ? "bg-green-950 border border-green-800 text-green-400"
-              : "bg-purple-950 border border-purple-800 text-purple-300"
+              ? "border-emerald-600/50 bg-emerald-500/15 text-emerald-500"
+              : "border-accent/40 bg-accent/15 text-accent"
           }`}
         >
           {selectedCount} / {maxSpells} selecionada(s)
@@ -1522,7 +1577,7 @@ function WizardStepSpells({
         placeholder="Buscar magia por nome..."
         value={search}
         onChange={handleSearchChange}
-        className="w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
+        className="w-full rounded-lg border border-secondary-border bg-secondary-input px-3 py-2.5 text-sm text-secondary-pure placeholder:text-secondary-muted focus:border-accent focus:outline-none"
       />
 
       {isLoading ? (
@@ -1530,12 +1585,12 @@ function WizardStepSpells({
           <Spinner size="md" />
         </div>
       ) : filteredSpells.length === 0 ? (
-        <p className="text-xs text-gray-500 py-6 text-center">
+        <p className="py-6 text-center text-xs text-secondary-muted">
           Nenhuma magia de 1º Círculo encontrada.
         </p>
       ) : (
         <>
-          <div className="grid gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {paginatedSpells.map((spell) => {
               const isSelected = data.spells.includes(spell.id);
               const isDisabled = !isSelected && selectedCount >= maxSpells;
@@ -1544,46 +1599,63 @@ function WizardStepSpells({
               return (
                 <div
                   key={spell.id}
+                  role="button"
+                  tabIndex={isDisabled ? -1 : 0}
+                  aria-pressed={isSelected}
+                  aria-disabled={isDisabled}
                   onClick={() => !isDisabled && toggleSpell(spell.id)}
-                  className={`relative overflow-hidden flex items-start gap-3 rounded-xl border p-3.5 transition-all ${
+                  onKeyDown={(e) => {
+                    if (!isDisabled && (e.key === "Enter" || e.key === " ")) {
+                      e.preventDefault();
+                      toggleSpell(spell.id);
+                    }
+                  }}
+                  className={`relative flex items-start gap-3 overflow-hidden rounded-xl border p-3.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent touch-manipulation ${
                     isDisabled
-                      ? "opacity-40 cursor-not-allowed border-gray-800 bg-gray-950"
+                      ? "cursor-not-allowed border-secondary-border bg-dominant-deep/40 opacity-40"
                       : "cursor-pointer"
                   } ${
                     isSelected
-                      ? "border-purple-500 bg-purple-950/40 shadow-md shadow-purple-950/40"
-                      : "border-gray-800 bg-gray-900 hover:border-gray-700"
+                      ? "border-accent bg-accent/15 shadow-sm"
+                      : "border-secondary-border bg-dominant-deep/70 hover:border-accent/60"
                   }`}
                 >
                   <div
                     className="absolute inset-0 z-0"
-                    style={{ ...getSpellBackgroundStyle(spell.circle), opacity: 0.3 }}
+                    style={{ ...getSpellBackgroundStyle(spell.circle), opacity: 0.25 }}
                   />
-                  <div className="relative z-10 flex items-start gap-3 w-full">
+                  <div className="relative z-10 flex w-full items-start gap-3">
                     <input
                       type="checkbox"
                       checked={isSelected}
                       onChange={() => {}}
                       disabled={isDisabled}
-                      className="mt-1 h-4 w-4 rounded border-gray-700 bg-gray-900 text-purple-600 focus:ring-purple-500"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      className="mt-1 h-4 w-4 rounded border-secondary-border bg-secondary-input text-accent focus:ring-accent"
                     />
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between">
-                        <h4 className="font-bold text-white text-xs truncate">{spell.name}</h4>
-                        <span className="rounded bg-blue-950 border border-blue-800/60 px-1.5 py-0.5 text-[9px] text-blue-300 font-bold">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="truncate text-xs font-bold text-secondary-pure">
+                          {spell.name}
+                        </h4>
+                        <span className="shrink-0 rounded border border-blue-700/60 bg-blue-950 px-1.5 py-0.5 text-[9px] font-bold text-blue-300">
                           {spell.manaCost} MP
                         </span>
                       </div>
 
                       {spell.description && (
-                        <p className="mt-1 text-[11px] text-gray-400 line-clamp-2">
+                        <p className="mt-1 line-clamp-2 text-[11px] text-secondary-muted">
                           {spell.description}
                         </p>
                       )}
 
-                      <div className="mt-2 flex items-center gap-2 text-[10px] text-gray-400">
-                        <span>⚡ {actionCost} ação(ões)</span>
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-secondary-muted">
+                        <span className="inline-flex items-center gap-1">
+                          <Zap className="h-3 w-3 text-amber-500" aria-hidden="true" />
+                          {actionCost} ação(ões)
+                        </span>
                         {spell.useType && <span className="capitalize">• {spell.useType}</span>}
                       </div>
                     </div>
@@ -1593,25 +1665,25 @@ function WizardStepSpells({
             })}
           </div>
 
-          <div className="flex items-center justify-between border-t border-gray-800 pt-3 text-xs text-gray-400">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-secondary-border pt-3 text-xs text-secondary-muted">
             <button
               type="button"
               onClick={() => setPage((p) => Math.max(p - 1, 1))}
               disabled={currentPage <= 1}
-              className="rounded-lg bg-gray-800 px-3 py-1.5 text-xs text-white hover:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed"
+              className="min-h-[40px] rounded-lg border border-secondary-border bg-dominant-container px-3.5 py-1.5 text-xs font-semibold text-secondary-pure hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer touch-manipulation"
             >
               Anterior
             </button>
             <span>
-              Página <strong className="text-white">{currentPage}</strong> de{" "}
-              <strong className="text-white">{totalPages}</strong> ({filteredSpells.length}{" "}
+              Página <strong className="text-secondary-pure">{currentPage}</strong> de{" "}
+              <strong className="text-secondary-pure">{totalPages}</strong> ({filteredSpells.length}{" "}
               {filteredSpells.length === 1 ? "item" : "itens"})
             </span>
             <button
               type="button"
               onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
               disabled={currentPage >= totalPages}
-              className="rounded-lg bg-gray-800 px-3 py-1.5 text-xs text-white hover:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed"
+              className="min-h-[40px] rounded-lg border border-secondary-border bg-dominant-container px-3.5 py-1.5 text-xs font-semibold text-secondary-pure hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer touch-manipulation"
             >
               Próximo
             </button>
@@ -1649,41 +1721,45 @@ function WizardStepReview({
   const totalHpMax = derived.hitPointsMax + raceHpBonus;
 
   return (
-    <div className="space-y-4 rounded-xl border border-gray-800 bg-gray-900/60 p-5">
-      <h3 className="text-lg font-semibold text-white">Revisão do Personagem</h3>
-      <p className="text-xs text-gray-400">
-        Confira todas as estatísticas e seleções antes de criar o herói.
-      </p>
+    <div className="space-y-4 rounded-xl border border-secondary-border bg-secondary-card p-4 sm:p-5">
+      <div>
+        <h3 className="text-lg font-semibold text-secondary-pure">Revisão do Personagem</h3>
+        <p className="text-xs text-secondary-muted">
+          Confira todas as estatísticas e seleções antes de criar o herói.
+        </p>
+      </div>
 
       {/* Resumo do Personagem */}
-      <div className="flex items-center gap-4 rounded-xl border border-purple-900/60 bg-purple-950/30 p-4">
+      <div className="flex items-center gap-4 rounded-xl border border-accent/40 bg-accent/10 p-4">
         {pendingImagePreview || data.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={pendingImagePreview || data.imageUrl!}
             alt={data.name}
-            className="h-16 w-16 rounded-full border-2 border-purple-500 object-cover shrink-0"
+            className="h-16 w-16 shrink-0 rounded-full border-2 border-accent object-cover"
           />
         ) : (
-          <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-purple-500 bg-purple-900 text-xl font-bold text-white shrink-0">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-accent bg-accent/20 text-xl font-bold text-secondary-pure">
             {data.name.slice(0, 2).toUpperCase() || "??"}
           </div>
         )}
-        <div>
-          <h4 className="text-xl font-bold text-white">{data.name || "Sem Nome"}</h4>
-          <p className="text-xs text-purple-300">
+        <div className="min-w-0 flex-1">
+          <h4 className="truncate text-xl font-bold text-secondary-pure">
+            {data.name || "Sem Nome"}
+          </h4>
+          <p className="text-xs font-medium text-accent">
             {raceName || "Sem Raça"} • {className || "Sem Classe"} • Nível 1
           </p>
           {data.description && (
-            <p className="mt-1 text-xs text-gray-400 line-clamp-2">{data.description}</p>
+            <p className="mt-1 line-clamp-2 text-xs text-secondary-muted">{data.description}</p>
           )}
         </div>
       </div>
 
       {/* Atributos e Estatísticas Derivadas */}
-      <div className="grid gap-3 grid-cols-1 md:grid-cols-2">
-        <div className="rounded-xl border border-gray-800 bg-gray-900 p-4">
-          <h5 className="mb-2 text-xs font-bold text-purple-400 uppercase tracking-wider">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="rounded-xl border border-secondary-border bg-dominant-deep/70 p-4">
+          <h5 className="mb-2 text-xs font-bold uppercase tracking-wider text-accent">
             Atributos Principais
           </h5>
           <div className="space-y-1 text-xs">
@@ -1691,12 +1767,15 @@ function WizardStepReview({
               const val = data.attributes[attr];
               const mod = derived.modifiers[attr];
               return (
-                <div key={attr} className="flex justify-between border-b border-gray-800/50 py-1">
-                  <span className="flex items-center gap-2 text-gray-300">
+                <div
+                  key={attr}
+                  className="flex justify-between border-b border-secondary-border/50 py-1.5"
+                >
+                  <span className="flex items-center gap-2 text-secondary-offwhite">
                     <LmAttributeIcon attribute={attr} size={20} className="shrink-0" />
                     {ATTRIBUTE_LABELS[attr]}:
                   </span>
-                  <span className="font-bold text-white">
+                  <span className="font-bold text-secondary-pure">
                     {val} (mod {mod >= 0 ? `+${mod}` : mod})
                   </span>
                 </div>
@@ -1705,38 +1784,39 @@ function WizardStepReview({
           </div>
         </div>
 
-        <div className="rounded-xl border border-gray-800 bg-gray-900 p-4">
-          <h5 className="mb-2 text-xs font-bold text-purple-400 uppercase tracking-wider">
+        <div className="rounded-xl border border-secondary-border bg-dominant-deep/70 p-4">
+          <h5 className="mb-2 text-xs font-bold uppercase tracking-wider text-accent">
             Estatísticas Derivadas (Nível 1)
           </h5>
           <div className="space-y-1 text-xs">
-            <div className="flex justify-between border-b border-gray-800/50 py-1">
-              <span className="text-gray-300">Vida Máxima (HP):</span>
-              <span className="font-bold text-red-400">{totalHpMax} HP</span>
+            <div className="flex justify-between border-b border-secondary-border/50 py-1.5">
+              <span className="text-secondary-offwhite">Vida Máxima (HP):</span>
+              <span className="font-bold text-red-500">{totalHpMax} HP</span>
             </div>
-            <div className="flex justify-between border-b border-gray-800/50 py-1">
-              <span className="text-gray-300">Mana Máxima (MP):</span>
-              <span className="font-bold text-blue-400">{derived.manaPointsMax} MP</span>
+            <div className="flex justify-between border-b border-secondary-border/50 py-1.5">
+              <span className="text-secondary-offwhite">Mana Máxima (MP):</span>
+              <span className="font-bold text-blue-500">{derived.manaPointsMax} MP</span>
             </div>
-            <div className="flex justify-between border-b border-gray-800/50 py-1">
-              <span className="text-gray-300">Bloqueio Tático:</span>
-              <span className="font-bold text-white">{derived.block}</span>
+            <div className="flex justify-between border-b border-secondary-border/50 py-1.5">
+              <span className="text-secondary-offwhite">Bloqueio Tático:</span>
+              <span className="font-bold text-secondary-pure">{derived.block}</span>
             </div>
-            <div className="flex justify-between py-1">
-              <span className="text-gray-300">Perícias Treinadas Selecionadas:</span>
-              <span className="font-bold text-purple-300">{data.skills.length}</span>
+            <div className="flex justify-between py-1.5">
+              <span className="text-secondary-offwhite">Perícias Treinadas Selecionadas:</span>
+              <span className="font-bold text-accent">{data.skills.length}</span>
             </div>
           </div>
         </div>
       </div>
 
       {/* Itens Iniciais Concedidos pela Classe */}
-      <div className="rounded-xl border border-gray-800 bg-gray-900 p-4">
-        <h5 className="mb-2 text-xs font-bold text-purple-300 flex items-center gap-1.5">
-          <span>🎒 Itens Iniciais da Classe (Concedidos Automáticos)</span>
+      <div className="rounded-xl border border-secondary-border bg-dominant-deep/70 p-4">
+        <h5 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-accent">
+          <Backpack className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Itens Iniciais da Classe (Concedidos Automáticos)</span>
         </h5>
         {initialItemsList.length === 0 ? (
-          <p className="text-xs text-gray-500 italic">
+          <p className="text-xs italic text-secondary-muted">
             Nenhum item inicial padrão para a classe selecionada.
           </p>
         ) : (
@@ -1744,7 +1824,7 @@ function WizardStepReview({
             {initialItemsList.map((item, idx) => (
               <span
                 key={idx}
-                className="rounded-lg bg-purple-950/80 border border-purple-800/60 px-2.5 py-1 text-xs font-semibold text-purple-200"
+                className="rounded-lg border border-accent/40 bg-accent/15 px-2.5 py-1 text-xs font-semibold text-secondary-pure"
               >
                 {item.quantity}x {item.name}
               </span>

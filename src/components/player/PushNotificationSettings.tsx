@@ -85,13 +85,17 @@ export function PushNotificationSettings() {
   };
 
   return (
-    <section className="rounded-xl border border-gray-800 bg-gray-900/60 p-4">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex gap-3">
-          <span className="rounded-lg bg-accent/15 p-2 text-accent">
-            {settings?.enabled ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}
+    <section className="rounded-xl border border-secondary-border bg-dominant-deep/60 p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 gap-3">
+          <span className="shrink-0 self-start rounded-lg bg-accent/15 p-2 text-accent sm:self-center">
+            {settings?.enabled ? (
+              <Bell className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <BellOff className="h-5 w-5" aria-hidden="true" />
+            )}
           </span>
-          <div>
+          <div className="min-w-0">
             <h2 className="font-semibold text-secondary-pure">Notificações</h2>
             <p className="mt-1 text-sm text-secondary-muted">
               Receba avisos quando uma sessão da sua campanha for lançada e quando uma sessão
@@ -103,9 +107,11 @@ export function PushNotificationSettings() {
           type="button"
           onClick={() => void toggle()}
           disabled={busy || !settings}
-          className="flex shrink-0 items-center gap-2 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          className="flex min-h-[40px] w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white hover:bg-accent-hover transition-colors disabled:opacity-50 cursor-pointer touch-manipulation sm:w-auto"
         >
-          {busy || !settings ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          {busy || !settings ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : null}
           {settings?.enabled ? "Desativar" : "Ativar"}
         </button>
       </div>

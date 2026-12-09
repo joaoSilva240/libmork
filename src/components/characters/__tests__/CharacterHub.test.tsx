@@ -77,12 +77,23 @@ describe("CharacterHub (Issue #79)", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it("renderiza hero com identidade, XP, biografia, cabeçalho unificado e link da ficha", async () => {
-    render(<CharacterHub />);
+  it("renderiza hero com identidade, XP, biografia, cabeçalho limpo com menu kebab e link da ficha", async () => {
+    const { container } = render(<CharacterHub />);
     const heroCard = await screen.findByTestId("character-hero-card");
     expect(within(heroCard).getByText("Artemis")).toBeInTheDocument();
+
+    // Cabeçalho limpo: apenas Notificações + Menu Kebab
+    const header = container.querySelector("header")!;
+    expect(within(header).getAllByRole("button")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Notificações" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Menu do jogador" })).toBeInTheDocument();
+
+    // Ações do Personagem consolidadas no menu kebab
+    fireEvent.click(screen.getByRole("button", { name: "Menu do jogador" }));
+    expect(screen.getByText("Ações do Personagem")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Editar perfil" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Compartilhar ficha" })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+
     expect(screen.getByText("Elfa")).toBeInTheDocument();
     expect(screen.getByText("Ladina")).toBeInTheDocument();
     expect(screen.getByText(/Nível 5/)).toBeInTheDocument();

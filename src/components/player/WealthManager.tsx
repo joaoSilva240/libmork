@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { ArrowRight, Backpack, Landmark, Scale, ScrollText, X } from "lucide-react";
 import type { CoinsBalance } from "@/lib/validators/character";
 import { Spinner, Button, Modal } from "@/components/ui";
 import { generateUUID } from "@/lib/utils/uuid";
@@ -383,19 +384,19 @@ export function WealthManager({
       {/* 1. Cofre do Jogador & Tesouraria */}
       <section
         aria-label="Cofre Consolidado"
-        className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-purple-800/40 bg-gradient-to-r from-gray-950 via-purple-950/20 to-gray-950 p-4 shadow-xl"
+        className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-accent/40 bg-secondary-card p-4 shadow-xl"
       >
         <div className="w-full min-w-0 max-w-full">
           <header className="w-full min-w-0 max-w-full">
             <div className="flex min-w-0 max-w-full items-center gap-2.5">
-              <span className="shrink-0 text-2xl" role="img" aria-label="Tesouro">
-                🏛️
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">
+                <Landmark size={20} aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <h2 className="text-sm font-semibold tracking-wide text-gray-300">
+                <h2 className="text-sm font-semibold tracking-wide text-secondary-pure">
                   Cofre do Jogador & Tesouraria
                 </h2>
-                <span className="hidden text-[11px] text-gray-500 sm:inline">
+                <span className="hidden text-[11px] text-secondary-muted sm:inline">
                   Patrimônio consolidado
                 </span>
               </div>
@@ -415,25 +416,26 @@ export function WealthManager({
 
       {/* 2. Grid de Personagens e seus Saldos Detalhados */}
       <section aria-label="Saldos por Personagem" className="min-w-0 max-w-full space-y-4">
-        <div className="flex min-w-0 max-w-full items-center justify-between">
-          <h3 className="text-lg font-bold text-white">Saldos por Personagem</h3>
+        <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-2">
+          <h3 className="text-lg font-bold text-secondary-pure">Saldos por Personagem</h3>
           {characters.length >= 2 && (
             <button
               type="button"
               onClick={() => handleOpenTransfer(characters[0].id)}
-              className="text-xs font-semibold text-purple-300 hover:text-purple-200 transition-colors"
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-accent hover:bg-dominant-container transition-colors cursor-pointer touch-manipulation"
             >
-              Transferir Riqueza ➔
+              <span>Transferir Riqueza</span>
+              <ArrowRight size={14} aria-hidden="true" />
             </button>
           )}
         </div>
 
         {characters.length === 0 ? (
-          <div className="rounded-xl border border-gray-800 bg-gray-900/60 p-8 text-center text-sm text-gray-400">
+          <div className="rounded-xl border border-secondary-border bg-secondary-card/60 p-8 text-center text-sm text-secondary-muted">
             Nenhum personagem cadastrado.
           </div>
         ) : (
-          <div className="grid min-w-0 max-w-full gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid min-w-0 max-w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {characters.map((char) => {
               const charTotalInGold = totalInBronze(char.coins) / 100;
 
@@ -441,7 +443,7 @@ export function WealthManager({
                 <div
                   key={char.id}
                   onClick={() => handleOpenDetail(char)}
-                  className="flex min-w-0 max-w-full cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-gray-800 bg-gray-900/80 p-4 shadow-md transition-all hover:border-purple-600/50 hover:bg-gray-900"
+                  className="flex min-w-0 max-w-full cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-secondary-border bg-secondary-card p-4 shadow-md transition-all hover:border-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
@@ -452,31 +454,31 @@ export function WealthManager({
                   }}
                   aria-label={`Ver detalhes de riqueza de ${char.name}`}
                 >
-                  <div className="flex min-w-0 max-w-full items-center gap-3 border-b border-gray-800 pb-3">
+                  <div className="flex min-w-0 max-w-full items-center gap-3 border-b border-secondary-border pb-3">
                     {char.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={char.imageUrl}
                         alt={char.name}
-                        className="h-10 w-10 rounded-full object-cover shrink-0 ring-2 ring-purple-600/40"
+                        className="h-10 w-10 shrink-0 rounded-full object-cover ring-2 ring-accent/40"
                       />
                     ) : (
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-purple-950 text-purple-300 font-bold text-sm shrink-0 border border-purple-800">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-accent/40 bg-accent/15 text-sm font-bold text-accent">
                         {char.name.charAt(0).toUpperCase()}
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
-                      <h4 className="text-sm font-bold text-white truncate">{char.name}</h4>
-                      <p className="text-[11px] text-gray-400">
+                      <h4 className="truncate text-sm font-bold text-secondary-pure">{char.name}</h4>
+                      <p className="text-[11px] text-secondary-muted">
                         Nível {char.level} ·{" "}
-                        <span className="text-amber-400 font-semibold">
+                        <span className="font-semibold text-amber-500 [data-theme-mode=dark]:text-amber-400">
                           ~{charTotalInGold.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}{" "}
                           PO
                         </span>
                       </p>
                     </div>
 
-                    {/* Botão Transferir por Personagem: apenas ícone ⇄ */}
+                    {/* Botão Transferir por Personagem: preserva texto ⇄ para contrato de teste */}
                     {characters.length >= 2 && (
                       <button
                         type="button"
@@ -484,7 +486,7 @@ export function WealthManager({
                           e.stopPropagation();
                           handleOpenTransfer(char.id);
                         }}
-                        className="rounded-lg border border-purple-800/60 bg-purple-950/50 hover:bg-purple-900/60 p-2 text-sm font-semibold text-purple-300 transition-all shadow-sm shrink-0 flex items-center justify-center hover:text-white"
+                        className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-accent/40 bg-accent/15 p-2 text-sm font-semibold text-accent shadow-sm transition-all hover:bg-accent hover:text-white cursor-pointer touch-manipulation"
                         aria-label={`Transferir moedas de ${char.name}`}
                         title={`Transferir moedas de ${char.name}`}
                       >
@@ -512,28 +514,34 @@ export function WealthManager({
       {sessionLogs.length > 0 && (
         <section
           aria-label="Transferências Recentes"
-          className="rounded-xl border border-gray-800/80 bg-gray-900/40 p-4"
+          className="rounded-xl border border-secondary-border bg-secondary-card/60 p-4"
         >
-          <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2.5 flex items-center gap-2">
-            <span>📜</span>
+          <h4 className="mb-2.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-secondary-muted">
+            <ScrollText size={14} className="shrink-0 text-accent" aria-hidden="true" />
             <span>Transferências Recentes (Sessão Atual)</span>
           </h4>
-          <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+          <div className="max-h-40 space-y-2 overflow-y-auto pr-1">
             {sessionLogs.map((log) => {
               const conf = COIN_CONFIG[log.coinType];
               const LogCoinIcon = COIN_ICONS[log.coinType];
               return (
                 <div
                   key={log.id}
-                  className="flex items-center justify-between rounded-lg border border-gray-800/80 bg-gray-950/50 px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-secondary-border bg-dominant-deep/60 px-3 py-2 text-xs"
                 >
-                  <div className="flex items-center gap-2 text-gray-300">
-                    <span className="text-gray-500 font-mono text-[10px]">{log.timestamp}</span>
-                    <span className="font-semibold text-white">{log.sourceName}</span>
-                    <span className="text-gray-500">➔</span>
-                    <span className="font-semibold text-white">{log.targetName}</span>
+                  <div className="flex min-w-0 flex-1 items-center gap-1.5 text-secondary-muted">
+                    <span className="shrink-0 font-mono text-[10px] text-secondary-muted">
+                      {log.timestamp}
+                    </span>
+                    <span className="min-w-0 truncate font-semibold text-secondary-pure">
+                      {log.sourceName}
+                    </span>
+                    <ArrowRight size={12} className="shrink-0 text-secondary-muted" aria-hidden="true" />
+                    <span className="min-w-0 truncate font-semibold text-secondary-pure">
+                      {log.targetName}
+                    </span>
                   </div>
-                  <div className="flex items-center gap-1 font-bold">
+                  <div className="flex shrink-0 items-center gap-1 font-bold">
                     <span className={conf.color}>+{log.amount.toLocaleString("pt-BR")}</span>
                     <LogCoinIcon size={16} className="shrink-0" />
                   </div>
@@ -550,18 +558,20 @@ export function WealthManager({
           open={isTransferModalOpen}
           onClose={handleCloseTransfer}
           labelledBy="transfer-modal-title"
-          className="max-w-lg rounded-2xl border border-purple-800/60 bg-gray-950 p-6 text-gray-100 shadow-2xl"
+          className="max-h-[90dvh] max-w-lg rounded-2xl border border-secondary-border bg-secondary-card p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-secondary-pure shadow-2xl sm:p-6"
         >
-          <Modal.Header className="border-b border-gray-800 pb-3">
+          <Modal.Header className="border-b border-secondary-border pb-3">
             {/* Cabeçalho do Modal */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-xl">⚖️</span>
-                <div>
-                  <h3 id="transfer-modal-title" className="text-base font-bold text-white">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">
+                  <Scale size={18} aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <h3 id="transfer-modal-title" className="truncate text-base font-bold text-secondary-pure">
                     Transferir Moedas
                   </h3>
-                  <p className="text-xs text-gray-400">
+                  <p className="text-xs text-secondary-muted">
                     Mova riquezas entre seus heróis sem taxas ou perdas
                   </p>
                 </div>
@@ -569,22 +579,22 @@ export function WealthManager({
               <button
                 type="button"
                 onClick={handleCloseTransfer}
-                className="text-gray-400 hover:text-white rounded-lg p-1 text-sm transition-colors"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-secondary-muted transition-colors hover:bg-dominant-container hover:text-secondary-pure cursor-pointer touch-manipulation"
                 aria-label="Fechar"
               >
-                ✕
+                <X size={18} aria-hidden="true" />
               </button>
             </div>
           </Modal.Header>
 
           <form onSubmit={handleTransfer} className="contents">
             <Modal.Body className="space-y-4 pt-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {/* Origem */}
                 <div>
                   <label
                     htmlFor="source-character-select"
-                    className="block text-xs font-semibold text-gray-300 mb-1.5"
+                    className="mb-1.5 block text-xs font-semibold text-secondary-pure"
                   >
                     Personagem de Origem (Quem envia)
                   </label>
@@ -599,7 +609,7 @@ export function WealthManager({
                         setTargetId(fallbackTarget ? fallbackTarget.id : "");
                       }
                     }}
-                    className="w-full rounded-xl border border-gray-800 bg-gray-900 px-3.5 py-2.5 text-sm text-white focus:border-purple-600 focus:outline-none"
+                    className="w-full rounded-xl border border-secondary-border bg-secondary-input px-3.5 py-2.5 text-sm text-secondary-pure focus:border-accent focus:outline-none"
                   >
                     <option value="">Selecione a origem...</option>
                     {characters.map((char) => (
@@ -609,7 +619,7 @@ export function WealthManager({
                     ))}
                   </select>
                   {sourceChar && (
-                    <p className="mt-1 text-[11px] text-gray-400">
+                    <p className="mt-1 text-[11px] text-secondary-muted">
                       Saldo disponível de {COIN_CONFIG[selectedCoin].name}:{" "}
                       <span className={`font-bold ${COIN_CONFIG[selectedCoin].color}`}>
                         {availableInSource.toLocaleString("pt-BR")}
@@ -622,7 +632,7 @@ export function WealthManager({
                 <div>
                   <label
                     htmlFor="target-character-select"
-                    className="block text-xs font-semibold text-gray-300 mb-1.5"
+                    className="mb-1.5 block text-xs font-semibold text-secondary-pure"
                   >
                     Personagem de Destino (Quem recebe)
                   </label>
@@ -630,7 +640,7 @@ export function WealthManager({
                     id="target-character-select"
                     value={targetId}
                     onChange={(e) => setTargetId(e.target.value)}
-                    className="w-full rounded-xl border border-gray-800 bg-gray-900 px-3.5 py-2.5 text-sm text-white focus:border-purple-600 focus:outline-none"
+                    className="w-full rounded-xl border border-secondary-border bg-secondary-input px-3.5 py-2.5 text-sm text-secondary-pure focus:border-accent focus:outline-none"
                   >
                     <option value="">Selecione o destino...</option>
                     {characters.map((char) => (
@@ -640,7 +650,7 @@ export function WealthManager({
                     ))}
                   </select>
                   {targetChar && (
-                    <p className="mt-1 text-[11px] text-gray-400">
+                    <p className="mt-1 text-[11px] text-secondary-muted">
                       Saldo atual de {COIN_CONFIG[selectedCoin].name}:{" "}
                       <span className={`font-bold ${COIN_CONFIG[selectedCoin].color}`}>
                         {(targetChar.coins[selectedCoin] ?? 0).toLocaleString("pt-BR")}
@@ -651,11 +661,11 @@ export function WealthManager({
               </div>
 
               {/* Moeda e Quantidade */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+              <div className="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-3">
                 <div>
                   <label
                     htmlFor="coin-type-select"
-                    className="block text-xs font-semibold text-gray-300 mb-1.5"
+                    className="mb-1.5 block text-xs font-semibold text-secondary-pure"
                   >
                     Tipo de Moeda
                   </label>
@@ -663,7 +673,7 @@ export function WealthManager({
                     id="coin-type-select"
                     value={selectedCoin}
                     onChange={(e) => setSelectedCoin(e.target.value as keyof CoinsBalance)}
-                    className="w-full rounded-xl border border-gray-800 bg-gray-900 px-3.5 py-2.5 text-sm text-white focus:border-purple-600 focus:outline-none"
+                    className="w-full rounded-xl border border-secondary-border bg-secondary-input px-3.5 py-2.5 text-sm text-secondary-pure focus:border-accent focus:outline-none"
                   >
                     {COIN_KEYS.map((key) => (
                       <option key={key} value={key}>
@@ -676,7 +686,7 @@ export function WealthManager({
                 <div className="sm:col-span-2">
                   <label
                     htmlFor="transfer-amount-input"
-                    className="block text-xs font-semibold text-gray-300 mb-1.5"
+                    className="mb-1.5 block text-xs font-semibold text-secondary-pure"
                   >
                     Quantidade a Transferir
                   </label>
@@ -689,13 +699,13 @@ export function WealthManager({
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
                       placeholder="Ex: 50"
-                      className="flex-1 rounded-xl border border-gray-800 bg-gray-900 px-3.5 py-2.5 text-sm text-white placeholder-gray-600 focus:border-purple-600 focus:outline-none"
+                      className="flex-1 rounded-xl border border-secondary-border bg-secondary-input px-3.5 py-2.5 text-sm text-secondary-pure placeholder:text-secondary-muted focus:border-accent focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={handleMaxAmount}
                       disabled={!sourceChar || availableInSource <= 0}
-                      className="rounded-xl border border-purple-800/60 bg-purple-950/50 px-4 text-xs font-bold text-purple-300 hover:bg-purple-900/60 transition-colors disabled:opacity-40"
+                      className="min-h-[42px] rounded-xl border border-accent/40 bg-accent/15 px-4 text-xs font-bold text-accent transition-colors hover:bg-accent hover:text-white disabled:opacity-40 cursor-pointer touch-manipulation"
                     >
                       Máximo
                     </button>
@@ -705,13 +715,13 @@ export function WealthManager({
 
               {/* Botões de Ação do Modal */}
             </Modal.Body>
-            <Modal.Footer className="flex items-center justify-end gap-3 pt-4 border-t border-gray-800">
+            <Modal.Footer className="flex items-center justify-end gap-3 border-t border-secondary-border pt-4">
               <Button
                 type="button"
                 variant="secondary"
                 onClick={handleCloseTransfer}
                 disabled={isSubmitting}
-                className="px-4 py-2 text-xs text-gray-400 hover:text-white"
+                className="min-h-[40px] px-4 py-2 text-xs"
               >
                 Cancelar
               </Button>
@@ -719,7 +729,7 @@ export function WealthManager({
                 type="submit"
                 variant="primary"
                 disabled={isSubmitting || !sourceId || !targetId || !amount}
-                className="px-5 py-2 text-xs font-bold"
+                className="min-h-[40px] px-5 py-2 text-xs font-bold"
               >
                 {isSubmitting ? "Transferindo..." : "Confirmar Transferência"}
               </Button>
@@ -734,29 +744,29 @@ export function WealthManager({
           open={Boolean(detailChar)}
           onClose={handleCloseDetail}
           labelledBy="character-detail-modal-title"
-          className="max-w-2xl rounded-2xl border border-purple-800/60 bg-gray-950 p-6 text-gray-100 shadow-2xl"
+          className="max-h-[90dvh] max-w-2xl rounded-2xl border border-secondary-border bg-secondary-card p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-secondary-pure shadow-2xl sm:p-6"
         >
-          <Modal.Header className="border-b border-gray-800 pb-4">
+          <Modal.Header className="border-b border-secondary-border pb-4">
             {/* Header com Avatar, Nome, Nível e Botão Fechar */}
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-3.5">
                 {detailChar.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={detailChar.imageUrl}
                     alt={detailChar.name}
-                    className="h-12 w-12 rounded-full object-cover shrink-0 ring-2 ring-purple-600/50"
+                    className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-accent/50"
                   />
                 ) : (
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-purple-950 text-purple-300 font-bold text-lg shrink-0 border border-purple-800">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-accent/40 bg-accent/15 text-lg font-bold text-accent">
                     {detailChar.name.charAt(0).toUpperCase()}
                   </div>
                 )}
-                <div>
-                  <h3 id="character-detail-modal-title" className="text-lg font-bold text-white">
+                <div className="min-w-0">
+                  <h3 id="character-detail-modal-title" className="truncate text-lg font-bold text-secondary-pure">
                     {detailChar.name}
                   </h3>
-                  <p className="text-xs text-gray-400">
+                  <p className="text-xs text-secondary-muted">
                     Nível {detailChar.level} · Riqueza & Patrimônio Pessoal
                   </p>
                 </div>
@@ -764,10 +774,10 @@ export function WealthManager({
               <button
                 type="button"
                 onClick={handleCloseDetail}
-                className="text-gray-400 hover:text-white rounded-lg p-1.5 text-base transition-colors"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-secondary-muted transition-colors hover:bg-dominant-container hover:text-secondary-pure cursor-pointer touch-manipulation"
                 aria-label="Fechar"
               >
-                ✕
+                <X size={18} aria-hidden="true" />
               </button>
             </div>
           </Modal.Header>
@@ -782,29 +792,29 @@ export function WealthManager({
           />
 
           {/* Navegação por Abas: Inventário vs Extrato */}
-          <div className="shrink-0 flex items-center gap-2 border-b border-gray-800 pb-2">
+          <div className="flex shrink-0 items-center gap-2 border-b border-secondary-border pb-2">
             <button
               type="button"
               onClick={() => setDetailTab("inventory")}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              className={`flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer touch-manipulation ${
                 detailTab === "inventory"
-                  ? "bg-purple-900/60 text-purple-200 border border-purple-700/60"
-                  : "text-gray-400 hover:text-gray-200 hover:bg-gray-900"
+                  ? "border border-accent/40 bg-accent/15 text-accent"
+                  : "text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure"
               }`}
             >
-              <span>🎒</span>
+              <Backpack size={14} aria-hidden="true" />
               <span>Itens & Inventário</span>
             </button>
             <button
               type="button"
               onClick={() => setDetailTab("statement")}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              className={`flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer touch-manipulation ${
                 detailTab === "statement"
-                  ? "bg-purple-900/60 text-purple-200 border border-purple-700/60"
-                  : "text-gray-400 hover:text-gray-200 hover:bg-gray-900"
+                  ? "border border-accent/40 bg-accent/15 text-accent"
+                  : "text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure"
               }`}
             >
-              <span>📜</span>
+              <ScrollText size={14} aria-hidden="true" />
               <span>Extrato da Sessão</span>
             </button>
           </div>
@@ -814,7 +824,7 @@ export function WealthManager({
             {detailTab === "inventory" ? (
               <div>
                 {loadingInventory ? (
-                  <div className="flex flex-col items-center justify-center py-12 gap-2 text-gray-400">
+                  <div className="flex flex-col items-center justify-center gap-2 py-12 text-secondary-muted">
                     <Spinner size="md" />
                     <span className="text-xs">Carregando itens do inventário...</span>
                   </div>
@@ -823,7 +833,7 @@ export function WealthManager({
                     const charItems = inventoryMap[detailChar.id] ?? [];
                     if (charItems.length === 0) {
                       return (
-                        <div className="rounded-xl border border-gray-800 bg-gray-900/50 p-8 text-center text-sm text-gray-400">
+                        <div className="rounded-xl border border-secondary-border bg-dominant-deep/50 p-8 text-center text-sm text-secondary-muted">
                           Nenhum item vinculado a este personagem.
                         </div>
                       );
@@ -844,12 +854,12 @@ export function WealthManager({
 
                     return (
                       <div className="space-y-3">
-                        <div className="flex items-center justify-between rounded-xl border border-purple-800/40 bg-purple-950/20 px-3.5 py-2 text-xs">
-                          <span className="text-gray-300 font-medium">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent/40 bg-accent/10 px-3.5 py-2 text-xs">
+                          <span className="font-medium text-secondary-pure">
                             Patrimônio Estimado em Itens ({charItems.length}{" "}
                             {charItems.length === 1 ? "tipo" : "tipos"}):
                           </span>
-                          <span className="font-bold text-amber-300">
+                          <span className="font-bold text-amber-500 [data-theme-mode=dark]:text-amber-300">
                             {hasCalculablePrice
                               ? `~${estimatedTotalGold.toLocaleString("pt-BR", {
                                   minimumFractionDigits: 0,
@@ -859,7 +869,7 @@ export function WealthManager({
                           </span>
                         </div>
 
-                        <div className="divide-y divide-gray-800/80 rounded-xl border border-gray-800 bg-gray-900/40 overflow-hidden">
+                        <div className="divide-y divide-secondary-border/70 overflow-hidden rounded-xl border border-secondary-border bg-dominant-deep/40">
                           {charItems.map((item, idx) => {
                             const name = item.content?.name ?? `Item desconhecido #${idx + 1}`;
                             const qty = item.junction?.quantity ?? 1;
@@ -871,19 +881,21 @@ export function WealthManager({
                                   item.content?.id ??
                                   (item.junction?.id ? String(item.junction.id) : idx)
                                 }
-                                className="flex items-center justify-between px-3.5 py-2.5 text-xs hover:bg-gray-900/80 transition-colors"
+                                className="flex items-center justify-between px-3.5 py-2.5 text-xs transition-colors hover:bg-dominant-container/50"
                               >
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  <span className="text-gray-500 font-mono text-[11px] shrink-0">
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                  <span className="shrink-0 font-mono text-[11px] text-secondary-muted">
                                     {qty}x
                                   </span>
-                                  <span className="font-medium text-white truncate">{name}</span>
+                                  <span className="truncate font-medium text-secondary-pure">
+                                    {name}
+                                  </span>
                                 </div>
                                 <span
-                                  className={`shrink-0 font-medium ml-3 ${
+                                  className={`ml-3 shrink-0 font-medium ${
                                     priceText === "Sem valor comercial"
-                                      ? "text-gray-500 italic text-[11px]"
-                                      : "text-amber-400 font-semibold"
+                                      ? "italic text-[11px] text-secondary-muted"
+                                      : "font-semibold text-amber-500 [data-theme-mode=dark]:text-amber-400"
                                   }`}
                                 >
                                   {priceText}
@@ -908,7 +920,7 @@ export function WealthManager({
 
                   if (charLogs.length === 0) {
                     return (
-                      <div className="rounded-xl border border-gray-800 bg-gray-900/50 p-8 text-center text-sm text-gray-400">
+                      <div className="rounded-xl border border-secondary-border bg-dominant-deep/50 p-8 text-center text-sm text-secondary-muted">
                         Nenhuma movimentação registrada nesta sessão.
                       </div>
                     );
@@ -924,24 +936,30 @@ export function WealthManager({
                         return (
                           <div
                             key={log.id}
-                            className="flex items-center justify-between rounded-xl border border-gray-800 bg-gray-900/60 px-3.5 py-2.5 text-xs"
+                            className="flex items-center justify-between gap-2 rounded-xl border border-secondary-border bg-dominant-deep/60 px-3.5 py-2.5 text-xs"
                           >
-                            <div className="flex items-center gap-3">
-                              <span className="font-mono text-gray-500 text-[11px]">
+                            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                              <span className="shrink-0 font-mono text-[11px] text-secondary-muted">
                                 {log.timestamp}
                               </span>
-                              <div>
-                                <div className="flex items-center gap-1.5 font-medium text-white">
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5 font-medium text-secondary-pure">
                                   <span>{isSource ? "Envio para" : "Recebido de"}</span>
-                                  <span className="font-bold text-purple-300">
+                                  <span className="truncate font-bold text-accent">
                                     {isSource ? log.targetName : log.sourceName}
                                   </span>
                                 </div>
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-1 font-bold">
-                              <span className={isSource ? "text-rose-400" : "text-emerald-400"}>
+                            <div className="flex shrink-0 items-center gap-1 font-bold">
+                              <span
+                                className={
+                                  isSource
+                                    ? "text-rose-500 [data-theme-mode=dark]:text-rose-400"
+                                    : "text-emerald-600 [data-theme-mode=dark]:text-emerald-400"
+                                }
+                              >
                                 {isSource ? "-" : "+"}
                                 {log.amount.toLocaleString("pt-BR")}
                               </span>
@@ -960,7 +978,7 @@ export function WealthManager({
           </Modal.Body>
 
           {/* Rodapé do Modal com Botão de Transferir e Fechar */}
-          <Modal.Footer className="flex items-center justify-between pt-4 border-t border-gray-800">
+          <Modal.Footer className="flex items-center justify-between border-t border-secondary-border pt-4">
             {characters.length >= 2 ? (
               <Button
                 type="button"
@@ -970,7 +988,7 @@ export function WealthManager({
                   handleCloseDetail();
                   handleOpenTransfer(charToTransfer);
                 }}
-                className="px-4 py-2 text-xs font-bold flex items-center gap-1.5"
+                className="flex min-h-[40px] items-center gap-1.5 px-4 py-2 text-xs font-bold"
               >
                 <span>⇄</span>
                 <span>Transferir</span>
@@ -982,7 +1000,7 @@ export function WealthManager({
               type="button"
               variant="secondary"
               onClick={handleCloseDetail}
-              className="px-4 py-2 text-xs text-gray-400 hover:text-white"
+              className="min-h-[40px] px-4 py-2 text-xs"
             >
               Fechar
             </Button>

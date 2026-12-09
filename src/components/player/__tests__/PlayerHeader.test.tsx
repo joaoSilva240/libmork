@@ -143,4 +143,47 @@ describe("PlayerHeader — Cabeçalho Pai Único da Frente do Jogador", () => {
     expect(screen.getByTestId("custom-trailing")).toBeInTheDocument();
     expect(screen.getByTestId("custom-subbar")).toBeInTheDocument();
   });
+
+  it("consolida ações variáveis da página dentro do menu kebab mantendo apenas Sininho e Menu na direita", () => {
+    const onHide = vi.fn();
+    const onSettings = vi.fn();
+
+    render(
+      <PlayerHeader
+        testId="clean-header"
+        title="Valfenda Gélida"
+        statusIndicator={<span data-testid="conn-dot" aria-label="Conectado" />}
+        pageMenuLabel="Ações da Ficha"
+        pageMenuItems={[
+          {
+            id: "hide",
+            label: "Ocultar resumo",
+            onClick: onHide,
+            testId: "menu-hide-btn",
+          },
+          {
+            id: "settings",
+            label: "Configurações da Ficha",
+            onClick: onSettings,
+            testId: "menu-settings-btn",
+          },
+        ]}
+      />,
+    );
+
+    const header = screen.getByTestId("clean-header");
+    // Apenas 2 botões na barra: Notificações + Menu do jogador
+    const headerButtons = header.querySelectorAll("button");
+    expect(headerButtons).toHaveLength(2);
+    expect(screen.getByTestId("conn-dot")).toBeInTheDocument();
+    expect(screen.queryByTestId("menu-hide-btn")).not.toBeInTheDocument();
+
+    // Abre menu kebab e aciona item contextual
+    fireEvent.click(screen.getByRole("button", { name: "Menu do jogador" }));
+    expect(screen.getByText("Ações da Ficha")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("menu-hide-btn"));
+    expect(onHide).toHaveBeenCalledTimes(1);
+    // Fecha automaticamente após clicar
+    expect(screen.queryByRole("navigation", { name: "Menu do jogador" })).not.toBeInTheDocument();
+  });
 });

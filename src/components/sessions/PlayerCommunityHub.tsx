@@ -90,24 +90,25 @@ export function PlayerCommunityHub({
   }, []);
 
   const tabClass = (active: boolean) =>
-    `flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+    `flex min-h-[40px] items-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 sm:px-3.5 text-xs font-bold transition-all cursor-pointer touch-manipulation ${
       active
         ? "bg-accent text-white shadow-sm"
         : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container"
     }`;
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-secondary-border bg-secondary-card shadow-lg">
-      <div className="flex shrink-0 items-center gap-2 border-b border-secondary-border bg-dominant-deep/80 px-4 py-2.5">
-        <div className="flex items-center gap-1 rounded-xl border border-secondary-border/70 bg-dominant-deep p-1">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-none border-y border-x-0 border-secondary-border bg-secondary-card shadow-lg sm:rounded-2xl sm:border">
+      <div className="flex shrink-0 items-center gap-2 border-b border-secondary-border bg-dominant-deep/80 px-3 py-2 sm:px-4 sm:py-2.5">
+        <div className="flex min-w-0 items-center gap-1 overflow-x-auto rounded-xl border border-secondary-border/70 bg-dominant-deep p-1 [scrollbar-width:none]">
           <button
             type="button"
             data-testid="hub-tab-groups"
             onClick={() => handleTabChange("groups")}
             className={tabClass(tab === "groups")}
           >
-            <MessageSquare className="h-4 w-4" />
-            Conversas de Grupo
+            <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="sm:hidden">Conversas</span>
+            <span className="hidden sm:inline">Conversas de Grupo</span>
           </button>
           <button
             type="button"
@@ -115,7 +116,7 @@ export function PlayerCommunityHub({
             onClick={() => handleTabChange("calendar")}
             className={tabClass(tab === "calendar")}
           >
-            <CalendarDays className="h-4 w-4" />
+            <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
             Calendário
           </button>
         </div>
@@ -128,9 +129,13 @@ export function PlayerCommunityHub({
             title={isFullscreen ? "Sair da tela cheia" : "Tela cheia"}
             aria-label={isFullscreen ? "Sair da tela cheia" : "Tela cheia"}
             aria-pressed={isFullscreen}
-            className="ml-auto flex items-center gap-1.5 rounded-xl border border-secondary-border/70 bg-dominant-deep px-2.5 py-1.5 text-xs font-medium text-secondary-muted transition-colors hover:bg-dominant-container hover:text-secondary-pure cursor-pointer"
+            className="ml-auto inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl border border-secondary-border/70 bg-dominant-deep p-2 text-xs font-medium text-secondary-muted transition-colors hover:bg-dominant-container hover:text-secondary-pure cursor-pointer touch-manipulation"
           >
-            {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            {isFullscreen ? (
+              <Minimize2 className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Maximize2 className="h-4 w-4" aria-hidden="true" />
+            )}
           </button>
         )}
       </div>
@@ -144,7 +149,7 @@ export function PlayerCommunityHub({
         {tab === "calendar" && <PlayerSessionCalendar refreshKey={refreshKey} />}
       </div>
 
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex flex-col gap-2">
+      <div className="pointer-events-none fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] right-4 z-[60] flex flex-col gap-2">
         {toasts.map((t) => (
           <div key={t.id} className="pointer-events-auto">
             <Toast message={t.message} type={t.type} onClose={() => removeToast(t.id)} />

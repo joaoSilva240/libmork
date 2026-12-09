@@ -24,9 +24,13 @@ import {
 } from "@/components/assets";
 import {
   CalendarDays,
+  LayoutGrid,
+  List,
+  Plus,
   Radiation,
   Palette,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
 import { PlayerCommunityHub } from "@/components/sessions/PlayerCommunityHub";
 import { SessionInviteFeed } from "@/components/sessions/SessionInviteFeed";
@@ -670,7 +674,7 @@ export function PlayerDashboard() {
           subBar={
             activeTab === "settings" ? (
               <div className="border-t border-secondary-border bg-secondary-card/95 backdrop-blur-md px-4 py-2">
-                <div className="mx-auto max-w-7xl">
+                <div className="mx-auto max-w-md">
                   <nav
                     className="grid grid-cols-2 gap-2"
                     role="tablist"
@@ -681,13 +685,13 @@ export function PlayerDashboard() {
                       role="tab"
                       aria-selected={settingsSubTab !== "ui_details"}
                       onClick={() => setSettingsSubTab("themes_colors")}
-                      className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                      className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all cursor-pointer touch-manipulation ${
                         settingsSubTab !== "ui_details"
                           ? "bg-accent text-white shadow-sm ring-1 ring-accent"
                           : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
                       }`}
                     >
-                      <Palette size={14} className="shrink-0" />
+                      <Palette size={14} className="shrink-0" aria-hidden="true" />
                       <span className="truncate">Temas & Tipografia</span>
                     </button>
                     <button
@@ -695,13 +699,13 @@ export function PlayerDashboard() {
                       role="tab"
                       aria-selected={settingsSubTab === "ui_details"}
                       onClick={() => setSettingsSubTab("ui_details")}
-                      className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                      className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all cursor-pointer touch-manipulation ${
                         settingsSubTab === "ui_details"
                           ? "bg-accent text-white shadow-sm ring-1 ring-accent"
                           : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
                       }`}
                     >
-                      <SlidersHorizontal size={14} className="shrink-0" />
+                      <SlidersHorizontal size={14} className="shrink-0" aria-hidden="true" />
                       <span className="truncate">Detalhes</span>
                     </button>
                   </nav>
@@ -716,16 +720,14 @@ export function PlayerDashboard() {
         <Link
           href="/player/characters/new"
           aria-label="Novo Personagem"
-          className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] right-4 z-30 flex items-center gap-2 rounded-full border border-purple-400/60 bg-purple-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-purple-950/50 transition-colors hover:bg-purple-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-300 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-950 sm:right-6 sm:px-6"
+          className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] right-4 z-30 flex min-h-[44px] items-center gap-2 rounded-full border border-accent/60 bg-accent px-4 py-2.5 text-sm font-bold text-white shadow-lg transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-dominant-deep touch-manipulation sm:right-6 sm:px-5 sm:py-3"
         >
-          <span className="text-lg leading-none" aria-hidden="true">
-            +
-          </span>
+          <Plus size={16} aria-hidden="true" />
           <span>Novo Personagem</span>
         </Link>
       )}
 
-      <div className="container mx-auto px-4 space-y-6">
+      <div className="mx-auto w-full max-w-7xl px-4 space-y-6">
         {/* Conteúdo da Aba 1: Meus Personagens */}
         {activeTab === "characters" && (
           <div className="motion-page">
@@ -740,10 +742,10 @@ export function PlayerDashboard() {
             ) : characters.length === 0 &&
               missingHabitants.length === 0 &&
               falloutCharacters.length === 0 ? (
-              <div className="rounded-xl border border-gray-800 bg-gray-900/60 py-16 text-center">
+              <div className="rounded-xl border border-secondary-border bg-secondary-card/60 py-16 text-center">
                 <p className="mb-4 text-secondary-muted">Você ainda não tem personagens.</p>
                 <Link href="/player/characters/new">
-                  <Button variant="primary" className="px-6 py-3 font-semibold">
+                  <Button variant="primary" className="min-h-[44px] px-6 py-3 font-semibold">
                     + Criar Personagem
                   </Button>
                 </Link>
@@ -751,7 +753,9 @@ export function PlayerDashboard() {
             ) : (
               <div>
                 <div className="mb-4 flex items-center justify-between gap-4">
-                  <h2 className="text-2xl font-bold text-secondary-pure">Meus Personagens</h2>
+                  <h2 className="text-xl sm:text-2xl font-bold text-secondary-pure">
+                    Meus Personagens
+                  </h2>
                   <div
                     className="flex shrink-0 rounded-lg border border-secondary-border bg-secondary-card p-1"
                     role="group"
@@ -762,34 +766,26 @@ export function PlayerDashboard() {
                       aria-label="Visualizar como galeria"
                       aria-pressed={viewMode === "gallery"}
                       onClick={() => setViewMode("gallery")}
-                      className={`rounded-md p-2 transition-colors ${viewMode === "gallery" ? "bg-purple-700 text-white" : "text-gray-400 hover:bg-gray-800 hover:text-white"}`}
+                      className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-md p-2 transition-colors cursor-pointer touch-manipulation ${
+                        viewMode === "gallery"
+                          ? "bg-accent text-white"
+                          : "text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure"
+                      }`}
                     >
-                      <svg
-                        aria-hidden="true"
-                        viewBox="0 0 24 24"
-                        className="h-5 w-5"
-                        fill="currentColor"
-                      >
-                        <path d="M4 4h6v6H4V4Zm10 0h6v6h-6V4ZM4 14h6v6H4v-6Zm10 0h6v6h-6v-6Z" />
-                      </svg>
+                      <LayoutGrid className="h-5 w-5" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       aria-label="Visualizar como lista"
                       aria-pressed={viewMode === "list"}
                       onClick={() => setViewMode("list")}
-                      className={`rounded-md p-2 transition-colors ${viewMode === "list" ? "bg-purple-700 text-white" : "text-gray-400 hover:bg-gray-800 hover:text-white"}`}
+                      className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-md p-2 transition-colors cursor-pointer touch-manipulation ${
+                        viewMode === "list"
+                          ? "bg-accent text-white"
+                          : "text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure"
+                      }`}
                     >
-                      <svg
-                        aria-hidden="true"
-                        viewBox="0 0 24 24"
-                        className="h-5 w-5"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                      >
-                        <path d="M4 6h16M4 12h16M4 18h16" />
-                      </svg>
+                      <List className="h-5 w-5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -797,8 +793,8 @@ export function PlayerDashboard() {
                   key={viewMode}
                   className={
                     viewMode === "gallery"
-                      ? "motion-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-                      : "motion-stagger flex flex-col gap-2"
+                      ? "motion-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                      : "motion-stagger grid grid-cols-1 gap-2.5 lg:grid-cols-2"
                   }
                 >
                   {characters.map((character) =>
@@ -811,7 +807,7 @@ export function PlayerDashboard() {
                         aria-label={`Ver ficha de ${character.name}`}
                         className="flex items-center gap-3 rounded-xl border border-secondary-border bg-secondary-card p-3 transition-colors hover:border-accent"
                       >
-                        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full ring-2 ring-purple-500">
+                        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full ring-2 ring-accent">
                           {character.imageUrl ? (
                             <img
                               src={character.imageUrl}
@@ -827,7 +823,7 @@ export function PlayerDashboard() {
                         <span className="min-w-0 flex-1 truncate font-semibold text-secondary-pure">
                           {character.name}
                         </span>
-                        <span className="shrink-0 rounded border border-accent/40 bg-accent/15 px-2 py-1 text-xs font-semibold text-accent-dark [data-theme-mode=dark]:border-accent-vibrant/50 [data-theme-mode=dark]:bg-accent-dark/90 [data-theme-mode=dark]:text-white">
+                        <span className="max-w-[48%] shrink-0 truncate rounded border border-accent/40 bg-accent/15 px-2 py-1 text-xs font-semibold text-accent-dark [data-theme-mode=dark]:border-accent-vibrant/50 [data-theme-mode=dark]:bg-accent-dark/90 [data-theme-mode=dark]:text-white">
                           Nv. {character.level}
                           {character.className ? ` · ${character.className}` : ""}
                         </span>
@@ -886,13 +882,13 @@ export function PlayerDashboard() {
                         aria-label={`Abrir Pip-Boy de ${fc.name}`}
                         className="flex items-center gap-3 rounded-xl border border-emerald-800/60 bg-[#0b120e] p-3 text-left transition-colors hover:border-emerald-500"
                       >
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-950 text-lg ring-2 ring-emerald-700">
-                          ☢️
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-950 ring-2 ring-emerald-700">
+                          <Radiation size={18} className="text-[#ffc200]" aria-hidden="true" />
                         </div>
                         <span className="min-w-0 flex-1 truncate font-mono font-semibold text-emerald-300">
                           {fc.name}
                         </span>
-                        <span className="shrink-0 rounded border border-emerald-700/50 bg-emerald-950/70 px-2 py-1 font-mono text-xs font-semibold text-emerald-400">
+                        <span className="max-w-[48%] shrink-0 truncate rounded border border-emerald-700/50 bg-emerald-950/70 px-2 py-1 font-mono text-xs font-semibold text-emerald-400">
                           Nv. {fc.level} · {fc.origin}
                         </span>
                       </button>
@@ -921,13 +917,13 @@ export function PlayerDashboard() {
                   setCampaignsView("sessoes");
                   setHasNewInvites(false);
                 }}
-                className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer touch-manipulation ${
                   campaignsView === "sessoes"
                     ? "bg-accent text-white shadow-sm ring-1 ring-accent"
                     : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
                 }`}
               >
-                <CalendarDays className="h-4 w-4" />
+                <CalendarDays className="h-4 w-4" aria-hidden="true" />
                 Sessões
                 {hasNewInvites && campaignsView !== "sessoes" && (
                   <span className="h-2 w-2 rounded-full bg-accent-vibrant" />
@@ -939,7 +935,7 @@ export function PlayerDashboard() {
                 aria-selected={campaignsView === "campanhas"}
                 data-testid="campaigns-view-campanhas"
                 onClick={() => setCampaignsView("campanhas")}
-                className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer touch-manipulation ${
                   campaignsView === "campanhas"
                     ? "bg-accent text-white shadow-sm ring-1 ring-accent"
                     : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
@@ -967,11 +963,11 @@ export function PlayerDashboard() {
                     {campaignsError}
                   </div>
                 ) : campaigns.length === 0 ? (
-                  <div className="rounded-xl border border-gray-800 bg-gray-900/60 py-16 text-center">
-                    <p className="text-secondary-muted text-base">
+                  <div className="rounded-xl border border-secondary-border bg-secondary-card/60 py-16 text-center">
+                    <p className="text-base text-secondary-muted">
                       Você ainda não foi convidado para nenhuma campanha.
                     </p>
-                    <p className="mt-2 text-xs text-gray-500">
+                    <p className="mt-2 text-xs text-secondary-muted/80">
                       Peça ao seu Mestre para convidar o seu usuário pelo Escudo do Mestre.
                     </p>
                   </div>
@@ -1155,10 +1151,10 @@ export function PlayerDashboard() {
         {/* Conteúdo da Aba: Comunidade / Chat / Calendário */}
         {activeTab === "community" && (
           <div
-            className={`motion-page -mx-4 ${
+            className={`motion-page -mx-4 sm:mx-0 ${
               isCommunityFullscreen
-                ? "h-[100dvh]"
-                : "h-[calc(100dvh-5.5rem-env(safe-area-inset-top,0px))]"
+                ? "h-[100dvh] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
+                : "h-[calc(100dvh-5.25rem-env(safe-area-inset-top,0px))]"
             }`}
           >
             <PlayerCommunityHub
@@ -1183,7 +1179,7 @@ export function PlayerDashboard() {
         )}
 
         {activeTab === "settings" && (
-          <div className="motion-page space-y-6 pb-24">
+          <div className="motion-page mx-auto max-w-5xl space-y-6 pb-24">
             <ThemeConfigPanel
               activeSubTab={settingsSubTab}
               onSubTabChange={setSettingsSubTab}
@@ -1290,12 +1286,12 @@ export function PlayerDashboard() {
 
             return (
               <div
-                className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-4"
+                className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-3 sm:p-4"
                 onClick={() => setSelectedCampaign(null)}
                 role="presentation"
               >
                 <div
-                  className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-secondary-border bg-secondary-card text-secondary-pure shadow-2xl"
+                  className="relative w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-xl border border-secondary-border bg-secondary-card text-secondary-pure shadow-2xl"
                   onClick={(e) => e.stopPropagation()}
                   role="dialog"
                   aria-modal="true"
@@ -1306,9 +1302,9 @@ export function PlayerDashboard() {
                     type="button"
                     aria-label="Fechar"
                     onClick={() => setSelectedCampaign(null)}
-                    className="absolute top-3.5 right-3.5 z-30 rounded-lg bg-dominant-container/80 backdrop-blur-md p-1.5 text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure border border-secondary-border transition-colors"
+                    className="absolute top-3 right-3 z-30 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-secondary-border bg-dominant-container/85 p-2 text-secondary-muted backdrop-blur-md transition-colors hover:bg-dominant-container hover:text-secondary-pure cursor-pointer touch-manipulation"
                   >
-                    ✕
+                    <X size={18} aria-hidden="true" />
                   </button>
 
                   {/* Banner Hero com a imagem da campanha */}
@@ -1324,7 +1320,7 @@ export function PlayerDashboard() {
                     </div>
                   )}
 
-                  <div className="p-5 space-y-5">
+                  <div className="space-y-5 p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6">
                     {/* Jukebox de áudio sincronizada (Issue #60) */}
                     <JukeboxAudioBridge campaignId={selectedCampaign.id} />
 
@@ -1437,10 +1433,10 @@ export function PlayerDashboard() {
                                 ? "Meus Sobreviventes nesta campanha"
                                 : "Meus Personagens nesta campanha"}
                           </h3>
-                          <div className="space-y-2.5">
+                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                             {isMissing ? (
                               campaignHabitants.length === 0 ? (
-                                <p className="text-sm text-gray-500">
+                                <p className="col-span-full text-sm text-secondary-muted">
                                   Nenhum habitante nesta campanha.
                                 </p>
                               ) : (
@@ -1465,15 +1461,15 @@ export function PlayerDashboard() {
                                   return (
                                     <div
                                       key={habitant.id}
-                                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-secondary-border bg-dominant-deep/70 p-3.5 font-mono shadow-sm transition-colors hover:border-accent/40"
+                                      className="flex flex-col justify-between gap-3 rounded-xl border border-secondary-border bg-dominant-deep/70 p-3.5 font-mono shadow-sm transition-colors hover:border-accent/40"
                                     >
-                                      <div className="flex items-center gap-3.5 min-w-0">
-                                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-dominant-container border border-secondary-border text-secondary-pure font-bold text-sm select-none">
+                                      <div className="flex items-center gap-3 min-w-0">
+                                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-dominant-container border border-secondary-border text-secondary-pure font-bold text-sm select-none">
                                           {initials}
                                         </div>
                                         <div className="min-w-0">
-                                          <div className="flex flex-wrap items-center gap-2">
-                                            <p className="font-semibold text-secondary-pure text-sm sm:text-base truncate">
+                                          <div className="flex flex-wrap items-center gap-1.5">
+                                            <p className="font-semibold text-secondary-pure text-sm truncate">
                                               {habitant.name}
                                             </p>
                                             {isDisappeared ? (
@@ -1497,10 +1493,10 @@ export function PlayerDashboard() {
                                           </div>
                                         </div>
                                       </div>
-                                      <div className="flex items-center justify-end sm:shrink-0 pt-2 sm:pt-0 border-t border-secondary-border sm:border-t-0">
+                                      <div className="flex items-center justify-end border-t border-secondary-border pt-2">
                                         <Button
                                           variant="secondary"
-                                          className="px-3.5 py-1.5 text-xs font-semibold"
+                                          className="min-h-[38px] sm:min-h-[40px] px-3.5 py-1.5 text-xs font-semibold"
                                           onClick={() => setSelectedHabitant(habitant)}
                                         >
                                           Abrir Ficha
@@ -1512,7 +1508,7 @@ export function PlayerDashboard() {
                               )
                             ) : isFallout ? (
                               campaignSurvivors.length === 0 ? (
-                                <p className="text-sm text-gray-500">
+                                <p className="col-span-full text-sm text-secondary-muted">
                                   Nenhum sobrevivente nesta campanha.
                                 </p>
                               ) : (
@@ -1529,19 +1525,20 @@ export function PlayerDashboard() {
                                   return (
                                     <div
                                       key={survivor.id}
-                                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-secondary-border bg-dominant-deep/70 p-3.5 font-mono shadow-sm transition-colors hover:border-emerald-500/50"
+                                      className="flex flex-col justify-between gap-3 rounded-xl border border-secondary-border bg-dominant-deep/70 p-3.5 font-mono shadow-sm transition-colors hover:border-emerald-500/50"
                                     >
-                                      <div className="flex items-center gap-3.5 min-w-0">
-                                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-950 border border-emerald-700/60 text-emerald-300 font-bold text-sm select-none">
+                                      <div className="flex items-center gap-3 min-w-0">
+                                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-950 border border-emerald-700/60 text-emerald-300 font-bold text-sm select-none">
                                           {initials}
                                         </div>
                                         <div className="min-w-0">
-                                          <div className="flex flex-wrap items-center gap-2">
-                                            <p className="font-semibold text-secondary-pure text-sm sm:text-base truncate">
+                                          <div className="flex flex-wrap items-center gap-1.5">
+                                            <p className="font-semibold text-secondary-pure text-sm truncate">
                                               {survivor.name}
                                             </p>
-                                            <span className="rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
-                                              ☢ {survivor.origin.replace(/_/g, " ")}
+                                            <span className="inline-flex items-center gap-1 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                                              <Radiation size={10} aria-hidden="true" />
+                                              {survivor.origin.replace(/_/g, " ")}
                                             </span>
                                           </div>
                                           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
@@ -1554,10 +1551,10 @@ export function PlayerDashboard() {
                                           </div>
                                         </div>
                                       </div>
-                                      <div className="flex items-center justify-end sm:shrink-0 pt-2 sm:pt-0 border-t border-secondary-border sm:border-t-0">
+                                      <div className="flex items-center justify-end border-t border-secondary-border pt-2">
                                         <Button
                                           variant="secondary"
-                                          className="px-3.5 py-1.5 text-xs font-semibold"
+                                          className="min-h-[38px] sm:min-h-[40px] px-3.5 py-1.5 text-xs font-semibold"
                                           onClick={() => setSelectedFalloutCharacter(survivor)}
                                         >
                                           Abrir Pip-Boy
@@ -1568,17 +1565,17 @@ export function PlayerDashboard() {
                                 })
                               )
                             ) : selectedCampaign.characters.length === 0 ? (
-                              <p className="text-sm text-gray-500">
+                              <p className="col-span-full text-sm text-secondary-muted">
                                 Nenhum personagem nesta campanha.
                               </p>
                             ) : (
                               selectedCampaign.characters.map((char) => (
                                 <div
                                   key={char.id}
-                                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-secondary-border bg-dominant-deep/70 p-3.5 transition-colors hover:border-accent/40 shadow-sm"
+                                  className="flex flex-col justify-between gap-3 rounded-xl border border-secondary-border bg-dominant-deep/70 p-3.5 transition-colors hover:border-accent/40 shadow-sm"
                                 >
-                                  <div className="flex items-center gap-3.5 min-w-0">
-                                    <div className="relative h-12 w-12 shrink-0">
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <div className="relative h-11 w-11 shrink-0">
                                       {char.imageUrl ? (
                                         /* eslint-disable-next-line @next/next/no-img-element */
                                         <img
@@ -1593,7 +1590,7 @@ export function PlayerDashboard() {
                                       )}
                                     </div>
                                     <div className="min-w-0">
-                                      <p className="font-semibold text-secondary-pure text-sm sm:text-base truncate">
+                                      <p className="font-semibold text-secondary-pure text-sm truncate">
                                         {char.name}
                                       </p>
                                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
@@ -1609,14 +1606,14 @@ export function PlayerDashboard() {
                                       </div>
                                     </div>
                                   </div>
-                                  <div className="flex items-center justify-end sm:shrink-0 pt-2 sm:pt-0 border-t border-secondary-border sm:border-t-0">
+                                  <div className="flex items-center justify-end border-t border-secondary-border pt-2">
                                     <Link
                                       href={`/player/characters/${char.id}`}
                                       onClick={() => setSelectedCampaign(null)}
                                     >
                                       <Button
                                         variant="secondary"
-                                        className="px-3.5 py-1.5 text-xs font-semibold"
+                                        className="min-h-[38px] sm:min-h-[40px] px-3.5 py-1.5 text-xs font-semibold"
                                       >
                                         Abrir Ficha
                                       </Button>
@@ -1646,9 +1643,9 @@ export function PlayerDashboard() {
                                 👥 NPCs
                               </h3>
                               {campaignDetails.npcs.length === 0 ? (
-                                <p className="text-xs text-gray-500">Nenhum NPC disponível</p>
+                                <p className="text-xs text-secondary-muted">Nenhum NPC disponível</p>
                               ) : (
-                                <div className="space-y-1.5">
+                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                   {campaignDetails.npcs.map((npc) => (
                                     <div
                                       key={npc.id}
@@ -1716,11 +1713,23 @@ export function PlayerDashboard() {
                                         <div className="relative z-10 flex flex-col gap-1.5">
                                           <div className="flex items-start justify-between gap-2">
                                             <div className="min-w-0 flex-1">
-                                              <p className="text-sm font-bold text-white truncate drop-shadow-md">
+                                              <p
+                                                className={`truncate text-sm font-bold ${
+                                                  world.coverUrl
+                                                    ? "text-white drop-shadow-md"
+                                                    : "text-secondary-pure"
+                                                }`}
+                                              >
                                                 {world.name}
                                               </p>
                                               {world.description && (
-                                                <p className="text-xs text-gray-300 truncate drop-shadow">
+                                                <p
+                                                  className={`truncate text-xs ${
+                                                    world.coverUrl
+                                                      ? "text-gray-200 drop-shadow"
+                                                      : "text-secondary-muted"
+                                                  }`}
+                                                >
                                                   {world.description}
                                                 </p>
                                               )}
@@ -1892,15 +1901,16 @@ export function PlayerDashboard() {
                 role="presentation"
               >
                 <div
-                  className="w-full max-w-md rounded-xl border border-secondary-border bg-secondary-card p-5 shadow-2xl text-secondary-pure"
+                  className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-xl border border-secondary-border bg-secondary-card p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-secondary-pure shadow-2xl sm:p-5"
                   onClick={(e) => e.stopPropagation()}
                   role="dialog"
                   aria-modal="true"
                 >
-                  <div className="flex items-center justify-between mb-4">
+                  <div className="mb-4 flex items-center justify-between gap-2">
                     <h2 className="text-lg font-bold text-secondary-pure">{importTitle}</h2>
                     <button
                       type="button"
+                      aria-label="Fechar"
                       onClick={() => {
                         setImportingCampaignId(null);
                         setImportableCharacters([]);
@@ -1908,9 +1918,9 @@ export function PlayerDashboard() {
                         setImportableFalloutCharacters([]);
                         setImportSearch("");
                       }}
-                      className="rounded-lg p-1.5 text-secondary-muted hover:bg-dominant-container hover:text-secondary-pure transition-colors"
+                      className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg p-2 text-secondary-muted transition-colors hover:bg-dominant-container hover:text-secondary-pure cursor-pointer touch-manipulation"
                     >
-                      ✕
+                      <X size={18} aria-hidden="true" />
                     </button>
                   </div>
 
@@ -1925,7 +1935,7 @@ export function PlayerDashboard() {
                   {isImportingMissing ? (
                     <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
                       {filteredImportableHabitants.length === 0 ? (
-                        <p className="py-4 text-center text-sm text-gray-500">
+                        <p className="py-4 text-center text-sm text-secondary-muted">
                           Nenhum habitante encontrado
                         </p>
                       ) : (
@@ -1946,23 +1956,23 @@ export function PlayerDashboard() {
                           return (
                             <div
                               key={habitant.id}
-                              className="flex items-center justify-between rounded-lg border border-zinc-800 bg-[#121316] p-2.5 font-mono shadow-xs"
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-[#121316] p-2.5 font-mono shadow-xs"
                             >
-                              <div className="flex items-center gap-2.5 overflow-hidden">
+                              <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
                                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-800 border border-zinc-700 text-zinc-200 font-bold text-xs select-none">
                                   {initials}
                                 </div>
                                 <div className="min-w-0">
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex flex-wrap items-center gap-1.5">
                                     <p className="truncate text-xs font-semibold text-zinc-100">
                                       {habitant.name}
                                     </p>
                                     {isDisappeared ? (
-                                      <span className="rounded bg-red-950 text-red-500 border border-red-800 px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wider">
+                                      <span className="rounded bg-red-950 text-red-500 border border-red-800 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider">
                                         Desaparecido
                                       </span>
                                     ) : (
-                                      <span className="rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wider">
+                                      <span className="rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider">
                                         Ativo
                                       </span>
                                     )}
@@ -1976,7 +1986,7 @@ export function PlayerDashboard() {
                                 type="button"
                                 disabled={isLoadingImport}
                                 onClick={() => handleImportCharacter(habitant.id)}
-                                className="shrink-0 rounded-lg border border-red-900/60 bg-red-950/60 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-900/60 transition-colors disabled:opacity-50"
+                                className="min-h-[38px] sm:min-h-[40px] shrink-0 rounded-lg border border-red-900/60 bg-red-950/60 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-900/60 transition-colors disabled:opacity-50 cursor-pointer touch-manipulation"
                               >
                                 {isLoadingImport ? "…" : "Vincular"}
                               </button>
@@ -2005,19 +2015,20 @@ export function PlayerDashboard() {
                           return (
                             <div
                               key={fc.id}
-                              className="flex items-center justify-between rounded-lg border border-emerald-900/60 bg-[#0b120e] p-2.5 font-mono shadow-xs"
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-900/60 bg-[#0b120e] p-2.5 font-mono shadow-xs"
                             >
-                              <div className="flex items-center gap-2.5 overflow-hidden">
+                              <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
                                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-950 border border-emerald-700/60 text-emerald-300 font-bold text-xs select-none">
                                   {initials}
                                 </div>
                                 <div className="min-w-0">
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex flex-wrap items-center gap-1.5">
                                     <p className="truncate text-xs font-semibold text-emerald-100">
                                       {fc.name}
                                     </p>
-                                    <span className="rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wider">
-                                      ☢ {fc.origin.replace(/_/g, " ")}
+                                    <span className="inline-flex items-center gap-1 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider">
+                                      <Radiation size={10} aria-hidden="true" />
+                                      {fc.origin.replace(/_/g, " ")}
                                     </span>
                                   </div>
                                   <p className="text-[11px] text-emerald-600">
@@ -2032,7 +2043,7 @@ export function PlayerDashboard() {
                                 type="button"
                                 disabled={isLoadingImport}
                                 onClick={() => handleImportCharacter(fc.id)}
-                                className="shrink-0 rounded-lg border border-emerald-700/60 bg-emerald-950/60 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-900/60 transition-colors disabled:opacity-50"
+                                className="min-h-[38px] sm:min-h-[40px] shrink-0 rounded-lg border border-emerald-700/60 bg-emerald-950/60 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-900/60 transition-colors disabled:opacity-50 cursor-pointer touch-manipulation"
                               >
                                 {isLoadingImport ? "…" : "Vincular"}
                               </button>
@@ -2044,16 +2055,16 @@ export function PlayerDashboard() {
                   ) : (
                     <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
                       {filteredImportableCharacters.length === 0 ? (
-                        <p className="py-4 text-center text-sm text-gray-500">
+                        <p className="py-4 text-center text-sm text-secondary-muted">
                           Nenhum personagem encontrado
                         </p>
                       ) : (
                         filteredImportableCharacters.map((char) => (
                           <div
                             key={char.id}
-                            className="flex items-center justify-between rounded-lg border border-secondary-border bg-dominant-deep p-2.5"
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-secondary-border bg-dominant-deep p-2.5"
                           >
-                            <div className="flex items-center gap-2.5 overflow-hidden">
+                            <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
                               {char.imageUrl ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img
@@ -2082,7 +2093,7 @@ export function PlayerDashboard() {
                               type="button"
                               disabled={isLoadingImport}
                               onClick={() => handleImportCharacter(char.id)}
-                              className="shrink-0 rounded-lg border border-accent/40 bg-accent-glow px-3 py-1.5 text-xs font-semibold text-accent-vibrant [data-theme-mode=light]:text-accent-primary hover:bg-accent/20 transition-colors disabled:opacity-50"
+                              className="min-h-[38px] sm:min-h-[40px] shrink-0 rounded-lg border border-accent/40 bg-accent-glow px-3 py-1.5 text-xs font-semibold text-accent-vibrant [data-theme-mode=light]:text-accent-primary hover:bg-accent/20 transition-colors disabled:opacity-50 cursor-pointer touch-manipulation"
                             >
                               {isLoadingImport ? "…" : "Vincular"}
                             </button>
@@ -2123,17 +2134,18 @@ export function PlayerDashboard() {
             aria-modal="true"
             aria-label={`Pip-Boy de ${selectedFalloutCharacter.name}`}
           >
-            <div className="flex items-center justify-between border-b border-emerald-900/60 bg-[#0b120e] px-4 py-2">
-              <span className="font-mono text-xs font-bold tracking-widest text-emerald-400">
+            <div className="flex items-center justify-between gap-2 border-b border-emerald-900/60 bg-[#0b120e] px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top,0px))]">
+              <span className="truncate font-mono text-xs font-bold tracking-widest text-emerald-400">
                 ROBCO INDUSTRIES (TM) TERMLINK — PIP-BOY 3000
               </span>
               <button
                 type="button"
                 onClick={() => setSelectedFalloutCharacter(null)}
                 aria-label="Fechar Pip-Boy"
-                className="rounded-md border border-emerald-800/60 px-3 py-1 font-mono text-xs font-bold text-emerald-400 transition-colors hover:bg-emerald-900/40"
+                className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-md border border-emerald-800/60 px-3 py-1 font-mono text-xs font-bold text-emerald-400 transition-colors hover:bg-emerald-900/40 cursor-pointer touch-manipulation"
               >
-                ✕ Fechar
+                <X size={14} aria-hidden="true" />
+                Fechar
               </button>
             </div>
             <div className="flex-1 overflow-y-auto">

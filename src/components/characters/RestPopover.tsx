@@ -113,7 +113,7 @@ export function RestPopover({
         aria-label="Descansar personagem"
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        className="inline-flex items-center justify-center p-2 rounded-lg border border-gray-700/80 bg-gray-800/80 hover:bg-gray-700 text-gray-300 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-secondary-border bg-secondary-card p-2 text-secondary-pure transition-colors hover:bg-dominant-container focus:outline-none focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer touch-manipulation"
       >
         <BedIcon className="w-5 h-5" />
       </button>
@@ -138,9 +138,9 @@ export function RestPopover({
                 top: `${coords.top}px`,
                 right: `${coords.right}px`,
               }}
-              className="fixed w-72 origin-top-right rounded-lg border border-gray-700/80 bg-gray-900/95 shadow-xl backdrop-blur-sm z-50 p-2 space-y-1 focus:outline-none max-w-[calc(100vw-1rem)]"
+              className="fixed z-50 w-72 max-w-[calc(100vw-1rem)] origin-top-right space-y-1 rounded-xl border border-secondary-border bg-secondary-card/95 p-2 shadow-xl backdrop-blur-sm focus:outline-none"
             >
-              <div className="px-3 py-1.5 border-b border-gray-800 text-xs font-semibold text-gray-400 uppercase tracking-wider">
+              <div className="border-b border-secondary-border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-secondary-muted">
                 Escolha o tipo de descanso
               </div>
 
@@ -172,18 +172,20 @@ export function RestPopover({
                     type="button"
                     disabled={disabled}
                     onClick={() => handleRestSelect(restType)}
-                    className="w-full text-left px-3 py-2 rounded-md transition-colors hover:bg-purple-950/40 focus:bg-purple-950/50 focus:outline-none focus:ring-1 focus:ring-purple-500 group disabled:opacity-50"
+                    className="group w-full rounded-lg px-3 py-2 text-left transition-colors hover:bg-dominant-container focus:bg-dominant-container focus:outline-none focus:ring-1 focus:ring-accent disabled:opacity-50 cursor-pointer touch-manipulation"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium text-gray-200 group-hover:text-purple-300">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-secondary-pure group-hover:text-accent">
                         {config.label}
                       </span>
-                      <span className="text-xs px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 border border-gray-700">
+                      <span className="rounded border border-secondary-border bg-dominant-deep px-1.5 py-0.5 text-xs text-secondary-muted">
                         {config.fractionLabel}
                       </span>
                     </div>
                     <div className="mt-1 flex items-center justify-between text-xs">
-                      <span className="text-emerald-400 font-medium">{recoveryPreview}</span>
+                      <span className="font-medium text-emerald-600 [data-theme-mode=dark]:text-emerald-400">
+                        {recoveryPreview}
+                      </span>
                     </div>
                   </button>
                 );
