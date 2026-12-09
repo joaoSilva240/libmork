@@ -157,6 +157,24 @@ describe("FalloutCharacterWizard", () => {
     expect(screen.getByText("Criança do Refúgio (Vault Kid)")).toBeDefined();
   });
 
+  it("mostra a arte e cancela a prévia sem aplicar bônus da nova origem", () => {
+    render(<FalloutCharacterWizard />);
+    const mutant = screen.getByRole("radio", { name: /Super Mutante/i });
+
+    fireEvent.click(mutant);
+    const dialog = screen.getByRole("dialog", { name: "Super Mutante" });
+    expect(within(dialog).getByRole("img")).toHaveAttribute(
+      "src",
+      "/assets/ancestry-banners/super-mutante.webp",
+    );
+    expect(within(dialog).getByText("Limites de atributos")).toBeInTheDocument();
+    expect(mutant).toHaveAttribute("aria-checked", "false");
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mutant).toHaveAttribute("aria-checked", "false");
+  });
+
   it("bloqueia avanço da Identidade sem nome válido", async () => {
     render(<FalloutCharacterWizard />);
 
@@ -183,6 +201,7 @@ describe("FalloutCharacterWizard", () => {
     render(<FalloutCharacterWizard />);
 
     fireEvent.click(screen.getByRole("radio", { name: /Super Mutante/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar escolha" }));
     await fillIdentityStep();
     fireEvent.click(screen.getByRole("button", { name: /Próximo/i }));
 

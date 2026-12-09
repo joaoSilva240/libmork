@@ -7,6 +7,8 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AncestryPreviewDialog, attributeSummary } from "@/components/characters/AncestryPreviewDialog";
+import { getAncestryBannerArt, getAncestryBannerStyle } from "@/lib/content/ancestry-banner-art";
 import {
   FALLOUT_ATTRIBUTES,
   FALLOUT_ATTRIBUTE_CONFIGS,
@@ -452,6 +454,7 @@ function StepIdentity({
   onOriginChange: (origin: FalloutOrigin) => void;
 }) {
   const selected = FALLOUT_ORIGIN_CONFIGS[data.origin];
+  const [preview, setPreview] = useState<(typeof FALLOUT_ORIGIN_LIST)[number] | null>(null);
 
   return (
     <div className="space-y-4">
@@ -481,7 +484,8 @@ function StepIdentity({
                 type="button"
                 role="radio"
                 aria-checked={isSelected}
-                onClick={() => onOriginChange(origin.id)}
+                onClick={() => setPreview(origin)}
+                style={getAncestryBannerStyle("fallout", origin.id)}
                 className={`rounded-lg border p-3 text-left transition-all cursor-pointer ${
                   isSelected
                     ? "border-emerald-400 bg-emerald-500/15 shadow-[0_0_12px_rgba(16,185,129,0.2)]"
@@ -505,6 +509,53 @@ function StepIdentity({
           })}
         </div>
       </div>
+
+      {preview && (
+        <AncestryPreviewDialog
+          kind="Origem"
+          name={preview.label}
+          image={getAncestryBannerArt("fallout", preview.id)}
+          description={preview.description}
+          details={[
+            { label: "Fonte", value: preview.source },
+            { label: "Tag Skills extras", value: String(preview.bonusTags) },
+            ...(Object.keys(preview.attributeBonuses).length
+              ? [{
+                  label: "Bônus de atributos",
+                  value: attributeSummary(
+                    preview.attributeBonuses,
+                    (key) => FALLOUT_ATTRIBUTE_CONFIGS[key as FalloutAttribute].label,
+                  ),
+                }]
+              : []),
+            ...(Object.keys(preview.attributeLimits).length
+              ? [{
+                  label: "Limites de atributos",
+                  value: Object.entries(preview.attributeLimits)
+                    .map(([key, value]) => `${FALLOUT_ATTRIBUTE_CONFIGS[key as FalloutAttribute].label}: ${value}`)
+                    .join(" • "),
+                }]
+              : []),
+          ]}
+          sections={[
+            {
+              title: "Traço de origem",
+              entries: [{ name: preview.traitName, description: preview.traitDescription }],
+            },
+            {
+              title: "Kit inicial",
+              entries: preview.startingItems.map(({ name, quantity }) => ({
+                name: quantity ? `${name} ×${quantity}` : name,
+              })),
+            },
+          ]}
+          onCancel={() => setPreview(null)}
+          onConfirm={() => {
+            if (data.origin !== preview.id) onOriginChange(preview.id);
+            setPreview(null);
+          }}
+        />
+      )}
 
       {/* Traço da origem selecionada */}
       <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/30 p-3">
