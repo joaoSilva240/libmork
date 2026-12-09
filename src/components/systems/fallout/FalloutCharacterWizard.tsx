@@ -7,6 +7,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { getAncestryBannerStyle } from "@/lib/content/ancestry-banner-art";
 import {
   FALLOUT_ATTRIBUTES,
   FALLOUT_ATTRIBUTE_CONFIGS,
@@ -482,6 +483,7 @@ function StepIdentity({
                 role="radio"
                 aria-checked={isSelected}
                 onClick={() => onOriginChange(origin.id)}
+                style={getAncestryBannerStyle("fallout", origin.id)}
                 className={`rounded-lg border p-3 text-left transition-all cursor-pointer ${
                   isSelected
                     ? "border-emerald-400 bg-emerald-500/15 shadow-[0_0_12px_rgba(16,185,129,0.2)]"

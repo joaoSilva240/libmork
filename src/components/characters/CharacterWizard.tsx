@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { getAncestryBannerArt } from "@/lib/content/ancestry-banner-art";
 import { Backpack, Check, Minus, Plus, Sparkles, X, Zap } from "lucide-react";
 import {
   ATTRIBUTES,
@@ -196,8 +197,7 @@ function getSelectedRaceBackgroundStyle(race: RaceData): React.CSSProperties {
 }
 
 function getImageUrl(race: RaceData): string | null {
-  if (race.imageUrl && race.imageUrl.trim() !== "") return race.imageUrl;
-  return null;
+  return race.imageUrl?.trim() || getAncestryBannerArt("libmork", race.name) || null;
 }
 
 // Class theme colors by name
@@ -910,7 +910,7 @@ function WizardStepRace({
               <img
                 src={getImageUrl(selectedRace)!}
                 alt=""
-                className="h-full w-full object-cover"
+                className="h-full w-full object-cover object-right"
                 style={{ opacity: 0.15 }}
                 onError={(e) => {
                   (e.target as HTMLImageElement).style.display = "none";
@@ -991,8 +991,8 @@ function WizardStepRace({
                       <img
                         src={raceImage}
                         alt=""
-                        className="h-full w-full object-cover"
-                        style={{ opacity: 0.3 }}
+                        className="h-full w-full object-cover object-right"
+                        style={{ opacity: 0.4 }}
                         onError={(e) => {
                           (e.target as HTMLImageElement).style.display = "none";
                         }}

@@ -7,6 +7,7 @@
 
 import React, { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { getAncestryBannerStyle } from "@/lib/content/ancestry-banner-art";
 import { BookOpen, GraduationCap, Plus, Shield, Sparkles, Swords } from "lucide-react";
 import { PF2E_ATTRIBUTES } from "@/lib/utils/constants";
 import type { Pf2eAttribute } from "@/lib/utils/constants";
@@ -495,6 +496,7 @@ function StepAncestry({
                 aria-checked={isSelected}
                 aria-label={entry.name}
                 onClick={() => onRaceChange(entry.key)}
+                style={getAncestryBannerStyle("pf2e", entry.key)}
                 className={`rounded-lg border p-3 text-left transition-all cursor-pointer ${
                   isSelected
                     ? "border-purple-500 bg-purple-950/50 shadow-[0_0_12px_var(--accent-glow)]"
