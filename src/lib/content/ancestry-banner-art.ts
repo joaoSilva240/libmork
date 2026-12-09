@@ -61,6 +61,11 @@ const fallout: Readonly<Record<string, string>> = {
 
 const pf2e: Readonly<Record<string, string>> = {
   ...commonFantasy,
+  goblin: "goblin",
+  leshy: "leshy",
+  kobold: "kobold",
+  ratfolk: "povo-rato",
+  fetchling: "fetchling",
   catfolk: "tabaxi",
   tengu: "kenku",
   automaton: "construto",
