@@ -7,7 +7,8 @@
 
 import React, { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getAncestryBannerStyle } from "@/lib/content/ancestry-banner-art";
+import { AncestryPreviewDialog, attributeSummary } from "@/components/characters/AncestryPreviewDialog";
+import { getAncestryBannerArt, getAncestryBannerStyle } from "@/lib/content/ancestry-banner-art";
 import { BookOpen, GraduationCap, Plus, Shield, Sparkles, Swords } from "lucide-react";
 import { PF2E_ATTRIBUTES } from "@/lib/utils/constants";
 import type { Pf2eAttribute } from "@/lib/utils/constants";
@@ -454,6 +455,8 @@ function StepAncestry({
   updateData: (partial: Partial<WizardData>) => void;
   onRaceChange: (key: string) => void;
 }) {
+  const [preview, setPreview] = useState<Pf2eRaceDefinition | null>(null);
+
   return (
     <div className="space-y-5 rounded-xl border border-gray-800 bg-gray-900/60 p-5">
       <div>
@@ -495,7 +498,7 @@ function StepAncestry({
                 role="radio"
                 aria-checked={isSelected}
                 aria-label={entry.name}
-                onClick={() => onRaceChange(entry.key)}
+                onClick={() => setPreview(entry)}
                 style={getAncestryBannerStyle("pf2e", entry.key)}
                 className={`rounded-lg border p-3 text-left transition-all cursor-pointer ${
                   isSelected
@@ -533,6 +536,37 @@ function StepAncestry({
           })}
         </div>
       </div>
+
+      {preview && (
+        <AncestryPreviewDialog
+          kind="Ancestralidade"
+          name={preview.name}
+          image={getAncestryBannerArt("pf2e", preview.key)}
+          description={preview.description}
+          details={[
+            { label: "Pontos de vida", value: String(preview.hitPointsBonus) },
+            { label: "Deslocamento", value: `${preview.speed} ft` },
+            { label: "Tamanho", value: preview.size },
+            { label: "Idiomas", value: preview.languages.join(", ") },
+            {
+              label: "Atributos",
+              value: attributeSummary(
+                preview.attributeBonuses,
+                (key) => ATTRIBUTE_SHORT_LABELS[LIBMORK_TO_PF2E_ATTRIBUTE[key]] ?? key,
+              ) || "Sem ajustes fixos",
+            },
+          ]}
+          sections={[
+            { title: "Traços de ancestralidade", entries: preview.traits },
+            { title: "Heranças disponíveis", entries: preview.heritages },
+          ]}
+          onCancel={() => setPreview(null)}
+          onConfirm={() => {
+            if (data.raceKey !== preview.key) onRaceChange(preview.key);
+            setPreview(null);
+          }}
+        />
+      )}
 
       {race && (
         <div>

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Pf2eCharacterWizard } from "../Pf2eCharacterWizard";
 
@@ -35,6 +35,7 @@ function fillFirstSteps() {
     target: { value: "Valeros" },
   });
   fireEvent.click(screen.getByRole("radio", { name: "Humano" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar escolha" }));
   fireEvent.click(screen.getByRole("radio", { name: "Humano Versátil" }));
   clickNext();
 
@@ -65,6 +66,39 @@ describe("Pf2eCharacterWizard", () => {
     expect(screen.queryByRole("radio", { name: "Humano Versátil" })).not.toBeInTheDocument();
   });
 
+  it("pré-visualiza a ancestralidade sem substituir uma herança confirmada", () => {
+    render(<Pf2eCharacterWizard />);
+    const human = screen.getByRole("radio", { name: "Humano" });
+    fireEvent.click(human);
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar escolha" }));
+    const heritage = screen.getByRole("radio", { name: "Humano Versátil" });
+    fireEvent.click(heritage);
+
+    const goblin = screen.getByRole("radio", { name: "Goblin" });
+    fireEvent.click(goblin);
+    const dialog = screen.getByRole("dialog", { name: "Goblin" });
+    expect(within(dialog).getByRole("img")).toHaveAttribute(
+      "src",
+      "/assets/ancestry-banners/goblin.webp",
+    );
+    expect(within(dialog).getByText("Heranças disponíveis")).toBeInTheDocument();
+    expect(goblin).toHaveAttribute("aria-checked", "false");
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(human).toHaveAttribute("aria-checked", "true");
+    expect(heritage).toHaveAttribute("aria-checked", "true");
+
+    fireEvent.click(human);
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar escolha" }));
+    expect(heritage).toHaveAttribute("aria-checked", "true");
+
+    fireEvent.click(goblin);
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar escolha" }));
+    expect(goblin).toHaveAttribute("aria-checked", "true");
+    expect(heritage).not.toBeInTheDocument();
+  });
+
   it("avança pelos 4 passos na ordem correta", () => {
     render(<Pf2eCharacterWizard />);
     fillFirstSteps();
@@ -77,6 +111,7 @@ describe("Pf2eCharacterWizard", () => {
     render(<Pf2eCharacterWizard />);
 
     fireEvent.click(screen.getByRole("radio", { name: "Humano" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar escolha" }));
     fireEvent.click(screen.getByRole("radio", { name: "Humano Versátil" }));
     clickNext();
 

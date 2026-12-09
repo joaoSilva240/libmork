@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { AncestryPreviewDialog, attributeSummary } from "@/components/characters/AncestryPreviewDialog";
 import { getAncestryBannerArt } from "@/lib/content/ancestry-banner-art";
 import { Backpack, Check, Minus, Plus, Sparkles, X, Zap } from "lucide-react";
 import {
@@ -887,6 +888,7 @@ function WizardStepRace({
   const { data: racesResponse, isLoading } = useRacesQuery();
   const races = racesResponse?.data ?? [];
   const [search, setSearch] = useState("");
+  const [previewRace, setPreviewRace] = useState<RaceData | null>(null);
 
   const filteredRaces = useMemo(() => {
     if (!search.trim()) return races;
@@ -972,11 +974,12 @@ function WizardStepRace({
                   role="button"
                   tabIndex={0}
                   aria-pressed={isSelected}
-                  onClick={() => updateData({ raceId: isSelected ? null : race.id })}
+                  aria-haspopup="dialog"
+                  onClick={() => setPreviewRace(race)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
-                      updateData({ raceId: isSelected ? null : race.id });
+                      setPreviewRace(race);
                     }
                   }}
                   className={`relative min-h-[140px] cursor-pointer overflow-hidden rounded-xl border p-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent touch-manipulation ${
@@ -1046,6 +1049,43 @@ function WizardStepRace({
               );
             })}
           </div>
+        )}
+
+        {previewRace && (
+          <AncestryPreviewDialog
+            kind="Raça"
+            name={previewRace.name}
+            image={getImageUrl(previewRace)}
+            description={previewRace.description}
+            details={[
+              { label: "Pontos de vida", value: String(previewRace.hitPointsBonus) },
+              { label: "Deslocamento", value: `${previewRace.speed} ft` },
+              { label: "Tamanho", value: previewRace.size },
+              ...(previewRace.languages.length
+                ? [{ label: "Idiomas", value: previewRace.languages.join(", ") }]
+                : []),
+              ...(Object.keys(previewRace.attributeBonuses).length
+                ? [
+                    {
+                      label: "Atributos",
+                      value: attributeSummary(
+                        previewRace.attributeBonuses,
+                        (key) => ATTRIBUTE_LABELS[key as Attribute] ?? key,
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+            sections={[
+              { title: "Traços raciais", entries: previewRace.traits },
+              { title: "Heranças", entries: previewRace.heritages },
+            ]}
+            onCancel={() => setPreviewRace(null)}
+            onConfirm={() => {
+              updateData({ raceId: previewRace.id });
+              setPreviewRace(null);
+            }}
+          />
         )}
 
         {selectedRace && (
