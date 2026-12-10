@@ -509,4 +509,32 @@ describe("LibraryDocuments Component", () => {
       `/api/library/kavita/proxy?url=${encodeURIComponent(kavitaRemoteDoc.externalUrl)}&type=pdf`,
     );
   });
+
+  it("resolve PdfEmbedUrl e botão Baixar PDF para documentos do provedor s3", () => {
+    const s3Doc = {
+      id: "doc-s3-99",
+      externalUrl: "library/pdfs/manual-pf2e.pdf",
+      provider: "s3",
+    };
+    const { embedUrl, isDirectEmbedPossible } = resolvePdfEmbedUrl(s3Doc);
+    expect(isDirectEmbedPossible).toBe(true);
+    expect(embedUrl).toBe("/api/library/documents/doc-s3-99/file");
+
+    render(
+      <PdfViewerModal
+        isOpen={true}
+        onClose={vi.fn()}
+        title="Manual PF2e S3"
+        documentId="doc-s3-99"
+        provider="s3"
+        externalUrl="library/pdfs/manual-pf2e.pdf"
+      />,
+    );
+
+    const iframe = screen.getByTitle("Manual PF2e S3");
+    expect(iframe).toHaveAttribute("src", "/api/library/documents/doc-s3-99/file");
+
+    const downloadLink = screen.getByRole("link", { name: /Baixar PDF/i });
+    expect(downloadLink).toHaveAttribute("href", "/api/library/documents/doc-s3-99/file?download=1");
+  });
 });

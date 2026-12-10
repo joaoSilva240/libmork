@@ -33,11 +33,15 @@
     "db:apply-world-time": "node scripts/apply-world-time-migration.js",
     "db:apply-skill-tree": "node scripts/apply-skill-tree-migration.js",
     "db:apply-skill-tree-grants": "node scripts/apply-skill-tree-grants-migration.js",
-    "db:sync-class-trees": "node scripts/sync-legacy-class-skill-trees.js"
+    "db:sync-class-trees": "node scripts/sync-legacy-class-skill-trees.js",
+    "storage:migrate-to-s3": "tsx scripts/migrate-uploads-to-s3.ts",
+    "storage:mirror-catalog": "tsx scripts/mirror-existing-catalog-art.ts",
+    "storage:sync-static": "tsx scripts/sync-static-assets-to-s3.ts"
   },
   "dependencies": {
     "@3d-dice/dice-box-threejs": "0.0.12",
     "@auth/drizzle-adapter": "^1.11.3",
+    "@aws-sdk/client-s3": "^3.1188.0",
     "@tanstack/react-query": "^5.103.1",
     "@tanstack/react-query-devtools": "^5.103.1",
     "@tanstack/react-virtual": "^3.14.13",

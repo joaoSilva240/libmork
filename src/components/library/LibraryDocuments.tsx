@@ -250,6 +250,7 @@ export function LibraryDocuments({
                 className="rounded-xl border border-gray-800 bg-gray-900 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
               >
                 <option value="all">Todos Provedores</option>
+                <option value="s3">Bucket S3 / Upload</option>
                 <option value="kavita">Kavita (OPDS)</option>
                 <option value="external">Externo</option>
                 <option value="gdrive">Google Drive</option>
@@ -307,6 +308,7 @@ export function LibraryDocuments({
                 const idx = index;
                 // Provedor formatado com badge
                 const providerColors: Record<string, string> = {
+                  s3: "bg-indigo-950/80 text-indigo-300 border-indigo-800",
                   kavita: "bg-amber-950/80 text-amber-300 border-amber-800",
                   smb: "bg-emerald-950/80 text-emerald-300 border-emerald-800",
                   gdrive: "bg-blue-950/80 text-blue-300 border-blue-800",
@@ -345,7 +347,7 @@ export function LibraryDocuments({
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-md border uppercase tracking-wide ${badgeClass}`}
                         >
-                          {doc.provider}
+                          {doc.provider === "s3" ? "S3" : doc.provider}
                         </span>
                         {doc.isOfficial ? (
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-950/80 text-amber-300 border border-amber-800">
@@ -396,16 +398,18 @@ export function LibraryDocuments({
                           {(doc.externalUrl || doc.webReaderUrl) && (
                             <a
                               href={
-                                doc.provider === "smb"
-                                  ? `/api/library/documents/stream?file=${encodeURIComponent(doc.externalUrl)}`
-                                  : doc.provider === "kavita" &&
-                                      doc.externalUrl.startsWith("/api/library/kavita/proxy")
-                                    ? doc.externalUrl
+                                doc.provider === "s3"
+                                  ? `/api/library/documents/${encodeURIComponent(doc.id)}/file`
+                                  : doc.provider === "smb"
+                                    ? `/api/library/documents/stream?file=${encodeURIComponent(doc.externalUrl)}`
                                     : doc.provider === "kavita" &&
-                                        !doc.externalUrl &&
-                                        doc.webReaderUrl
-                                      ? doc.webReaderUrl
-                                      : doc.externalUrl
+                                        doc.externalUrl.startsWith("/api/library/kavita/proxy")
+                                      ? doc.externalUrl
+                                      : doc.provider === "kavita" &&
+                                          !doc.externalUrl &&
+                                          doc.webReaderUrl
+                                        ? doc.webReaderUrl
+                                        : doc.externalUrl
                               }
                               target="_blank"
                               rel="noopener noreferrer"
@@ -466,6 +470,7 @@ export function LibraryDocuments({
           isOpen={Boolean(viewingDoc)}
           onClose={() => setViewingDoc(null)}
           title={viewingDoc.title}
+          documentId={viewingDoc.id}
           url={viewingDoc.externalUrl}
           provider={viewingDoc.provider}
           externalUrl={viewingDoc.externalUrl}

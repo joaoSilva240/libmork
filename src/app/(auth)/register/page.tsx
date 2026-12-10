@@ -4,12 +4,13 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Input, Button, Form } from "@/components/ui";
+import { getStaticAssetUrl } from "@/lib/storage/static-assets";
 
 const BUTTON_IMAGES = [
-  "/Buttons/Button 1.png",
-  "/Buttons/Button 2.png",
-  "/Buttons/Button 3.png",
-  "/Buttons/Button 4.png",
+  getStaticAssetUrl("/Buttons/Button 1.png"),
+  getStaticAssetUrl("/Buttons/Button 2.png"),
+  getStaticAssetUrl("/Buttons/Button 3.png"),
+  getStaticAssetUrl("/Buttons/Button 4.png"),
 ];
 
 const ERROR_MESSAGES: Record<string, string> = {

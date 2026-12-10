@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { getStaticAssetUrl } from "@/lib/storage/static-assets";
 
 export default function HomePage() {
   const [hovered, setHovered] = useState<"player" | "master" | null>(null);
@@ -28,7 +29,7 @@ export default function HomePage() {
         {/* Imagem de Fundo com zoom suave ao hover, desfoque e escurecimento quando o outro lado estiver em hover */}
         <div className="absolute inset-0 z-0">
           <Image
-            src="/Wallpapers/Jogadores.jpg"
+            src={getStaticAssetUrl("/Wallpapers/Jogadores.jpg")}
             alt="Frente do Jogador"
             fill
             priority
@@ -73,7 +74,7 @@ export default function HomePage() {
         {/* Imagem de Fundo com zoom suave ao hover, desfoque e escurecimento quando o outro lado estiver em hover */}
         <div className="absolute inset-0 z-0">
           <Image
-            src="/Wallpapers/Master.jpg"
+            src={getStaticAssetUrl("/Wallpapers/Master.jpg")}
             alt="Escudo do Mestre"
             fill
             priority

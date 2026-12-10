@@ -11,6 +11,7 @@ import { npcs, npcCampaigns, campaigns, npcPins, attacks } from "@/lib/db/schema
 import { requireAuth } from "@/lib/auth/session";
 import { canManageNpc } from "@/lib/auth/campaign-access";
 import { updateNpcSchema } from "@/lib/validators/npc";
+import { deleteStoredFileByUrl } from "@/lib/utils/uploads";
 import { eq, inArray } from "drizzle-orm";
 import { logger } from "@/lib/logger";
 
@@ -178,7 +179,14 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    await db.delete(npcs).where(eq(npcs.id, id));
+    const [deleted] = await db
+      .delete(npcs)
+      .where(eq(npcs.id, id))
+      .returning({ id: npcs.id, imageUrl: npcs.imageUrl });
+
+    if (deleted?.imageUrl) {
+      await deleteStoredFileByUrl(deleted.imageUrl);
+    }
 
     return NextResponse.json({
       success: true,

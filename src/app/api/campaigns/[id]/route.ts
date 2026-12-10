@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { campaigns, campaignAssets } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
 import { updateCampaignSchema } from "@/lib/validators/campaign";
+import { deleteStoredFileByUrl } from "@/lib/utils/uploads";
 import { eq, and } from "drizzle-orm";
 import { logger } from "@/lib/logger";
 
@@ -115,6 +116,22 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       .where(eq(campaigns.id, id))
       .returning();
 
+    if (
+      validation.data.coverImageUrl !== undefined &&
+      existingCampaign.coverImageUrl &&
+      existingCampaign.coverImageUrl !== updatedCampaign?.coverImageUrl
+    ) {
+      await deleteStoredFileByUrl(existingCampaign.coverImageUrl);
+    }
+
+    if (
+      validation.data.worldMapUrl !== undefined &&
+      existingCampaign.worldMapUrl &&
+      existingCampaign.worldMapUrl !== updatedCampaign?.worldMapUrl
+    ) {
+      await deleteStoredFileByUrl(existingCampaign.worldMapUrl);
+    }
+
     return NextResponse.json({
       success: true,
       data: updatedCampaign,
@@ -156,6 +173,13 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
     }
 
     await db.delete(campaigns).where(eq(campaigns.id, id));
+
+    if (existingCampaign.coverImageUrl) {
+      await deleteStoredFileByUrl(existingCampaign.coverImageUrl);
+    }
+    if (existingCampaign.worldMapUrl) {
+      await deleteStoredFileByUrl(existingCampaign.worldMapUrl);
+    }
 
     return NextResponse.json({
       success: true,

@@ -1,11 +1,50 @@
 "use client";
 
-import { useState } from "react";
-import { AlertTriangle, Image as ImageIcon, Moon, Settings, Sun, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  Archive,
+  CheckCircle2,
+  Download,
+  HardDrive,
+  Image as ImageIcon,
+  Link2,
+  Loader2,
+  Moon,
+  Plus,
+  Settings,
+  Sun,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import type { Campaign } from "@/types";
 import { themes, type ThemeName } from "@/lib/theme";
 import { MasterAssetsPanel } from "./MasterAssetsPanel";
 import { useSocket } from "@/context/SocketContext";
+
+type CampaignBackupItem = {
+  filename: string;
+  key: string;
+  size: number;
+  lastModified: string | null;
+};
+
+function formatBackupSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function formatBackupDate(iso: string | null): string {
+  if (!iso) return "Data indisponível";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(date);
+}
 
 type CampaignSettingsModalProps = {
   campaign: Campaign;
@@ -28,6 +67,8 @@ export function CampaignSettingsModal({
   const [description, setDescription] = useState(campaign.description || "");
   const [theme, setTheme] = useState<string>(campaign.theme || "default-dark");
   const [coverImageUrl, setCoverImageUrl] = useState(campaign.coverImageUrl || "");
+  const [coverMode, setCoverMode] = useState<"url" | "upload">("url");
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
   const [pvpEnabled, setPvpEnabled] = useState(campaign.pvpEnabled);
   const [difficultyModifier, setDifficultyModifier] = useState<number>(
     campaign.difficultyModifierShadowPoints || 0,
@@ -38,11 +79,130 @@ export function CampaignSettingsModal({
   const [dice3dMasterEnabled, setDice3dMasterEnabled] = useState(
     campaign.dice3dMasterEnabled ?? true,
   );
-  const [activeTab, setActiveTab] = useState<"geral" | "assets">("geral");
+  const [activeTab, setActiveTab] = useState<"geral" | "assets" | "backups">("geral");
 
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  // Estado da aba Backups
+  const [backups, setBackups] = useState<CampaignBackupItem[]>([]);
+  const [backupDriver, setBackupDriver] = useState<"local" | "s3">("local");
+  const [isLoadingBackups, setIsLoadingBackups] = useState(false);
+  const [isCreatingBackup, setIsCreatingBackup] = useState(false);
+  const [deletingBackupName, setDeletingBackupName] = useState<string | null>(null);
+  const [backupError, setBackupError] = useState<string | null>(null);
+  const [backupSuccess, setBackupSuccess] = useState<string | null>(null);
+
+  const loadBackups = useCallback(async () => {
+    setIsLoadingBackups(true);
+    setBackupError(null);
+    try {
+      const response = await fetch(`/api/campaigns/${campaign.id}/backups`, {
+        credentials: "include",
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        setBackupError(data.error || "Não foi possível carregar os backups");
+        return;
+      }
+      setBackups(Array.isArray(data.data) ? data.data : []);
+      if (data.driver === "s3" || data.driver === "local") {
+        setBackupDriver(data.driver);
+      }
+    } catch {
+      setBackupError("Erro de conexão ao listar backups");
+    } finally {
+      setIsLoadingBackups(false);
+    }
+  }, [campaign.id]);
+
+  useEffect(() => {
+    if (activeTab === "backups") {
+      void loadBackups();
+    }
+  }, [activeTab, loadBackups]);
+
+  const handleCreateBackup = async () => {
+    setIsCreatingBackup(true);
+    setBackupError(null);
+    setBackupSuccess(null);
+    try {
+      const response = await fetch(`/api/campaigns/${campaign.id}/backups`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        setBackupError(data.error || "Não foi possível gerar o backup");
+        return;
+      }
+      setBackupSuccess(`Snapshot "${data.data?.filename}" criado com sucesso.`);
+      await loadBackups();
+    } catch {
+      setBackupError("Erro de conexão ao gerar backup");
+    } finally {
+      setIsCreatingBackup(false);
+    }
+  };
+
+  const handleDeleteBackup = async (filename: string) => {
+    if (!window.confirm(`Deseja realmente excluir o backup "${filename}"?`)) {
+      return;
+    }
+    setDeletingBackupName(filename);
+    setBackupError(null);
+    setBackupSuccess(null);
+    try {
+      const response = await fetch(
+        `/api/campaigns/${campaign.id}/backups/${encodeURIComponent(filename)}`,
+        {
+          method: "DELETE",
+          credentials: "include",
+        },
+      );
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        setBackupError(data.error || "Não foi possível excluir o backup");
+        return;
+      }
+      setBackups((prev) => prev.filter((item) => item.filename !== filename));
+      setBackupSuccess(`Backup "${filename}" removido.`);
+    } catch {
+      setBackupError("Erro de conexão ao excluir backup");
+    } finally {
+      setDeletingBackupName(null);
+    }
+  };
+
+  const handleCoverUpload = async (file: File | null) => {
+    if (!file) return;
+    setError(null);
+    setIsUploadingCover(true);
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+      formData.append("type", "cover");
+
+      const response = await fetch("/api/campaigns/upload", {
+        method: "POST",
+        credentials: "include",
+        body: formData,
+      });
+
+      const data = await response.json();
+      if (!response.ok || !data.success || !data.data?.url) {
+        setError(data.error || "Erro ao enviar imagem de capa da campanha");
+        return;
+      }
+
+      setCoverImageUrl(data.data.url);
+    } catch {
+      setError("Erro de conexão ao enviar imagem de capa");
+    } finally {
+      setIsUploadingCover(false);
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -151,6 +311,18 @@ export function CampaignSettingsModal({
             <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Assets & Handouts</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("backups")}
+            className={`py-2.5 text-xs font-bold border-b-2 transition flex items-center gap-1.5 cursor-pointer ${
+              activeTab === "backups"
+                ? "border-accent text-accent-vibrant"
+                : "border-transparent text-secondary-muted hover:text-secondary-pure"
+            }`}
+          >
+            <Archive className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Backups</span>
+          </button>
         </div>
 
         {activeTab === "assets" ? (
@@ -160,6 +332,117 @@ export function CampaignSettingsModal({
               initialActiveAssetId={campaign.activeAssetId}
               isCompact={false}
             />
+          </div>
+        ) : activeTab === "backups" ? (
+          <div className="flex-1 overflow-y-auto p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-secondary-border bg-dominant-deep p-4">
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-bold text-secondary-pure">
+                    Snapshots Exportáveis da Campanha
+                  </h3>
+                  <span className="inline-flex items-center gap-1 rounded-md border border-secondary-border bg-secondary-card px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-hover">
+                    <HardDrive className="h-3 w-3" aria-hidden="true" />
+                    <span>{backupDriver === "s3" ? "S3" : "Local"}</span>
+                  </span>
+                </div>
+                <p className="text-xs text-secondary-muted">
+                  Exporta mundos, pins, estabelecimentos, NPCs, assets, documentos e fichas
+                  vinculadas em JSON canônico privado.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCreateBackup}
+                disabled={isCreatingBackup}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-bold text-white shadow transition hover:bg-accent-vibrant disabled:opacity-50 cursor-pointer"
+              >
+                {isCreatingBackup ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    <span>Gerando Snapshot...</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Criar Backup Agora</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {backupError && (
+              <div className="rounded-lg border border-red-800/80 bg-red-950/40 p-3 text-xs text-red-300">
+                {backupError}
+              </div>
+            )}
+
+            {backupSuccess && (
+              <div className="flex items-center gap-2 rounded-lg border border-emerald-700/60 bg-emerald-950/30 p-3 text-xs text-emerald-200">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                <span>{backupSuccess}</span>
+              </div>
+            )}
+
+            {isLoadingBackups ? (
+              <div className="flex items-center justify-center gap-2 py-10 text-xs text-secondary-muted">
+                <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
+                <span>Carregando snapshots salvos...</span>
+              </div>
+            ) : backups.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-secondary-border bg-dominant-deep/40 p-8 text-center">
+                <Archive className="mb-2 h-8 w-8 text-secondary-muted" aria-hidden="true" />
+                <p className="text-sm font-semibold text-secondary-pure">
+                  Nenhum backup salvo ainda
+                </p>
+                <p className="mt-1 max-w-sm text-xs text-secondary-muted">
+                  Clique em &ldquo;Criar Backup Agora&rdquo; para gerar um snapshot JSON seguro desta
+                  campanha.
+                </p>
+              </div>
+            ) : (
+              <ul className="space-y-2">
+                {backups.map((backup) => (
+                  <li
+                    key={backup.filename}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-secondary-border bg-dominant-deep px-3.5 py-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-mono text-xs font-semibold text-secondary-pure">
+                        {backup.filename}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-secondary-muted">
+                        {formatBackupDate(backup.lastModified)} · {formatBackupSize(backup.size)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <a
+                        href={`/api/campaigns/${campaign.id}/backups/${encodeURIComponent(backup.filename)}`}
+                        download={backup.filename}
+                        className="inline-flex items-center gap-1 rounded-lg border border-secondary-border bg-secondary-card px-2.5 py-1.5 text-xs font-semibold text-secondary-pure transition hover:bg-dominant-container"
+                      >
+                        <Download className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                        <span>Baixar JSON</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteBackup(backup.filename)}
+                        disabled={deletingBackupName === backup.filename}
+                        aria-label={`Excluir ${backup.filename}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-900/60 bg-red-950/30 px-2.5 py-1.5 text-xs font-semibold text-red-300 transition hover:bg-red-900/50 disabled:opacity-50 cursor-pointer"
+                      >
+                        {deletingBackupName === backup.filename ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        <span>Excluir</span>
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         ) : (
           /* Corpo do formulário com scroll */
@@ -267,18 +550,93 @@ export function CampaignSettingsModal({
               </div>
             </div>
 
-            {/* URL da Imagem de Capa */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold uppercase tracking-wider text-accent-hover">
-                URL da Imagem de Capa (Opcional)
-              </label>
-              <input
-                type="text"
-                value={coverImageUrl}
-                onChange={(e) => setCoverImageUrl(e.target.value)}
-                placeholder="https://exemplo.com/capa.jpg ou /images/..."
-                className="w-full rounded-lg border border-secondary-border bg-dominant-deep px-3 py-2 text-xs text-secondary-pure font-mono outline-none focus:ring-2 focus:ring-accent"
-              />
+            {/* Imagem de Capa (Upload ou URL) */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-accent-hover">
+                  Imagem de Capa (Opcional)
+                </label>
+                <div className="inline-flex rounded-lg border border-secondary-border bg-dominant-deep p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setCoverMode("url")}
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium transition-colors cursor-pointer ${
+                      coverMode === "url"
+                        ? "bg-accent text-white"
+                        : "text-secondary-muted hover:text-secondary-pure"
+                    }`}
+                  >
+                    <Link2 className="h-3 w-3" aria-hidden="true" />
+                    <span>URL</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCoverMode("upload")}
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium transition-colors cursor-pointer ${
+                      coverMode === "upload"
+                        ? "bg-accent text-white"
+                        : "text-secondary-muted hover:text-secondary-pure"
+                    }`}
+                  >
+                    <Upload className="h-3 w-3" aria-hidden="true" />
+                    <span>Upload</span>
+                  </button>
+                </div>
+              </div>
+
+              {coverImageUrl && (
+                <div className="relative overflow-hidden rounded-lg border border-secondary-border bg-dominant-deep">
+                  <img
+                    src={coverImageUrl}
+                    alt="Prévia da capa da campanha"
+                    className="h-28 w-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCoverImageUrl("")}
+                    aria-label="Remover imagem de capa"
+                    className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-lg bg-black/70 px-2 py-1 text-[11px] font-semibold text-white hover:bg-red-600/90 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="h-3 w-3" aria-hidden="true" />
+                    <span>Remover</span>
+                  </button>
+                </div>
+              )}
+
+              {coverMode === "upload" ? (
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-secondary-border bg-dominant-deep p-3">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-secondary-border bg-secondary-card px-3 py-1.5 text-xs font-semibold text-secondary-pure hover:bg-dominant-container transition-colors">
+                    {isUploadingCover ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" aria-hidden="true" />
+                        <span>Enviando capa...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                        <span>{coverImageUrl ? "Trocar imagem de capa" : "Selecionar imagem de capa"}</span>
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={isUploadingCover}
+                      className="sr-only"
+                      data-testid="campaign-cover-upload-input"
+                      onChange={(e) => handleCoverUpload(e.target.files?.[0] ?? null)}
+                    />
+                  </label>
+                  <span className="text-[11px] text-secondary-muted">JPG, PNG ou WEBP</span>
+                </div>
+              ) : (
+                <input
+                  type="text"
+                  value={coverImageUrl}
+                  onChange={(e) => setCoverImageUrl(e.target.value)}
+                  placeholder="https://exemplo.com/capa.jpg ou /api/uploads/..."
+                  className="w-full rounded-lg border border-secondary-border bg-dominant-deep px-3 py-2 text-xs text-secondary-pure font-mono outline-none focus:ring-2 focus:ring-accent"
+                />
+              )}
             </div>
 
             {/* Regras e Parâmetros da Mesa */}
@@ -422,7 +780,7 @@ export function CampaignSettingsModal({
               </button>
               <button
                 type="submit"
-                disabled={isSaving || isDeleting}
+                disabled={isSaving || isDeleting || isUploadingCover}
                 className="rounded-lg bg-accent px-4 py-2 text-xs font-bold text-white hover:bg-accent-vibrant transition shadow disabled:opacity-50"
               >
                 {isSaving ? "Salvando..." : "Salvar Alterações"}

@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { characters } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
-import { saveImage } from "@/lib/utils/uploads";
+import { deleteStoredFileByUrl, saveImage } from "@/lib/utils/uploads";
 import { eq, and } from "drizzle-orm";
 import { logger } from "@/lib/logger";
 
@@ -62,6 +62,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     }
 
     const imageUrl = `/api/uploads/characters/${filename}`;
+    const oldUrl = target === "banner" ? character.bannerUrl : character.imageUrl;
 
     const [updatedCharacter] = await db
       .update(characters)
@@ -71,6 +72,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       })
       .where(eq(characters.id, id))
       .returning();
+
+    if (oldUrl && oldUrl !== imageUrl) {
+      await deleteStoredFileByUrl(oldUrl);
+    }
 
     return NextResponse.json({
       success: true,

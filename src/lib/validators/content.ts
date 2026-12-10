@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { ATTRIBUTES } from "@/lib/utils/constants";
 import { NPC_DAMAGE_TYPES } from "@/lib/engine/npc-attack";
+import { mediaUrlSchema } from "./media-url";
 
 /**
  * Sistema de regras ao qual o conteúdo pertence.
@@ -55,9 +56,7 @@ export const spellSchema = z.object({
   duration: z.string().max(100).optional().nullable(),
   extraEffect: z.string().max(5000).optional().nullable(),
   actionCostOverride: z.number().int().min(0).max(3).optional().nullable(),
-  imageUrl: z
-    .url()
-    .refine((value) => /^https?:\/\//i.test(value), "URL deve usar HTTP ou HTTPS")
+  imageUrl: mediaUrlSchema({ message: "URL deve usar HTTP, HTTPS ou /api/uploads/..." })
     .optional()
     .nullable(),
   range: z.string().max(250).optional().nullable(),
@@ -79,7 +78,9 @@ export const itemSchema = z.object({
   description: z.string().max(5000).optional().nullable(),
   qualityDescription: z.string().max(5000).optional().nullable(),
   counterpointDescription: z.string().max(5000).optional().nullable(),
-  imageUrl: z.url().optional().nullable(),
+  imageUrl: mediaUrlSchema({ message: "URL deve usar HTTP, HTTPS ou /api/uploads/..." })
+    .optional()
+    .nullable(),
   sourceData: z.record(z.string(), z.unknown()).optional().nullable(),
   translation: z.any().optional().nullable(),
   ruleSystem: ruleSystemSchema.default("generic"),
@@ -107,9 +108,7 @@ export const updateSpellSchema = z.object({
   duration: z.string().max(100).optional().nullable(),
   extraEffect: z.string().max(5000).optional().nullable(),
   actionCostOverride: z.number().int().min(0).max(3).optional().nullable(),
-  imageUrl: z
-    .url()
-    .refine((value) => /^https?:\/\//i.test(value), "URL deve usar HTTP ou HTTPS")
+  imageUrl: mediaUrlSchema({ message: "URL deve usar HTTP, HTTPS ou /api/uploads/..." })
     .optional()
     .nullable(),
   range: z.string().max(250).optional().nullable(),

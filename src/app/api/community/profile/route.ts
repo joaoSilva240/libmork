@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
+import { mediaUrlSchema } from "@/lib/validators/media-url";
 
 const updateProfileSchema = z.object({
   masterName: z
@@ -13,11 +14,10 @@ const updateProfileSchema = z.object({
     .optional()
     .nullable(),
   masterAvatar: z
-    .string()
-    .trim()
-    .max(500, "URL do avatar deve ter no máximo 500 caracteres")
-    .url("URL do avatar inválida")
-    .or(z.literal(""))
+    .union([
+      mediaUrlSchema({ maxLength: 500, message: "URL do avatar inválida" }),
+      z.literal(""),
+    ])
     .optional()
     .nullable(),
   masterBio: z
@@ -27,11 +27,10 @@ const updateProfileSchema = z.object({
     .optional()
     .nullable(),
   masterBannerUrl: z
-    .string()
-    .trim()
-    .max(500, "URL do banner deve ter no máximo 500 caracteres")
-    .url("URL do banner inválida")
-    .or(z.literal(""))
+    .union([
+      mediaUrlSchema({ maxLength: 500, message: "URL do banner inválida" }),
+      z.literal(""),
+    ])
     .optional()
     .nullable(),
 });

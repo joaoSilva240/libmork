@@ -11,6 +11,7 @@ import { campaigns, campaignAssets } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
 import { getCampaignAsMaster } from "@/lib/auth/campaign-access";
 import { updateCampaignAssetSchema } from "@/lib/validators/campaign-asset";
+import { deleteStoredFileByUrl } from "@/lib/utils/uploads";
 import { eq, and } from "drizzle-orm";
 import { logger } from "@/lib/logger";
 
@@ -121,10 +122,14 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
     const deleted = await db
       .delete(campaignAssets)
       .where(and(eq(campaignAssets.id, assetId), eq(campaignAssets.campaignId, campaignId)))
-      .returning({ id: campaignAssets.id });
+      .returning({ id: campaignAssets.id, imageUrl: campaignAssets.imageUrl });
 
     if (deleted.length === 0) {
       return NextResponse.json({ success: false, error: "Asset não encontrado" }, { status: 404 });
+    }
+
+    if (deleted[0]?.imageUrl) {
+      await deleteStoredFileByUrl(deleted[0].imageUrl);
     }
 
     return NextResponse.json({

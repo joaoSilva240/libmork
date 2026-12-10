@@ -1,57 +1,111 @@
 // =============================================================================
-// Libmork — API Route: Servir Arquivos de Upload (D-33)
+// Libmork — API Route: Servir Arquivos de Upload (D-33, StorageProvider)
 // =============================================================================
-// Serve imagens do volume local. Sem autenticação (usado por fichas públicas).
+// Serve imagens públicas via StorageProvider (local ou Hugging Face S3).
+// Prefixos privados (library/pdfs/, backups/, .multipart/) retornam 403.
 // =============================================================================
 
 import { NextRequest, NextResponse } from "next/server";
-import { readFile } from "fs/promises";
-import path from "path";
-import { getUploadsDir } from "@/lib/utils/uploads";
+import { getStorageProvider, normalizeStorageKey } from "@/lib/storage";
+import { isPrivateStorageKey } from "@/lib/utils/uploads";
 
 type RouteContext = { params: Promise<{ path: string[] }> };
 
-const MIME_BY_EXT: Record<string, string> = {
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".png": "image/png",
-  ".webp": "image/webp",
-};
-
 /**
  * GET /api/uploads/[...path]
- * Serve o arquivo do diretório de uploads.
+ * Serve arquivos públicos do storage configurado com suporte a Range requests.
  */
 export async function GET(request: NextRequest, { params }: RouteContext) {
   try {
     const { path: segments } = await params;
 
-    // Sanitiza cada segmento para prevenir path traversal
-    const safeSegments = segments.map((segment) => path.basename(segment));
-
-    if (safeSegments.length === 0) {
+    if (!Array.isArray(segments) || segments.length === 0) {
       return NextResponse.json(
         { success: false, error: "Arquivo não especificado" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    const filePath = path.join(getUploadsDir(), ...safeSegments);
-    const data = await readFile(filePath);
+    const decodedSegments: string[] = [];
+    for (const rawSegment of segments) {
+      let decoded: string;
+      try {
+        decoded = decodeURIComponent(rawSegment);
+      } catch {
+        return NextResponse.json(
+          { success: false, error: "Caminho de arquivo inválido" },
+          { status: 400 },
+        );
+      }
 
-    const ext = path.extname(filePath).toLowerCase();
-    const contentType = MIME_BY_EXT[ext] || "application/octet-stream";
+      if (
+        !decoded ||
+        decoded === "." ||
+        decoded === ".." ||
+        decoded.includes("/") ||
+        decoded.includes("\\") ||
+        decoded.includes("\0")
+      ) {
+        return NextResponse.json(
+          { success: false, error: "Caminho de arquivo inválido" },
+          { status: 400 },
+        );
+      }
+      decodedSegments.push(decoded);
+    }
 
-    return new NextResponse(data, {
-      headers: {
-        "Content-Type": contentType,
-        "Cache-Control": "public, max-age=31536000, immutable",
-      },
+    let key: string;
+    try {
+      key = normalizeStorageKey(decodedSegments.join("/"));
+    } catch {
+      return NextResponse.json(
+        { success: false, error: "Caminho de arquivo inválido" },
+        { status: 400 },
+      );
+    }
+
+    // Bloqueio estrito de áreas privadas (PDFs autenticados, backups e temporários)
+    if (isPrivateStorageKey(key)) {
+      return NextResponse.json(
+        { success: false, error: "Acesso negado ao recurso solicitado" },
+        { status: 403 },
+      );
+    }
+
+    const range = request.headers.get("range");
+    const result = await getStorageProvider().getObject(key, { range });
+
+    if (!result) {
+      return NextResponse.json(
+        { success: false, error: "Imagem não encontrada" },
+        { status: 404 },
+      );
+    }
+
+    const headers: Record<string, string> = {
+      "Content-Type": result.contentType,
+      "Accept-Ranges": "bytes",
+      "Cache-Control": "public, max-age=31536000, immutable",
+    };
+
+    if (Number.isFinite(result.contentLength) && result.contentLength >= 0) {
+      headers["Content-Length"] = String(result.contentLength);
+    }
+    if (result.contentRange) {
+      headers["Content-Range"] = result.contentRange;
+    }
+    if (result.etag) {
+      headers["ETag"] = result.etag;
+    }
+
+    return new NextResponse(result.body, {
+      status: result.statusCode,
+      headers,
     });
   } catch {
     return NextResponse.json(
       { success: false, error: "Imagem não encontrada" },
-      { status: 404 }
+      { status: 404 },
     );
   }
 }
