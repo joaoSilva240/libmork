@@ -5,6 +5,9 @@
   "author": "João Silva <joao.silvaoliver240@gmail.com>",
   "private": true,
   "main": "dist-electron/main.js",
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "scripts": {
     "dev": "node server.js",
     "build": "next build",
