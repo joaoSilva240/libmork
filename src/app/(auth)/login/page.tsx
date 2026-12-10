@@ -7,13 +7,14 @@ import { QRCodeSVG } from "qrcode.react";
 import { Input, Button, Form, Spinner } from "@/components/ui";
 import { LmEmblem } from "@/components/brand/LmEmblem";
 import { getSafeRedirect } from "@/lib/auth/redirect";
+import { getStaticAssetUrl } from "@/lib/storage/static-assets";
 import { useSocket } from "@/context/SocketContext";
 
 const BUTTON_IMAGES = [
-  "/Buttons/Button 1.png",
-  "/Buttons/Button 2.png",
-  "/Buttons/Button 3.png",
-  "/Buttons/Button 4.png",
+  getStaticAssetUrl("/Buttons/Button 1.png"),
+  getStaticAssetUrl("/Buttons/Button 2.png"),
+  getStaticAssetUrl("/Buttons/Button 3.png"),
+  getStaticAssetUrl("/Buttons/Button 4.png"),
 ];
 
 function LoginForm() {
@@ -353,7 +354,7 @@ function LoginForm() {
       {/* Lado Direito - Wallpaper (50% em desktop) */}
       <div className="hidden lg:block lg:w-1/2 relative bg-dominant-pure">
         <img
-          src="/wallpaperflare-cropped.jpg"
+          src={getStaticAssetUrl("/wallpaperflare-cropped.jpg")}
           alt="Libmork Wallpaper"
           className="absolute inset-0 w-full h-full object-cover opacity-80"
         />

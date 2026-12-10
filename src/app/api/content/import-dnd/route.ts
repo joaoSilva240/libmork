@@ -9,6 +9,7 @@ import { requireAuth } from "@/lib/auth/session";
 import { eq, isNull } from "drizzle-orm";
 import { fetchPf2eSpellIconFiles, resolvePf2eSpellIcon } from "@/lib/content/pf2e-spell-icons";
 import { fetchSf2eItems } from "@/lib/content/sf2e-items";
+import { mirrorExternalImage } from "@/lib/storage/mirror";
 import { logger } from "@/lib/logger";
 
 const DND_ABILITY_MAP: Record<string, "forca" | "destreza" | "vigor" | "inteligencia" | "empatia"> =
@@ -505,10 +506,13 @@ export async function POST(request: NextRequest) {
 
         for (const spell of uniqueSpells) {
           const name = spell.name as string;
-          const imageUrl = resolvePf2eSpellIcon(name, iconFiles);
+          const rawImageUrl = resolvePf2eSpellIcon(name, iconFiles);
           const existing = existingSpells.find(
             (item) => normalizeSpellName(item.name) === normalizeSpellName(name),
           );
+          const imageUrl = existing?.imageUrl
+            ? existing.imageUrl
+            : await mirrorExternalImage(rawImageUrl, "spells");
 
           const rawLevel = typeof spell.level === "number" ? spell.level : 1;
           const circle = Math.max(1, Math.min(9, Math.trunc(rawLevel)));
@@ -622,10 +626,11 @@ export async function POST(request: NextRequest) {
           .from(items)
           .where(eq(items.sourceKey, item.sourceKey))
           .then((rows) => rows[0]);
+        const mirroredItemImageUrl = await mirrorExternalImage(item.imageUrl, "items");
         const values = {
           name: item.name,
           description: item.description,
-          imageUrl: item.imageUrl,
+          imageUrl: mirroredItemImageUrl,
           sourceData: item.sourceData,
           campaignId: null as string | null,
         };

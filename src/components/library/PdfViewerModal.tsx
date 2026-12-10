@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { AlertTriangle, BookOpen, Download, ExternalLink, FileText, X } from "lucide-react";
 import { Button } from "@/components/ui";
 
 interface PdfViewerModalProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
+  documentId?: string | null;
   url?: string;
   provider: string;
   externalUrl?: string;
@@ -17,12 +19,15 @@ interface PdfViewerModalProps {
 
 /**
  * Converte a URL do documento para o link apropriado de visualização em iframe:
+ * - Se provider === "s3": /api/library/documents/{id}/file (streaming autenticado com Range 206)
  * - Se provider === "smb": /api/library/documents/stream?file={encodeURIComponent(externalUrl)}
  * - Se provider === "gdrive" ou url do Google Drive: converte para /preview se necessário
  * - Se provider === "kavita": SEMPRE aponta para /api/library/kavita/proxy?url=...&type=pdf APENAS quando há pdfProxyUrl/acquisitionUrl real
  * - Se for URL já pronta ou externa: usa a URL indicada
  */
 export function resolvePdfEmbedUrl(doc: {
+  id?: string | null;
+  documentId?: string | null;
   externalUrl?: string | null;
   url?: string | null;
   provider?: string | null;
@@ -31,6 +36,26 @@ export function resolvePdfEmbedUrl(doc: {
   webReaderUrl?: string | null;
 }): { embedUrl: string | null; isDirectEmbedPossible: boolean } {
   const provider = (doc.provider || "").toLowerCase();
+
+  // Provedor S3 / Storage interno: rota autenticada de streaming por ID
+  if (provider === "s3") {
+    const rawDirect = [doc.externalUrl, doc.url].find(
+      (c) => typeof c === "string" && c.trim().startsWith("/api/library/documents/"),
+    );
+    if (rawDirect) {
+      return { embedUrl: rawDirect.trim(), isDirectEmbedPossible: true };
+    }
+
+    const docId = (doc.id || doc.documentId || "").trim();
+    if (docId) {
+      return {
+        embedUrl: `/api/library/documents/${encodeURIComponent(docId)}/file`,
+        isDirectEmbedPossible: true,
+      };
+    }
+
+    return { embedUrl: null, isDirectEmbedPossible: false };
+  }
 
   // Candidatos em ordem de prioridade para embed de PDF direto
   // IMPORTANTE: webReaderUrl NUNCA deve ser embutido como embedUrl de PDF para evitar tela quebrada do leitor web
@@ -129,6 +154,7 @@ export function PdfViewerModal({
   isOpen,
   onClose,
   title,
+  documentId,
   url,
   provider,
   externalUrl,
@@ -149,6 +175,7 @@ export function PdfViewerModal({
   if (!isOpen) return null;
 
   const { embedUrl } = resolvePdfEmbedUrl({
+    documentId,
     externalUrl: url || externalUrl,
     url,
     provider,
@@ -175,7 +202,9 @@ export function PdfViewerModal({
   }
 
   let originalLink: string | null = null;
-  if (rawTarget) {
+  if (provider === "s3" && embedUrl) {
+    originalLink = embedUrl;
+  } else if (rawTarget) {
     if (provider === "smb") {
       originalLink = `/api/library/documents/stream?file=${encodeURIComponent(rawTarget)}`;
     } else if (provider === "kavita") {
@@ -185,6 +214,7 @@ export function PdfViewerModal({
     }
   }
 
+  const downloadLink = provider === "s3" && embedUrl ? `${embedUrl}?download=1` : null;
   const kavitaWebLink = webReaderUrl || (url && url.includes("incognitoMode=") ? url : null);
 
   return (
@@ -196,27 +226,40 @@ export function PdfViewerModal({
       onClick={onClose}
     >
       <div
-        className="relative flex flex-col w-full h-[94vh] max-w-6xl rounded-2xl border border-purple-900/60 bg-gray-950 shadow-2xl overflow-hidden"
+        className="relative flex flex-col w-full h-[94dvh] max-w-6xl rounded-2xl border border-secondary-border bg-secondary-card shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header do Modal */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800 bg-gray-900/80">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-secondary-border bg-dominant-deep">
           <div className="flex items-center gap-3 overflow-hidden">
-            <span className="text-xl">📜</span>
+            <FileText className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
             <div className="truncate">
               <h2
                 id="pdf-viewer-title"
-                className="text-sm sm:text-base font-bold text-white truncate"
+                className="text-sm sm:text-base font-bold text-secondary-pure truncate"
               >
                 {title}
               </h2>
-              <p className="text-xs text-purple-400 truncate">
+              <p className="text-xs text-accent-hover truncate">
                 Provedor: <span className="uppercase font-semibold">{provider}</span>
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {/* Botão Baixar PDF (provider S3) */}
+            {downloadLink && (
+              <a
+                href={downloadLink}
+                download
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-700/60 bg-emerald-950/50 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-900/60 transition"
+                title="Baixar arquivo PDF"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Baixar PDF</span>
+              </a>
+            )}
+
             {/* Se só houver webReaderUrl ou se houver link web do Kavita */}
             {kavitaWebLink && (
               <a
@@ -227,14 +270,7 @@ export function PdfViewerModal({
                 title="Abrir no leitor web oficial do Kavita"
               >
                 <span>Abrir no Kavita</span>
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                  />
-                </svg>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             )}
 
@@ -244,18 +280,11 @@ export function PdfViewerModal({
                 href={originalLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-purple-800/60 bg-purple-950/50 px-3 py-1.5 text-xs font-semibold text-purple-200 hover:bg-purple-900/60 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-accent/50 bg-accent/15 px-3 py-1.5 text-xs font-semibold text-secondary-pure hover:bg-accent/25 transition"
                 title="Abrir arquivo em nova aba"
               >
                 <span>Abrir original</span>
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                  />
-                </svg>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             )}
 
@@ -264,28 +293,28 @@ export function PdfViewerModal({
               type="button"
               variant="secondary"
               onClick={onClose}
-              className="!px-2.5 !py-1 text-xs"
+              className="!px-2.5 !py-1.5 text-xs"
               aria-label="Fechar visualizador"
             >
-              ✕
+              <X className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
         </div>
 
         {/* Corpo com Iframe ou Estado Informativo/Fallback */}
-        <div className="relative flex-1 w-full bg-gray-900 overflow-hidden">
+        <div className="relative flex-1 w-full bg-dominant-deep overflow-hidden">
           {embedUrl ? (
             <iframe
               src={embedUrl}
               title={title}
-              className="w-full h-full border-0 bg-gray-950"
+              className="w-full h-full border-0 bg-dominant-deep"
               allow="fullscreen; autoplay"
             />
           ) : kavitaWebLink ? (
-            <div className="flex flex-col items-center justify-center h-full p-6 text-center text-gray-400">
-              <span className="text-4xl mb-3">📖</span>
-              <p className="text-sm font-semibold text-gray-200 mb-1">Leitor Web do Kavita</p>
-              <p className="text-xs text-gray-400 max-w-md mb-4">
+            <div className="flex flex-col items-center justify-center h-full p-6 text-center text-secondary-muted">
+              <BookOpen className="h-10 w-10 mb-3 text-accent" aria-hidden="true" />
+              <p className="text-sm font-semibold text-secondary-pure mb-1">Leitor Web do Kavita</p>
+              <p className="text-xs text-secondary-muted max-w-md mb-4">
                 Este documento não possui download direto de arquivo PDF no catálogo OPDS, mas está
                 disponível para leitura no Kavita.
               </p>
@@ -293,26 +322,19 @@ export function PdfViewerModal({
                 href={kavitaWebLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold px-4 py-2.5 shadow-lg transition"
+                className="inline-flex items-center gap-2 rounded-xl bg-accent hover:bg-accent-vibrant text-white text-xs font-semibold px-4 py-2.5 shadow-lg transition"
               >
                 <span>Abrir no Kavita</span>
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                  />
-                </svg>
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
               </a>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center h-full p-6 text-center text-gray-400">
-              <span className="text-4xl mb-3">⚠️</span>
-              <p className="text-sm font-semibold text-gray-200 mb-1">
+            <div className="flex flex-col items-center justify-center h-full p-6 text-center text-secondary-muted">
+              <AlertTriangle className="h-10 w-10 mb-3 text-amber-400" aria-hidden="true" />
+              <p className="text-sm font-semibold text-secondary-pure mb-1">
                 Não foi possível carregar o documento
               </p>
-              <p className="text-xs text-gray-400 max-w-md">
+              <p className="text-xs text-secondary-muted max-w-md">
                 Nenhum link ou endereço válido de visualização foi fornecido para este documento.
               </p>
             </div>
@@ -320,7 +342,7 @@ export function PdfViewerModal({
         </div>
 
         {/* Footer com dica / status */}
-        <div className="px-4 py-2 bg-gray-950 border-t border-gray-800/80 flex items-center justify-between text-[11px] text-gray-400">
+        <div className="px-4 py-2 bg-dominant-deep border-t border-secondary-border flex items-center justify-between text-[11px] text-secondary-muted">
           <span>
             {kavitaWebLink && !embedUrl ? (
               <>Disponível para leitura na interface web do Kavita.</>
@@ -338,7 +360,7 @@ export function PdfViewerModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-purple-400 hover:text-purple-300 font-medium"
+            className="text-accent hover:text-accent-hover font-medium"
           >
             Fechar Janela
           </button>

@@ -8,6 +8,7 @@ import { npcs, npcPins, attacks } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
 import { fetchAndParsePf2eMonster, fetchPf2eMonsterCatalog } from "@/lib/content/pf2e-monsters";
 import { translateContentWithLLM } from "@/lib/server/content-translation";
+import { mirrorExternalImage } from "@/lib/storage/mirror";
 import { logger } from "@/lib/logger";
 
 async function importSinglePf2eMonster(path: string, userId: string, translateWithLLM: boolean) {
@@ -50,6 +51,8 @@ async function importSinglePf2eMonster(path: string, userId: string, translateWi
       }
     }
 
+    const mirroredImageUrl = await mirrorExternalImage(monsterData.imageUrl, "npcs");
+
     const createdNpc = await db.transaction(async (tx) => {
       const [npc] = await tx
         .insert(npcs)
@@ -64,7 +67,7 @@ async function importSinglePf2eMonster(path: string, userId: string, translateWi
           manaPointsMax: monsterData.manaPoints,
           level: Math.max(1, monsterData.level),
           xpReward: monsterData.xpReward,
-          imageUrl: monsterData.imageUrl,
+          imageUrl: mirroredImageUrl,
           attributes: monsterData.attributes,
         })
         .returning();

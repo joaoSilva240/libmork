@@ -3,6 +3,9 @@ import { db } from "@/lib/db";
 import { libraryDocuments } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
 import { updateLibraryDocumentSchema } from "@/lib/validators/library-document";
+import { getStorageProvider } from "@/lib/storage";
+import { isValidLibraryPdfKey } from "@/lib/storage/pdf-upload";
+import { deleteStoredFileByUrl } from "@/lib/utils/uploads";
 import { eq } from "drizzle-orm";
 import { logger } from "@/lib/logger";
 
@@ -60,6 +63,28 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       .where(eq(libraryDocuments.id, id))
       .returning();
 
+    if (
+      validation.data.coverUrl !== undefined &&
+      existingDoc.coverUrl &&
+      existingDoc.coverUrl !== updatedDoc?.coverUrl
+    ) {
+      await deleteStoredFileByUrl(existingDoc.coverUrl);
+    }
+
+    if (
+      validation.data.externalUrl !== undefined &&
+      existingDoc.provider === "s3" &&
+      existingDoc.externalUrl &&
+      existingDoc.externalUrl !== updatedDoc?.externalUrl &&
+      isValidLibraryPdfKey(existingDoc.externalUrl)
+    ) {
+      try {
+        await getStorageProvider().deleteObject(existingDoc.externalUrl);
+      } catch (err) {
+        logger.warn?.({ err, key: existingDoc.externalUrl }, "Falha ao remover PDF antigo do storage");
+      }
+    }
+
     return NextResponse.json({
       success: true,
       data: updatedDoc,
@@ -102,6 +127,18 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
     }
 
     await db.delete(libraryDocuments).where(eq(libraryDocuments.id, id));
+
+    if (existingDoc.provider === "s3" && isValidLibraryPdfKey(existingDoc.externalUrl)) {
+      try {
+        await getStorageProvider().deleteObject(existingDoc.externalUrl);
+      } catch (err) {
+        logger.warn?.({ err, key: existingDoc.externalUrl }, "Falha ao remover PDF excluído do storage");
+      }
+    }
+
+    if (existingDoc.coverUrl) {
+      await deleteStoredFileByUrl(existingDoc.coverUrl);
+    }
 
     return NextResponse.json({
       success: true,

@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { npcs, npcPins } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
 import { translateContentWithLLM } from "@/lib/server/content-translation";
+import { mirrorExternalImage } from "@/lib/storage/mirror";
 import { logger } from "@/lib/logger";
 
 interface DnDMonsterResponse {
@@ -77,7 +78,8 @@ async function fetchAndImportMonster(index: string, userId: string, translateWit
 
     const level = clamp(Math.ceil(data.challenge_rating || 1), 1, 20);
     const xpReward = data.xp || Math.round((data.challenge_rating || 1) * 100);
-    const imageUrl = data.image ? `https://www.dnd5eapi.co${data.image}` : null;
+    const rawImageUrl = data.image ? `https://www.dnd5eapi.co${data.image}` : null;
+    const imageUrl = await mirrorExternalImage(rawImageUrl, "npcs");
 
     const [created] = await db.transaction(async (tx) => {
       const [npc] = await tx

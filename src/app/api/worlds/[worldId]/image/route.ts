@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { worlds } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
-import { saveImage } from "@/lib/utils/uploads";
+import { deleteStoredFileByUrl, saveImage } from "@/lib/utils/uploads";
 import { eq } from "drizzle-orm";
 import { logger } from "@/lib/logger";
 
@@ -62,6 +62,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     }
 
     const imageUrl = `/api/uploads/worlds/${filename}`;
+    const oldUrl = type === "cover" ? existingWorld.coverUrl : existingWorld.mapUrl;
     const updateData = type === "cover" ? { coverUrl: imageUrl } : { mapUrl: imageUrl };
 
     const [updatedWorld] = await db
@@ -69,6 +70,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       .set(updateData)
       .where(eq(worlds.id, worldId))
       .returning();
+
+    if (oldUrl && oldUrl !== imageUrl) {
+      await deleteStoredFileByUrl(oldUrl);
+    }
 
     return NextResponse.json({
       success: true,

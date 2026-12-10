@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { npcs } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
 import { canManageNpc } from "@/lib/auth/campaign-access";
-import { saveImage } from "@/lib/utils/uploads";
+import { deleteStoredFileByUrl, saveImage } from "@/lib/utils/uploads";
 import { eq } from "drizzle-orm";
 import { logger } from "@/lib/logger";
 
@@ -37,6 +37,16 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
+    const [existingNpc] = await db
+      .select({ id: npcs.id, imageUrl: npcs.imageUrl })
+      .from(npcs)
+      .where(eq(npcs.id, id))
+      .limit(1);
+
+    if (!existingNpc) {
+      return NextResponse.json({ success: false, error: "NPC não encontrado" }, { status: 404 });
+    }
+
     const formData = await request.formData();
     const file = formData.get("image");
 
@@ -62,6 +72,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       .set({ imageUrl, updatedAt: new Date() })
       .where(eq(npcs.id, id))
       .returning();
+
+    if (existingNpc.imageUrl && existingNpc.imageUrl !== imageUrl) {
+      await deleteStoredFileByUrl(existingNpc.imageUrl);
+    }
 
     return NextResponse.json({
       success: true,

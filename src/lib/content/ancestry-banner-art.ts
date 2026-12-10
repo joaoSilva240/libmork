@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { getStaticAssetUrl } from "@/lib/storage/static-assets";
 
 // Local, generated banner art for the character creation selectors.
 // An unknown ancestry deliberately keeps the original card styling.
@@ -84,7 +85,7 @@ export function getAncestryBannerArt(
     .replace(/[\u0300-\u036f]/g, "");
   const catalog = artBySystem[system];
   const asset = Object.prototype.hasOwnProperty.call(catalog, key) ? catalog[key] : undefined;
-  return asset ? `/assets/ancestry-banners/${asset}.webp` : undefined;
+  return asset ? getStaticAssetUrl(`/assets/ancestry-banners/${asset}.webp`) : undefined;
 }
 
 // Keep the character visible on the right without losing contrast behind text.

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const LIBRARY_PROVIDERS = [
+  "s3",
   "external",
   "gdrive",
   "smb",

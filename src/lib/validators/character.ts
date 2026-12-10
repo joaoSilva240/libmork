@@ -4,6 +4,7 @@
 
 import { z } from "zod";
 import { ATTRIBUTES, ATTRIBUTE_BASE_VALUE, ATTRIBUTE_FREE_POINTS } from "@/lib/utils/constants";
+import { mediaUrlSchema } from "./media-url";
 
 const attributeValueSchema = z.number().int().min(1).max(30);
 
@@ -90,7 +91,7 @@ export const createCharacterSchema = z
     activeHeritages: z.array(z.string()).max(2).optional().default([]),
     campaignId: z.string().uuid().optional().nullable(),
     imageUrl: z
-      .union([z.string().url(), z.literal("")])
+      .union([mediaUrlSchema(), z.literal("")])
       .optional()
       .nullable(),
     attributes: attributesSchema.optional(),
@@ -135,18 +136,10 @@ export const updateCharacterSchema = z
     classId: z.string().uuid().optional().nullable(),
     raceId: z.string().uuid().optional().nullable(),
     activeHeritages: z.array(z.string()).max(2, "Máximo de 2 heranças ativas").optional(),
-    bannerUrl: z
-      .string()
-      .url()
-      .max(500)
-      .refine((url) => /^https?:\/\//.test(url), "Use um link HTTP ou HTTPS")
+    bannerUrl: mediaUrlSchema({ message: "Use um link HTTP, HTTPS ou /api/uploads/..." })
       .optional()
       .nullable(),
-    imageUrl: z
-      .string()
-      .url()
-      .max(500)
-      .refine((url) => /^https?:\/\//.test(url), "Use um link HTTP ou HTTPS")
+    imageUrl: mediaUrlSchema({ message: "Use um link HTTP, HTTPS ou /api/uploads/..." })
       .optional()
       .nullable(),
     attributes: attributesSchema.optional(),

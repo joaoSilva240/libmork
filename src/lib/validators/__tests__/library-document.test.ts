@@ -51,6 +51,16 @@ describe("LibraryDocument Validators", () => {
         category: "livro-base",
       });
       expect(kavitaResult.success).toBe(true);
+
+      // Provedor s3 (Upload Direto / Bucket)
+      const s3Result = createLibraryDocumentSchema.safeParse({
+        title: "Livro Base S3",
+        externalUrl: "library/pdfs/a1b2c3d4.pdf",
+        coverUrl: "/api/uploads/library/covers/capa.webp",
+        provider: "s3",
+        category: "livro-base",
+      });
+      expect(s3Result.success).toBe(true);
     });
 
     it("rejeita path traversal em externalUrl", () => {
