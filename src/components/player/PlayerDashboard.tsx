@@ -30,6 +30,7 @@ import {
   Radiation,
   Palette,
   SlidersHorizontal,
+  Settings2,
   X,
 } from "lucide-react";
 import { PlayerCommunityHub } from "@/components/sessions/PlayerCommunityHub";
@@ -95,7 +96,7 @@ export function PlayerDashboard() {
   const [selectedFalloutCharacter, setSelectedFalloutCharacter] = useState<FalloutCharacter | null>(
     null,
   );
-  const [settingsSubTab, setSettingsSubTab] = useState<"themes_colors" | "fonts" | "ui_details">(
+  const [settingsSubTab, setSettingsSubTab] = useState<"themes_colors" | "fonts" | "ui_details" | "general">(
     "themes_colors",
   );
   const [isLoadingCharacters, setIsLoadingCharacters] = useState(true);
@@ -676,17 +677,17 @@ export function PlayerDashboard() {
               <div className="border-t border-secondary-border bg-secondary-card/95 backdrop-blur-md px-4 py-2">
                 <div className="mx-auto max-w-md">
                   <nav
-                    className="grid grid-cols-2 gap-2"
+                    className="grid grid-cols-3 gap-2"
                     role="tablist"
                     aria-label="Configurações do Tema e Interface"
                   >
                     <button
                       type="button"
                       role="tab"
-                      aria-selected={settingsSubTab !== "ui_details"}
+                      aria-selected={settingsSubTab === "themes_colors"}
                       onClick={() => setSettingsSubTab("themes_colors")}
                       className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all cursor-pointer touch-manipulation ${
-                        settingsSubTab !== "ui_details"
+                        settingsSubTab === "themes_colors"
                           ? "bg-accent text-white shadow-sm ring-1 ring-accent"
                           : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
                       }`}
@@ -707,6 +708,20 @@ export function PlayerDashboard() {
                     >
                       <SlidersHorizontal size={14} className="shrink-0" aria-hidden="true" />
                       <span className="truncate">Detalhes</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={settingsSubTab === "general"}
+                      onClick={() => setSettingsSubTab("general")}
+                      className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all cursor-pointer touch-manipulation ${
+                        settingsSubTab === "general"
+                          ? "bg-accent text-white shadow-sm ring-1 ring-accent"
+                          : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
+                      }`}
+                    >
+                      <Settings2 size={14} className="shrink-0" aria-hidden="true" />
+                      <span className="truncate">Geral</span>
                     </button>
                   </nav>
                 </div>

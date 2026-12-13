@@ -50,6 +50,7 @@
     "dexie": "^4.4.6",
     "dotenv": "^17.4.2",
     "drizzle-orm": "^0.45.2",
+    "html5-qrcode": "^2.3.9",
     "ioredis": "^5.11.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.37.0",

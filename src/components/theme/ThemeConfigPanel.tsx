@@ -5,15 +5,15 @@
 // =============================================================================
 
 import React, { useState } from "react";
-import { Check, Moon, Palette, RotateCcw, SlidersHorizontal, Sparkles, Sun } from "lucide-react";
+import { Check, Moon, Palette, RotateCcw, Settings2, SlidersHorizontal, Sparkles, Sun } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
+import { QrLoginScanner } from "@/components/auth/QrLoginScanner";
 import {
   AVAILABLE_FONTS,
   FONT_PRESETS,
   themes,
   type FontFamilyId,
   type FontPresetId,
-  type ThemeMode,
   type ThemeName,
   type BorderRadiusSize,
   type TextScaleSize,
@@ -22,8 +22,8 @@ import {
 } from "@/lib/theme";
 
 export interface ThemeConfigPanelProps {
-  activeSubTab?: "themes_colors" | "fonts" | "ui_details";
-  onSubTabChange?: (tab: "themes_colors" | "fonts" | "ui_details") => void;
+  activeSubTab?: "themes_colors" | "fonts" | "ui_details" | "general";
+  onSubTabChange?: (tab: "themes_colors" | "fonts" | "ui_details" | "general") => void;
   hideSubTabsBar?: boolean;
 }
 
@@ -44,13 +44,13 @@ export function ThemeConfigPanel({
   } = useTheme();
 
   const [filterMode, setFilterMode] = useState<"all" | "dark" | "light">("all");
-  const [internalSubTab, setInternalSubTab] = useState<"themes_colors" | "fonts" | "ui_details">(
+  const [internalSubTab, setInternalSubTab] = useState<"themes_colors" | "fonts" | "ui_details" | "general">(
     "themes_colors",
   );
 
   const activeSubTab = externalSubTab ?? internalSubTab;
   const setActiveSubTab = onSubTabChange ?? setInternalSubTab;
-  const normalizedSubTab = activeSubTab === "ui_details" ? "ui_details" : "themes_colors";
+  const normalizedSubTab = activeSubTab === "ui_details" || activeSubTab === "general" ? activeSubTab : "themes_colors";
 
   const filteredPresets = Object.values(themes)
     .filter((t) => t.name !== "custom")
@@ -62,7 +62,7 @@ export function ThemeConfigPanel({
       {/* NAVEGAÇÃO DE SUB-ABAS (LADO A LADO)                                      */}
       {/* ======================================================================= */}
       {!hideSubTabsBar && (
-        <div className="grid grid-cols-2 gap-2 border-b border-secondary-border pb-3">
+        <div className="grid grid-cols-3 gap-2 border-b border-secondary-border pb-3">
           <button
             type="button"
             aria-label="Temas & Tipografia"
@@ -90,6 +90,20 @@ export function ThemeConfigPanel({
           >
             <SlidersHorizontal size={14} className="shrink-0" />
             <span className="truncate">Detalhes</span>
+          </button>
+          <button
+            type="button"
+            aria-label="Geral"
+            aria-pressed={normalizedSubTab === "general"}
+            onClick={() => setActiveSubTab("general")}
+            className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+              normalizedSubTab === "general"
+                ? "bg-accent text-white shadow-sm ring-1 ring-accent"
+                : "text-secondary-muted hover:text-secondary-pure hover:bg-dominant-container/50"
+            }`}
+          >
+            <Settings2 size={14} className="shrink-0" />
+            <span className="truncate">Geral</span>
           </button>
         </div>
       )}
@@ -713,6 +727,8 @@ export function ThemeConfigPanel({
           </div>
         </div>
       )}
+
+      {normalizedSubTab === "general" && <QrLoginScanner />}
     </div>
   );
 }
