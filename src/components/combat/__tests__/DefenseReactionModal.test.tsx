@@ -128,6 +128,13 @@ describe("DefenseReactionModal — dado natural do ataque (PF2e)", () => {
 
     expect(screen.getByTestId("defense-damage-taken")).toHaveTextContent("22");
     expect(screen.getByTestId("defense-result-details")).toHaveTextContent("CRÍTICO");
+    fireEvent.click(screen.getByTestId("defense-confirm-result"));
+    expect(pf2eProps.onRespond).toHaveBeenCalledWith(
+      "dodge",
+      expect.any(String),
+      22,
+      "critical_success",
+    );
   });
 
   it("natural 1 rebaixa o acerto para falha e não causa dano", () => {
@@ -144,9 +151,7 @@ describe("DefenseReactionModal — dado natural do ataque (PF2e)", () => {
   });
 
   it("sem dado natural informado mantém a resolução pelo total", () => {
-    render(
-      <DefenseReactionModal {...pf2eProps} requestPayload={{ ...payload, attackRoll: 20 }} />,
-    );
+    render(<DefenseReactionModal {...pf2eProps} requestPayload={{ ...payload, attackRoll: 20 }} />);
 
     fireEvent.click(screen.getByTestId("defense-choose-dodge"));
 

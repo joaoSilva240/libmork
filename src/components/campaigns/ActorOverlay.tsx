@@ -30,9 +30,11 @@ import {
   spendSpell,
   spendCombatActions,
   applyResolvedDamage,
+  type AttackResolutionResult,
   applyHealing,
   rollExpression as rollExpressionFn,
 } from "@/lib/engine";
+import { recordPf2eAttack, pf2eAttackExpression } from "@/lib/engine/pf2e-rules";
 import { resolveNpcPinAttack, doubleDamageDice, type NpcPinAttack } from "@/lib/engine/npc-attack";
 import { d20s, showDice3D, type Dice3DDie } from "@/lib/dice3d";
 
@@ -44,6 +46,7 @@ export type RosterCondition = {
 };
 
 export type RosterPlayer = {
+  attributes?: { vigor: number; destreza: number };
   id: string;
   name: string;
   imageUrl: string | null;
@@ -61,6 +64,8 @@ export type RosterPlayer = {
 };
 
 export type RosterActor = {
+  attributes?: RosterPlayer["attributes"];
+  pf2eAc?: number;
   kind: "character" | "npc";
   id: string;
   name: string;
@@ -125,6 +130,7 @@ export type NpcPinItem = {
 };
 
 export type NpcFullData = {
+  pf2eStats?: import("@/lib/content/pf2e-monsters").Pf2eMonsterStats | null;
   attributes: Record<string, number>;
   pins: NpcPinItem[];
   block: number;
@@ -168,6 +174,7 @@ export function ActorOverlay({
   } | null>(null);
 
   const [npcFullData, setNpcFullData] = useState<NpcFullData | null>(null);
+  const monster = rulesEngine === "pf2e" ? npcFullData?.pf2eStats : null;
 
   const [rollExpression, setRollExpression] = useState("1d20");
   const [rollReason, setRollReason] = useState("");
@@ -592,13 +599,11 @@ export function ActorOverlay({
         pinType: pin.pinType,
       });
     } else {
-      // Se não estiver em combate, rola diretamente: ataque e, quando
-      // configurado, também o dano (issue #90). Natural 20 = crítico: dados
-      // de dano dobrados.
+      // Sem alvo, o PF2e não tem CA para determinar um crítico.
       const attack = rollExpressionFn(attackExpr, 1);
-      const isCritical = (attack.rolledDice ?? []).some(
-        (die) => die.sides === 20 && die.value === 20,
-      );
+      const isCritical =
+        rulesEngine !== "pf2e" &&
+        (attack.rolledDice ?? []).some((die) => die.sides === 20 && die.value === 20);
       const outCritExpr = isCritical ? doubleDamageDice(damageExpr) : undefined;
       const damage =
         (outCritExpr ?? damageExpr) ? rollExpressionFn(outCritExpr ?? damageExpr, 0) : null;
@@ -671,6 +676,8 @@ export function ActorOverlay({
       return;
     }
 
+    const strike = rulesEngine === "pf2e" && selectedActionItem.pinType === "attack";
+    if (strike) spent.session = recordPf2eAttack(spent.session);
     updateCombatState(spent.session);
 
     const updatedAttacker = spent.session.combatants.find((c) => c.id === attacker.id);
@@ -754,10 +761,19 @@ export function ActorOverlay({
       setSuccess(`Curou +${healAmount} HP em ${target.name}`);
       await onChanged();
     } else {
-      const attack = rollExpressionFn((selectedActionItem.rollExpr || "1d20") as string, 1);
-      // Crítico: natural 20 no d20 sempre critica; criticalRange configurado
-      // amplia a faixa. Crítico dobra apenas os DADOS do dano (modificador
-      // único): 2d6+5 → 4d6+5.
+      const expr = selectedActionItem.rollExpr || "1d20";
+      const attack = rollExpressionFn(
+        strike
+          ? pf2eAttackExpression(
+              expr,
+              attacker.pf2eAttacks,
+              monster?.agileAttacks?.includes(selectedActionItem.name),
+            )
+          : expr,
+        1,
+      );
+      // No PF2e, só o motor dobra o dano total após comparar o ataque com a CA.
+      const naturalRoll = attack.rolledDice?.find((die) => die.sides === 20)?.value;
       const natural20 = (attack.rolledDice ?? []).some(
         (die) => die.sides === 20 && die.value === 20,
       );
@@ -766,7 +782,7 @@ export function ActorOverlay({
         (attack.rolledDice ?? []).some(
           (die) => die.sides === 20 && die.value >= selectedActionItem.criticalRange!,
         );
-      const isCritical = Boolean(natural20 || withinCritRange);
+      const isCritical = rulesEngine !== "pf2e" && Boolean(natural20 || withinCritRange);
       const critExpr = isCritical ? doubleDamageDice(selectedActionItem.damageExpr) : undefined;
       let damage = rollExpressionFn(critExpr ?? selectedActionItem.damageExpr, 0);
       if (isCritical && critExpr) {
@@ -786,7 +802,8 @@ export function ActorOverlay({
         return;
       }
 
-      if (currentTarget.type === "npc" && !damage.missing && damage.valid) {
+      let resolution: AttackResolutionResult | undefined;
+      if (currentTarget.type === "npc" && damageConfigured) {
         const resolved = applyResolvedDamage(
           spent.session,
           currentTarget.id,
@@ -795,7 +812,9 @@ export function ActorOverlay({
           currentTarget.defenseReaction ?? "dodge",
           selectedActionItem.isPhysical,
           rulesEngine,
+          naturalRoll,
         );
+        resolution = resolved.result;
         updateCombatState(resolved.session);
 
         const updatedTarget = resolved.session.combatants.find((c) => c.id === currentTarget.id);
@@ -836,7 +855,7 @@ export function ActorOverlay({
           targetName: currentTarget.name,
           rawDamage: Math.max(0, damage.total),
           attackRoll: attack.total,
-          naturalRoll: (attack.rolledDice ?? []).find((die) => die.sides === 20)?.value,
+          naturalRoll,
           isPhysical: selectedActionItem.isPhysical,
           actionName: selectedActionItem.name,
         });
@@ -855,7 +874,10 @@ export function ActorOverlay({
         rollType: `Ataque: ${selectedActionItem.name}`,
         formula: attack.formula,
         result: attack.total,
-        diceDetail: `Ataque contra ${target.name}: ${attack.detail}; dano: ${damage.detail || damage.total}`,
+        degree: resolution?.degree,
+        diceDetail: resolution?.degree
+          ? `Ataque contra ${target.name}: ${attack.detail}; ${resolution.details}`
+          : `Ataque contra ${target.name}: ${attack.detail}; dano: ${damage.detail || damage.total}`,
         senderRole: "master",
         rolledDice: [...(attack.rolledDice ?? []), ...(damage.rolledDice ?? [])],
       });
@@ -1031,9 +1053,7 @@ export function ActorOverlay({
     }
   };
 
-  const appliedConditionIds = new Set(
-    appliedConditions.map((condition) => condition.conditionId),
-  );
+  const appliedConditionIds = new Set(appliedConditions.map((condition) => condition.conditionId));
 
   const colCount = Math.ceil(conditionOptions.length / 2);
   const conditionColumns = Array.from({ length: colCount }, (_, i) => ({
@@ -1149,7 +1169,11 @@ export function ActorOverlay({
                   Defesa Estática (Esquiva)
                 </div>
                 <div className="text-sm font-extrabold text-amber-300 mt-0.5">
-                  {gameSystem.getDefenseValue(npcFullData?.attributes?.destreza ?? 10, actor.level)}
+                  {monster?.ac ??
+                    gameSystem.getDefenseValue(
+                      npcFullData?.attributes?.destreza ?? 10,
+                      actor.level,
+                    )}
                 </div>
               </div>
 
@@ -1179,6 +1203,34 @@ export function ActorOverlay({
               </div>
             </div>
 
+            {monster && (
+              <section className="rounded-xl border border-purple-500/30 p-3 text-sm">
+                <h4 className="mb-2 font-semibold">Pathfinder 2e · Nível {monster.level}</h4>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      ["CA", monster.ac],
+                      ["Percepção", monster.perception],
+                      ["Fortitude", monster.fortitude],
+                      ["Reflexos", monster.reflex],
+                      ["Vontade", monster.will],
+                      ["Deslocamento", monster.speed],
+                    ] as const
+                  ).map(
+                    ([label, value]) =>
+                      value != null && (
+                        <span key={label}>
+                          {label}{" "}
+                          <strong>
+                            {value}
+                            {label === "Deslocamento" && " pés"}
+                          </strong>
+                        </span>
+                      ),
+                  )}
+                </div>
+              </section>
+            )}
             {/* Atributos do NPC */}
             <div className="rounded-xl border border-gray-800 bg-gray-950 p-3 space-y-2">
               <h4 className="text-xs font-bold text-gray-300 uppercase tracking-wider">
@@ -1594,18 +1646,14 @@ export function ActorOverlay({
                   <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-secondary-muted">
                     Condições
                   </p>
-                  <div
-                    className="flex items-center gap-1"
-                    data-testid="conditions-carousel"
-                  >
+                  <div className="flex items-center gap-1" data-testid="conditions-carousel">
                     <button
                       type="button"
                       aria-label="Condições anteriores"
                       title="Condições anteriores"
                       onClick={() =>
                         setConditionCarouselOffset(
-                          (prev) =>
-                            (prev - 1 + conditionColumns.length) % conditionColumns.length,
+                          (prev) => (prev - 1 + conditionColumns.length) % conditionColumns.length,
                         )
                       }
                       className="shrink-0 rounded border border-secondary-border bg-dominant-container p-1 text-secondary-muted hover:border-accent hover:text-secondary-pure cursor-pointer"
@@ -1663,9 +1711,7 @@ export function ActorOverlay({
                       aria-label="Próximas condições"
                       title="Próximas condições"
                       onClick={() =>
-                        setConditionCarouselOffset(
-                          (prev) => (prev + 1) % conditionColumns.length,
-                        )
+                        setConditionCarouselOffset((prev) => (prev + 1) % conditionColumns.length)
                       }
                       className="shrink-0 rounded border border-secondary-border bg-dominant-container p-1 text-secondary-muted hover:border-accent hover:text-secondary-pure cursor-pointer"
                     >
@@ -1767,7 +1813,9 @@ export function ActorOverlay({
                 onClick={requestRoll}
                 disabled={isBusy}
                 className={`w-full rounded-lg px-4 py-2 text-xs font-bold text-white transition-opacity disabled:opacity-50 cursor-pointer ${
-                  rollMode === "manual" ? "bg-amber-600 hover:opacity-90" : "bg-accent hover:opacity-90"
+                  rollMode === "manual"
+                    ? "bg-amber-600 hover:opacity-90"
+                    : "bg-accent hover:opacity-90"
                 }`}
               >
                 {isBusy
@@ -1845,7 +1893,8 @@ export function ActorOverlay({
           <div className="w-full md:w-80 lg:w-96 flex flex-col overflow-hidden rounded-xl border border-dominant-border bg-dominant-dark/70 p-3">
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-secondary-muted">
-                Conteúdos da Campanha ({hasMinSearch ? filteredContents.length : managedContents.length})
+                Conteúdos da Campanha (
+                {hasMinSearch ? filteredContents.length : managedContents.length})
               </h3>
             </div>
 

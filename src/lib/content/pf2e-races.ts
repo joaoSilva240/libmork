@@ -24,11 +24,7 @@ export const PF2E_RACES: Pf2eRaceDefinition[] = [
     hitPointsBonus: 10,
     speed: 20,
     size: "Médio",
-    attributeBonuses: {
-      vigor: 2,
-      empatia: 2,
-      destreza: -1,
-    },
+    attributeBonuses: { vigor: 2, empatia: 2 },
     languages: ["Comum", "Anão"],
     traits: [
       {
@@ -78,11 +74,7 @@ export const PF2E_RACES: Pf2eRaceDefinition[] = [
     hitPointsBonus: 6,
     speed: 30,
     size: "Médio",
-    attributeBonuses: {
-      destreza: 2,
-      inteligencia: 2,
-      vigor: -1,
-    },
+    attributeBonuses: { destreza: 2, inteligencia: 2 },
     languages: ["Comum", "Élfico"],
     traits: [
       {
@@ -131,11 +123,7 @@ export const PF2E_RACES: Pf2eRaceDefinition[] = [
     hitPointsBonus: 8,
     speed: 25,
     size: "Pequeno",
-    attributeBonuses: {
-      vigor: 2,
-      empatia: 2,
-      forca: -1,
-    },
+    attributeBonuses: { vigor: 2, empatia: 2 },
     languages: ["Comum", "Gnômico", "Silvestre"],
     traits: [
       {
@@ -182,11 +170,7 @@ export const PF2E_RACES: Pf2eRaceDefinition[] = [
     hitPointsBonus: 6,
     speed: 25,
     size: "Pequeno",
-    attributeBonuses: {
-      destreza: 2,
-      empatia: 2,
-      vigor: -1,
-    },
+    attributeBonuses: { destreza: 2, empatia: 2 },
     languages: ["Comum", "Goblin"],
     traits: [
       {
@@ -234,11 +218,7 @@ export const PF2E_RACES: Pf2eRaceDefinition[] = [
     hitPointsBonus: 6,
     speed: 25,
     size: "Pequeno",
-    attributeBonuses: {
-      destreza: 2,
-      empatia: 2,
-      forca: -1,
-    },
+    attributeBonuses: { destreza: 2, empatia: 2 },
     languages: ["Comum", "Halfling"],
     traits: [
       {
@@ -285,11 +265,7 @@ export const PF2E_RACES: Pf2eRaceDefinition[] = [
     hitPointsBonus: 8,
     speed: 25,
     size: "Médio",
-    attributeBonuses: {
-      forca: 1,
-      destreza: 1,
-      vigor: 1,
-    },
+    attributeBonuses: { forca: 2, destreza: 2 },
     languages: ["Comum"],
     traits: [
       {
@@ -332,11 +308,7 @@ export const PF2E_RACES: Pf2eRaceDefinition[] = [
     hitPointsBonus: 8,
     speed: 25,
     size: "Pequeno",
-    attributeBonuses: {
-      vigor: 2,
-      empatia: 2,
-      inteligencia: -1,
-    },
+    attributeBonuses: { vigor: 2, empatia: 2 },
     languages: ["Comum", "Silvestre"],
     traits: [
       {
@@ -384,10 +356,7 @@ export const PF2E_RACES: Pf2eRaceDefinition[] = [
     hitPointsBonus: 10,
     speed: 25,
     size: "Médio",
-    attributeBonuses: {
-      forca: 2,
-      vigor: 1,
-    },
+    attributeBonuses: { forca: 2, vigor: 2 },
     languages: ["Comum", "Orc"],
     traits: [
       {
@@ -436,11 +405,7 @@ export const PF2E_RACES: Pf2eRaceDefinition[] = [
     hitPointsBonus: 8,
     speed: 25,
     size: "Médio",
-    attributeBonuses: {
-      destreza: 2,
-      empatia: 2,
-      vigor: -1,
-    },
+    attributeBonuses: { destreza: 2, empatia: 2 },
     languages: ["Comum", "Amurrun"],
     traits: [
       {
@@ -484,11 +449,7 @@ export const PF2E_RACES: Pf2eRaceDefinition[] = [
     hitPointsBonus: 6,
     speed: 25,
     size: "Pequeno",
-    attributeBonuses: {
-      destreza: 2,
-      empatia: 2,
-      vigor: -1,
-    },
+    attributeBonuses: { destreza: 2, empatia: 2 },
     languages: ["Comum", "Dracônico"],
     traits: [
       {
@@ -535,11 +496,7 @@ export const PF2E_RACES: Pf2eRaceDefinition[] = [
     hitPointsBonus: 6,
     speed: 25,
     size: "Pequeno",
-    attributeBonuses: {
-      destreza: 2,
-      inteligencia: 2,
-      forca: -1,
-    },
+    attributeBonuses: { destreza: 2, inteligencia: 2 },
     languages: ["Comum", "Ysoki"],
     traits: [
       {
@@ -586,11 +543,7 @@ export const PF2E_RACES: Pf2eRaceDefinition[] = [
     hitPointsBonus: 6,
     speed: 25,
     size: "Médio",
-    attributeBonuses: {
-      destreza: 2,
-      empatia: 2,
-      vigor: -1,
-    },
+    attributeBonuses: { destreza: 2, empatia: 2 },
     languages: ["Comum", "Tengu"],
     traits: [
       {
@@ -634,10 +587,7 @@ export const PF2E_RACES: Pf2eRaceDefinition[] = [
     hitPointsBonus: 10,
     speed: 25,
     size: "Médio",
-    attributeBonuses: {
-      forca: 2,
-      inteligencia: 1,
-    },
+    attributeBonuses: { forca: 2, inteligencia: 2 },
     languages: ["Comum", "Jistka"],
     traits: [
       {
@@ -683,11 +633,7 @@ export const PF2E_RACES: Pf2eRaceDefinition[] = [
     hitPointsBonus: 8,
     speed: 25,
     size: "Médio",
-    attributeBonuses: {
-      destreza: 2,
-      empatia: 2,
-      vigor: -1,
-    },
+    attributeBonuses: { destreza: 2, empatia: 2 },
     languages: ["Comum", "Sombrio"],
     traits: [
       {

@@ -1180,6 +1180,8 @@ export function CampaignForm() {
                                 alt="D&D Logo"
                                 className="h-4 w-auto object-contain inline-block"
                               />
+                            ) : rulesEngine === "pf2e" ? (
+                              "Pathfinder 2e"
                             ) : rulesEngine === "missing_zero" ? (
                               "MISSING — Edição ZERO"
                             ) : (

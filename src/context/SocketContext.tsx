@@ -14,6 +14,7 @@ import { showDice3D, type Dice3DDie } from "@/lib/dice3d";
 import type { D20DieState } from "@/lib/systems/fallout/assets";
 import type { FalloutRadiationBroadcast } from "@/lib/systems/fallout/types";
 import type { CampaignLog, CampaignAsset } from "@/types";
+import type { Pf2eDegreeOfSuccess } from "@/lib/utils/constants";
 import type {
   AudioTrackAddPayload,
   AudioTrackPlayPayload,
@@ -51,6 +52,7 @@ export interface ActorStatusPayload {
 }
 
 export interface RollDataPayload {
+  degree?: Pf2eDegreeOfSuccess;
   campaignId: string;
   actorId?: string;
   actorName: string;

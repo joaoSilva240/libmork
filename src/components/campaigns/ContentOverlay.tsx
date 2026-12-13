@@ -888,7 +888,12 @@ export function ContentOverlay({ campaignId, campaign, onClose }: ContentOverlay
             {campaign && (
               <div className="mt-1 flex flex-wrap gap-2 text-xs">
                 <span className="rounded bg-gray-800 px-2 py-0.5 text-gray-300">
-                  Motor: {campaign.rulesEngine === "d20_mod" ? "d20 + modificador" : "2d20 somado"}
+                  Motor:{" "}
+                  {campaign.rulesEngine === "pf2e"
+                    ? "Pathfinder 2e"
+                    : campaign.rulesEngine === "d20_mod"
+                      ? "d20 + modificador"
+                      : "2d20 somado"}
                 </span>
                 <span className="rounded bg-gray-800 px-2 py-0.5 text-gray-300">
                   PvP: {campaign.pvpEnabled ? "ativado" : "desativado"}

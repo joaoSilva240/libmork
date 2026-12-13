@@ -12,6 +12,8 @@ export type DefenseReaction = "dodge" | "block";
 
 /** Dados de um combatente na ordem de iniciativa */
 export interface Combatant {
+  pf2eAc?: number;
+  pf2eAttacks?: number;
   id: string;
   name: string;
   type: "character" | "npc";
@@ -116,7 +118,11 @@ export function advanceCombatTurn(session: CombatSessionState): CombatSessionSta
 
   const updatedCombatants = session.combatants.map((c, idx) => {
     if (idx === nextIndex) {
-      return { ...c, actionsRemaining: c.maxActions || ACTIONS_PER_TURN };
+      return {
+        ...c,
+        ...(c.pf2eAttacks ? { pf2eAttacks: 0 } : {}),
+        actionsRemaining: c.maxActions || ACTIONS_PER_TURN,
+      };
     }
     return c;
   });

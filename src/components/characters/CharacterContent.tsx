@@ -13,6 +13,8 @@ import {
 import type { ContentType, CharacterContentType } from "@/lib/validators/content";
 import { useSocket, DICE_ROLL_LOADING_DELAY } from "@/context/SocketContext";
 import { showDice3D } from "@/lib/dice3d";
+import { Pf2eSheetWeapons, isAgileWeapon, type Pf2eSheetWeaponsProps } from "./Pf2eSheetWeapons";
+import { pf2eAttackExpression, recordPf2eAttack } from "@/lib/engine/pf2e-rules";
 import { TargetSelectionModal } from "@/components/combat/TargetSelectionModal";
 import { Spinner } from "@/components/ui";
 import { SpellFilledIcon } from "@/components/ui/Icons";
@@ -23,6 +25,7 @@ import type { CombatSessionState, Combatant } from "@/lib/engine";
 import {
   applyHealing,
   applyResolvedDamage,
+  type AttackResolutionResult,
   getExpression,
   doubleDamageDice,
   getGameSystemForRulesEngine,
@@ -311,6 +314,7 @@ type CharacterContentProps = {
   characterActiveHeritages?: string[];
   onCharacterUpdate?: (updated: Partial<Character>) => void;
   /** Motor de regras da campanha (`campaigns.rules_engine`); define o sistema usado nos cálculos. */
+  pf2eWeapons?: Pf2eSheetWeaponsProps;
   rulesEngine?: string | null;
   /** Imunidades a condições concedidas pela Árvore de Habilidades. */
   skillTreeImmunities?: string[];
@@ -466,12 +470,15 @@ export function CharacterContent({
   characterLevel,
   characterActiveHeritages,
   onCharacterUpdate,
+  pf2eWeapons,
   rulesEngine,
   skillTreeImmunities = [],
   skillTreeMaxSpellCircle = 0,
 }: CharacterContentProps) {
   const queryClient = useQueryClient();
   const system = getGameSystemForRulesEngine(rulesEngine);
+  // No PF2e, o campo sorte representa Carisma e não altera o dado natural.
+  const luckModifier = rulesEngine === "pf2e" ? 0 : (characterAttributeModifiers?.sorte ?? 0);
   const isGalleryMode = Boolean(
     allowedTypes?.includes("items") && allowedTypes?.includes("spells"),
   );
@@ -488,13 +495,13 @@ export function CharacterContent({
 
   // TanStack Query hooks
   const contentQuery = useCharacterContentQuery(characterId, activeType, {
-    enabled: !isGalleryMode,
+    enabled: !pf2eWeapons && !isGalleryMode,
   });
   const galleryQueries = useCharacterGalleryContentQuery(characterId, {
-    enabled: isGalleryMode,
+    enabled: !pf2eWeapons && isGalleryMode,
   });
   const raceDetailsQuery = useRaceDetailsQuery(characterRaceId, {
-    enabled: isGalleryMode,
+    enabled: !pf2eWeapons && isGalleryMode,
   });
 
   // Derive data from queries
@@ -603,6 +610,7 @@ export function CharacterContent({
     manaCost?: number;
     circle?: number;
     actionCostOverride?: number | null;
+    agile?: boolean;
     isSpell?: boolean;
   } | null>(null);
 
@@ -859,13 +867,11 @@ export function CharacterContent({
     const rawExpr =
       rowType === "items" ? normalizedHitRoll : getExpression(row.content.rollExpression);
     const expr = rawExpr !== null ? String(rawExpr) : "1d20";
-    const luckModifier = characterAttributeModifiers?.sorte ?? 0;
     const rollResult = rollExpression(expr, 1, { luckModifier });
-    // Crítico no natural 20 (issue #90 follow-up): dados de dano dobrados,
-    // modificador preservado — vale para jogadores e NPCs.
-    const isCritical = (rollResult.rolledDice ?? []).some(
-      (die) => die.sides === 20 && die.value === 20,
-    );
+    // Sem alvo, o PF2e não tem CA para determinar um crítico.
+    const isCritical =
+      rulesEngine !== "pf2e" &&
+      (rollResult.rolledDice ?? []).some((die) => die.sides === 20 && die.value === 20);
     const damageValue =
       rowType === "items"
         ? normalizeItemDamageRoll(itemContent, characterAttributeModifiers ?? {})
@@ -921,7 +927,6 @@ export function CharacterContent({
       const rawExpression = getExpression(row.content.rollExpression);
       const expr =
         normalizeSkillExpression(rawExpression, characterAttributeModifiers ?? {}) ?? "1d20";
-      const luckModifier = characterAttributeModifiers?.sorte ?? 0;
       const rollResult = rollExpression(expr, 1, { luckModifier });
       showDice3D(rollResult.rolledDice ?? []);
 
@@ -1027,6 +1032,7 @@ export function CharacterContent({
       circle: Number(row.content.circle) || undefined,
       actionCostOverride:
         typeof row.content.actionCostOverride === "number" ? row.content.actionCostOverride : null,
+      agile: rowType === "items" && isAgileWeapon(row.content),
       isSpell,
     });
   };
@@ -1063,6 +1069,8 @@ export function CharacterContent({
       showToast(spent.message);
       return;
     }
+    const strike = rulesEngine === "pf2e" && !isSpell && !selectedActionItem.isHealing;
+    if (strike) spent.session = recordPf2eAttack(spent.session);
     onCombatStateChange?.(spent.session);
     const updatedAttacker = spent.session.combatants.find((c) => c.id === attacker.id);
     if (updatedAttacker) {
@@ -1074,7 +1082,6 @@ export function CharacterContent({
       );
     }
 
-    const luckModifier = characterAttributeModifiers?.sorte ?? 0;
     if (selectedActionItem.isHealing) {
       const healed = rollExpression(selectedActionItem.rollExpr, 0, { luckModifier });
       showDice3D(healed.rolledDice ?? []);
@@ -1122,13 +1129,18 @@ export function CharacterContent({
         detail: `${healed.detail}; Curou +${healAmount} HP em ${target.name}`,
       });
     } else {
-      const attack = rollExpression((selectedActionItem.rollExpr || "1d20") as string, 1, {
-        luckModifier,
-      });
-      // Crítico no natural 20 (issue #90 follow-up): dados de dano dobrados.
-      const isCritical = (attack.rolledDice ?? []).some(
-        (die) => die.sides === 20 && die.value === 20,
+      const expr = selectedActionItem.rollExpr || "1d20";
+      const attack = rollExpression(
+        strike ? pf2eAttackExpression(expr, attacker.pf2eAttacks, selectedActionItem.agile) : expr,
+        1,
+        {
+          luckModifier,
+        },
       );
+      const naturalRoll = attack.rolledDice?.find((die) => die.sides === 20)?.value;
+      const isCritical =
+        rulesEngine !== "pf2e" &&
+        (attack.rolledDice ?? []).some((die) => die.sides === 20 && die.value === 20);
       const critExpr = isCritical
         ? doubleDamageDice(selectedActionItem.damageExpr ?? undefined)
         : undefined;
@@ -1151,9 +1163,8 @@ export function CharacterContent({
         showToast("Alvo não está mais no combate ativo.");
         return;
       }
-      if (currentTarget.type === "npc" && !damageConfigured && damageConfigured) {
-        // unreachable guard
-      } else if (currentTarget.type === "npc" && !damage.missing && damage.valid) {
+      let resolution: AttackResolutionResult | undefined;
+      if (currentTarget.type === "npc" && damageConfigured) {
         const resolved = applyResolvedDamage(
           spent.session,
           currentTarget.id,
@@ -1162,7 +1173,9 @@ export function CharacterContent({
           currentTarget.defenseReaction ?? "dodge",
           selectedActionItem.isPhysical,
           rulesEngine,
+          naturalRoll,
         );
+        resolution = resolved.result;
         onCombatStateChange?.(resolved.session);
         const updatedTarget = resolved.session.combatants.find((c) => c.id === currentTarget.id);
         if (updatedTarget) {
@@ -1188,11 +1201,11 @@ export function CharacterContent({
           id: `react_${Date.now()}`,
           attackerId: attacker.id,
           attackerName: "Jogador",
-          targetId: currentTarget.id,
+          targetId: currentTarget.characterId ?? currentTarget.id.replace(/^character:/, ""),
           targetName: currentTarget.name,
           rawDamage: Math.max(0, damage.total),
           attackRoll: attack.total,
-          naturalRoll: (attack.rolledDice ?? []).find((die) => die.sides === 20)?.value,
+          naturalRoll,
           isPhysical: selectedActionItem.isPhysical,
           actionName: selectedActionItem.name,
         });
@@ -1211,6 +1224,11 @@ export function CharacterContent({
           detail: `${attack.detail}; ${damageNotice}`,
         });
 
+      // A confirmação da defesa publica o resultado PF2e contra jogadores.
+      if (rulesEngine === "pf2e" && currentTarget.type !== "npc" && damageConfigured) {
+        setSelectedActionItem(null);
+        return;
+      }
       rollDice({
         campaignId: campaignId!,
         actorId: characterId,
@@ -1218,7 +1236,10 @@ export function CharacterContent({
         rollType: `Ataque: ${selectedActionItem.name}`,
         formula: attack.formula,
         result: attack.total,
-        diceDetail: `Ataque contra ${target.name}: ${attack.detail}; dano: ${damage.total}`,
+        degree: resolution?.degree,
+        diceDetail: resolution?.degree
+          ? `Ataque contra ${target.name}: ${attack.detail}; ${resolution.details}`
+          : `Ataque contra ${target.name}: ${attack.detail}; dano: ${damage.total}`,
         senderRole: "player",
         rolledDice: [...(attack.rolledDice ?? []), ...(damage.rolledDice ?? [])],
       });
@@ -1274,6 +1295,55 @@ export function CharacterContent({
       setIsBusy(false);
     }
   };
+
+  const targetModal = selectedActionItem && (
+    <TargetSelectionModal
+      actionName={selectedActionItem.name}
+      isHealing={selectedActionItem.isHealing}
+      combatants={combatants}
+      myCharacterId={characterId}
+      isOpen={Boolean(selectedActionItem)}
+      onClose={() => setSelectedActionItem(null)}
+      onConfirmTarget={handleConfirmTarget}
+    />
+  );
+  if (pf2eWeapons) {
+    const current = combatState?.combatants[combatState.currentTurnIndex];
+    const inCombat = Boolean(combatState?.active && current && campaignId);
+    return (
+      <>
+        <ToastContainer toasts={toasts} onRemove={removeToast} />
+        <Pf2eSheetWeapons
+          {...pf2eWeapons}
+          attackIndex={inCombat ? Math.min(2, current?.pf2eAttacks ?? 0) : undefined}
+          onTarget={
+            inCombat
+              ? (row, name, base) => {
+                  if (isTurnLocked || !current?.actionsRemaining) {
+                    showToast("Aguarde seu turno e uma ação disponível.");
+                    return;
+                  }
+                  const damage = normalizeItemDamageRoll(
+                    buildEffectiveItemContent(row),
+                    characterAttributeModifiers,
+                  );
+                  setSelectedActionItem({
+                    name,
+                    isHealing: false,
+                    isPhysical: true,
+                    isSpell: false,
+                    rollExpr: `1d20${base >= 0 ? "+" : ""}${base}`,
+                    damageExpr: damage ?? "0",
+                    agile: isAgileWeapon(row.content),
+                  });
+                }
+              : undefined
+          }
+        />
+        {targetModal}
+      </>
+    );
+  }
 
   const displayTypes = allowedTypes
     ? TYPE_ORDER.filter((t) => allowedTypes.includes(t))
@@ -2495,18 +2565,7 @@ export function CharacterContent({
             );
           })()}
 
-        {selectedActionItem && (
-          <TargetSelectionModal
-            actionName={selectedActionItem.name}
-            isHealing={selectedActionItem.isHealing}
-            combatants={combatants}
-            myCharacterId={characterId}
-            isOpen={Boolean(selectedActionItem)}
-            onClose={() => setSelectedActionItem(null)}
-            onConfirmTarget={handleConfirmTarget}
-          />
-        )}
-
+        {targetModal}
         {!isGalleryMode && displayTypes.length > 1 && (
           <div className="mt-2 flex justify-center items-center gap-2 pt-2 border-t border-gray-800 flex-wrap">
             {displayTypes.map((type) => (

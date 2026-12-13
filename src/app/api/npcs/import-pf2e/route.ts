@@ -69,6 +69,14 @@ async function importSinglePf2eMonster(path: string, userId: string, translateWi
           xpReward: monsterData.xpReward,
           imageUrl: mirroredImageUrl,
           attributes: monsterData.attributes,
+          pf2eStats: {
+            ...monsterData.pf2eStats,
+            agileAttacks: finalPins
+              .filter((_, i) =>
+                monsterData.pf2eStats.agileAttacks.includes(monsterData.pins[i].label),
+              )
+              .map((pin) => pin.label),
+          },
         })
         .returning();
 

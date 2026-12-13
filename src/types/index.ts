@@ -172,6 +172,7 @@ export type CharacterCampaignContext = {
 };
 
 export type Character = {
+  pf2e?: import("@/lib/engine/pf2e-character").Pf2eProfile | null;
   id: string;
   ownerId: string;
   classId: string | null;
@@ -396,6 +397,7 @@ export interface LibraryDocument {
 }
 
 export type Npc = {
+  pf2eStats?: import("@/lib/content/pf2e-monsters").Pf2eMonsterStats | null;
   id: string;
   worldId: string | null;
   ownerId: string | null;

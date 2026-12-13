@@ -3,6 +3,11 @@
 // =============================================================================
 
 import { z } from "zod";
+import { PF2E_ATTRIBUTES, PF2E_PROFICIENCY_RANKS } from "@/lib/utils/constants";
+import { PF2E_RACES } from "@/lib/content/pf2e-races";
+import { PF2E_CLASSES } from "@/lib/content/pf2e-classes";
+import { PF2E_BACKGROUNDS } from "@/lib/content/pf2e-backgrounds";
+import { buildAttributes } from "@/lib/engine/pf2e-character";
 import { ATTRIBUTES, ATTRIBUTE_BASE_VALUE, ATTRIBUTE_FREE_POINTS } from "@/lib/utils/constants";
 import { mediaUrlSchema } from "./media-url";
 
@@ -82,6 +87,31 @@ export type CoinsBalance = z.infer<typeof coinsSchema>;
  * Campos mínimos: nome, classe (opcional), atributos
  * Wizard de criação: raça, itens, magias, perícias, descrição, imagem
  */
+const distinctBoosts = (count: number) =>
+  z
+    .array(z.enum(PF2E_ATTRIBUTES))
+    .length(count)
+    .refine((values) => new Set(values).size === count, "Aumentos repetidos");
+const buildSchema = z
+  .object({
+    raceKey: z.string(),
+    heritageName: z.string(),
+    backgroundKey: z.string(),
+    classKey: z.string(),
+    ancestryBoosts: distinctBoosts(2),
+    freeBoosts: distinctBoosts(4),
+  })
+  .strict()
+  .refine(
+    (build) =>
+      PF2E_RACES.find((r) => r.key === build.raceKey)?.heritages.some(
+        (h) => h.name === build.heritageName,
+      ) &&
+      PF2E_CLASSES.some((c) => c.key === build.classKey) &&
+      PF2E_BACKGROUNDS.some((b) => b.key === build.backgroundKey),
+    "Escolhas de criação PF2e inválidas",
+  );
+
 export const createCharacterSchema = z
   .object({
     name: z.string().min(2, "Nome deve ter no mínimo 2 caracteres").max(100),
@@ -95,6 +125,7 @@ export const createCharacterSchema = z
       .optional()
       .nullable(),
     attributes: attributesSchema.optional(),
+    pf2e: buildSchema.optional(),
     skills: z.array(z.string().uuid()).optional().default([]),
     spells: z.array(z.string().uuid()).optional().default([]),
     items: z
@@ -107,6 +138,29 @@ export const createCharacterSchema = z
       .optional()
       .default([]),
   })
+  .refine((data) => {
+    const { pf2e, attributes } = data;
+    if (!pf2e) {
+      if (!attributes || !isPf2eAttributes(attributes)) return true;
+      // Clientes antigos sem escolhas estruturadas ainda precisam de uma distribuição válida.
+      const scores = Object.values(attributes);
+      return (
+        scores.every((n) => n >= 8 && n <= 18 && n % 2 === 0) &&
+        scores.reduce((sum, n) => sum + n, 0) === 78 &&
+        scores.filter((n) => n === 8).length <= 1
+      );
+    }
+    if (
+      !attributes ||
+      !isPf2eAttributes(attributes) ||
+      data.raceId ||
+      data.classId ||
+      data.activeHeritages.length
+    )
+      return false;
+    const expected = buildAttributes(pf2e);
+    return PF2E_ATTRIBUTES.every((key) => attributes[key] === expected[key]);
+  }, "Distribuição de atributos PF2e inválida para o nível 1")
   .refine(
     (data) => {
       // Validar soma de atributos na criação (se fornecidos).
@@ -148,6 +202,17 @@ export const updateCharacterSchema = z
     block: z.number().int().min(0).optional(),
     xp: z.number().int().min(0).optional(),
     coins: coinsSchema.optional(),
+    pf2eRanks: z
+      .record(
+        z
+          .string()
+          .min(1)
+          .max(100)
+          .regex(/^[\p{L}\p{N} .()_-]+$/u),
+        z.enum(PF2E_PROFICIENCY_RANKS),
+      )
+      .refine((ranks) => Object.keys(ranks).length <= 200)
+      .optional(),
     restType: z
       .enum(["precarious", "mediocre", "comfortable", "luxurious", "short", "long", "scene"])
       .optional(),

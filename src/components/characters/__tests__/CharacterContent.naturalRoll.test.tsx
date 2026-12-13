@@ -111,6 +111,45 @@ describe("CharacterContent — dado natural enviado na reação defensiva", () =
     mockContentFetch();
   });
 
+  it("usa a segunda ação de ataque com MAP ágil e aguarda a confirmação do alvo", async () => {
+    const changed = vi.fn();
+    const state = {
+      ...combatState,
+      combatants: [{ ...combatState.combatants[0], pf2eAttacks: 1 }, combatState.combatants[1]],
+    };
+    renderWithQuery(
+      <CharacterContent
+        characterId="char-1"
+        campaignId="camp-1"
+        rulesEngine="pf2e"
+        combatState={state}
+        combatants={state.combatants}
+        onCombatStateChange={changed}
+        pf2eWeapons={{
+          level: 3,
+          attributes: { forca: 14 },
+          rows: [
+            {
+              junction: { id: "w1" },
+              content: { name: "Adaga", attackBonus: 7, traits: ["agile"], damageRoll: "1d4" },
+            },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByTestId("pf2e-weapon-0-attack-0")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("pf2e-weapon-0-attack-1"));
+    expect(changed).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByText("Outro Herói"));
+    fireEvent.click(screen.getByRole("button", { name: /Confirmar Alvo/i }));
+    const request = mockRequestDefenseReaction.mock.calls[0][0];
+    expect(request.attackRoll).toBe(request.naturalRoll + 3);
+    expect(changed.mock.calls[0][0].combatants[0]).toMatchObject({
+      actionsRemaining: 2,
+      pf2eAttacks: 2,
+    });
+  });
+
   it("inclui o natural do d20 no pedido de reação do alvo jogador", async () => {
     const randomSpy = vi.spyOn(Math, "random").mockReturnValue(0.999);
 
@@ -155,8 +194,9 @@ describe("CharacterContent — dado natural enviado na reação defensiva", () =
     });
 
     expect(mockRequestDefenseReaction.mock.calls[0][0]).toEqual(
-      expect.objectContaining({ naturalRoll: 20, attackRoll: 27 }),
+      expect.objectContaining({ naturalRoll: 20, attackRoll: 27, rawDamage: 12 }),
     );
+    expect(mockRollDice).not.toHaveBeenCalled();
     randomSpy.mockRestore();
   });
 });

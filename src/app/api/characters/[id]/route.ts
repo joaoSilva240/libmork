@@ -156,7 +156,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const { restType, ...characterFields } = validation.data;
+    const { restType, pf2eRanks, ...characterFields } = validation.data;
 
     // Montar campos para atualização (excluindo campos virtuais como restType)
     const updateData: Record<string, unknown> = {
@@ -164,6 +164,22 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       updatedAt: new Date(),
     };
 
+    if (pf2eRanks) {
+      if (!existingCharacter.pf2e) {
+        const [link] = await db
+          .select({ id: campaigns.id })
+          .from(characterCampaigns)
+          .innerJoin(campaigns, eq(characterCampaigns.campaignId, campaigns.id))
+          .where(and(eq(characterCampaigns.characterId, id), eq(campaigns.rulesEngine, "pf2e")))
+          .limit(1);
+        if (!link)
+          return NextResponse.json(
+            { success: false, error: "Ficha sem perfil PF2e" },
+            { status: 400 },
+          );
+      }
+      updateData.pf2e = { ...existingCharacter.pf2e, ranks: pf2eRanks };
+    }
     let shouldReconcileDerived = false;
     let reconcileOverrideAttrs: AttributeMap | undefined;
     let reconcileOverrideRaceId: string | null | undefined;

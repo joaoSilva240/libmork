@@ -158,6 +158,25 @@ describe("ActorOverlay — regras de combate pelo sistema da campanha", () => {
     expect(applyResolvedDamageSpy.mock.calls[0][6]).toBe("pf2e");
   });
 
+  it("PF2e envia dano simples ao motor e publica o crítico contra a CA do NPC", async () => {
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.999);
+    try {
+      await attackTarget("pf2e", makePin({ attackExpression: "1d20", damageExpression: "1d6+2" }));
+      expect(applyResolvedDamageSpy.mock.calls[0][7]).toBe(20);
+      expect(applyResolvedDamageSpy.mock.calls[0][2]).toBe(8);
+      await waitFor(() =>
+        expect(mockRollDice).toHaveBeenCalledWith(
+          expect.objectContaining({
+            degree: "critical_success",
+            diceDetail: expect.stringContaining("Dano dobrado: 16"),
+          }),
+        ),
+      );
+    } finally {
+      random.mockRestore();
+    }
+  });
+
   it("repassa undefined quando a campanha não tem rulesEngine disponível", async () => {
     await attackTarget(undefined, makePin());
 

@@ -2,6 +2,7 @@
 // Libmork — API Route: Listar e Criar Personagens (RF-006)
 // =============================================================================
 
+import { initialRanks, pf2eStats } from "@/lib/engine/pf2e-character";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import {
@@ -130,6 +131,7 @@ export async function POST(request: NextRequest) {
       classId,
       imageUrl,
       attributes,
+      pf2e,
       campaignId,
       raceId,
       activeHeritages,
@@ -178,12 +180,12 @@ export async function POST(request: NextRequest) {
       {},
       heritageBonuses.attributeBonuses,
     );
-    const derived = getDerivedStats(effectiveAttributes, 1);
-    const hitPointsMax = getHeritageHitPointsMax(
-      effectiveAttributes,
-      1,
-      heritageBonuses.hitPointsBonus,
-    );
+    const derived = pf2e
+      ? pf2eStats(effectiveAttributes, 1, pf2e)
+      : getDerivedStats(effectiveAttributes, 1);
+    const hitPointsMax = pf2e
+      ? derived.hitPointsMax
+      : getHeritageHitPointsMax(effectiveAttributes, 1, heritageBonuses.hitPointsBonus);
 
     const classTree = classId ? await getOrCreateClassSkillTree(classId, campaignId ?? null) : null;
 
@@ -199,6 +201,7 @@ export async function POST(request: NextRequest) {
           activeHeritages,
           imageUrl: imageUrl || null,
           attributes: effectiveAttributes,
+          pf2e: pf2e ? { ...pf2e, ranks: initialRanks(pf2e) } : null,
           hitPointsMax,
           hitPointsCurrent: hitPointsMax,
           manaPointsMax: derived.manaPointsMax,

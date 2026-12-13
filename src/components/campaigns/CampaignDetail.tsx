@@ -35,12 +35,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { SceneBar } from "./SceneBar";
 import { SceneConfirmDialog } from "./SceneConfirmDialog";
 import { useCampaignScene } from "@/hooks/useCampaignScene";
-import {
-  SCENES,
-  SCENE_ORDER,
-  modulesForScene,
-  type ActiveScene,
-} from "@/lib/scenes/sceneConfig";
+import { SCENES, SCENE_ORDER, modulesForScene, type ActiveScene } from "@/lib/scenes/sceneConfig";
 import { sanitizeTimeOfDay, type WorldTimeOfDay } from "@/lib/worlds/worldTime";
 import type { CombatSessionState } from "@/lib/engine";
 import {
@@ -557,12 +552,7 @@ export function CampaignDetail() {
     const isEditableTarget = (target: EventTarget | null): boolean => {
       if (!(target instanceof HTMLElement)) return false;
       const tag = target.tagName;
-      return (
-        tag === "INPUT" ||
-        tag === "TEXTAREA" ||
-        tag === "SELECT" ||
-        target.isContentEditable
-      );
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -690,9 +680,7 @@ export function CampaignDetail() {
 
   const isMissing = campaign.rulesEngine === "missing_zero";
   const isFocusActive = isFocusMode && !isMesaPopped;
-  const onlinePresence = Array.isArray(presenceList)
-    ? presenceList.filter((p) => p.online)
-    : [];
+  const onlinePresence = Array.isArray(presenceList) ? presenceList.filter((p) => p.online) : [];
   const hasConnectionState = typeof isConnected === "boolean";
   // Missing neutraliza as cenas (fallback "neutral" = comportamento atual).
   const estVis = isMissing ? "neutral" : modulesForScene(activeScene).establishments;
@@ -823,7 +811,11 @@ export function CampaignDetail() {
               </span>
             ) : (
               <span className="hidden sm:inline-flex rounded bg-accent/20 border border-accent/40 px-2 py-0.5 text-[10px] text-accent-hover font-medium">
-                {campaign.rulesEngine === "dual_d20_sum" ? "2d20 somado" : "d20 + mod"}
+                {campaign.rulesEngine === "pf2e"
+                  ? "Pathfinder 2e"
+                  : campaign.rulesEngine === "dual_d20_sum"
+                    ? "2d20 somado"
+                    : "d20 + mod"}
               </span>
             )}
             {hasConnectionState && (
@@ -1046,7 +1038,9 @@ export function CampaignDetail() {
         {!isMesaPopped && (
           <div
             className={`relative flex flex-col h-full min-h-0 min-w-0 overflow-hidden rounded-xl border p-2.5 ${
-              isMissing ? "border-zinc-800 bg-[#0d0e12]" : "border-dominant-border bg-secondary-card"
+              isMissing
+                ? "border-zinc-800 bg-[#0d0e12]"
+                : "border-dominant-border bg-secondary-card"
             }`}
           >
             <MasterRoster
@@ -1242,7 +1236,10 @@ export function CampaignDetail() {
                 { key: "Ctrl + K", desc: "Abrir / fechar paleta de comandos" },
                 ...(!isMissing
                   ? [
-                      { key: "Alt + 1..5", desc: "Alternar cena (Combate, Interlúdio, Furtividade, Investigação, Fuga)" },
+                      {
+                        key: "Alt + 1..5",
+                        desc: "Alternar cena (Combate, Interlúdio, Furtividade, Investigação, Fuga)",
+                      },
                       { key: "Alt + 0", desc: "Voltar ao Modo Livre" },
                     ]
                   : []),

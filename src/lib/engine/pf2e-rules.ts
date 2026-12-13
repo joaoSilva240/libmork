@@ -9,7 +9,7 @@
 // =============================================================================
 
 import type { Pf2eProficiencyRank, Pf2eDegreeOfSuccess } from "@/lib/utils/constants";
-import type { AttackResolutionParams, AttackResolutionResult, TestResolutionResult } from "./types";
+import type { AttackResolutionParams, AttackResolutionResult } from "./types";
 
 /**
  * Calcula o modificador de atributo no padrão Pathfinder 2e / d20.
@@ -240,6 +240,7 @@ export function resolvePf2eAttack(
 
   if (!isHit) {
     return {
+      degree,
       hit: false,
       damageTaken: 0,
       blocked: 0,
@@ -253,6 +254,7 @@ export function resolvePf2eAttack(
   if (reaction === "dodge") {
     // Em esquiva bem sucedida do atacante, o alvo recebe o dano
     return {
+      degree,
       hit: true,
       damageTaken: effectiveDamage,
       blocked: 0,
@@ -269,6 +271,7 @@ export function resolvePf2eAttack(
   const damageTaken = Math.max(0, effectiveDamage - blocked);
 
   return {
+    degree,
     hit: true,
     damageTaken,
     blocked,
@@ -276,4 +279,21 @@ export function resolvePf2eAttack(
       ? `Ataque ${total} vs CA ${defenseValue} — ACERTO CRÍTICO! Dano: ${effectiveDamage}, Bloqueio com Escudo mitigou ${blocked}. Dano sofrido: ${damageTaken}`
       : `Ataque ${total} vs CA ${defenseValue} — Acerto. Dano: ${effectiveDamage}, Bloqueio mitigou ${blocked}. Dano sofrido: ${damageTaken}`,
   };
+}
+
+/** Conta apenas ataques, independentemente de outras ações gastas no turno. */
+export function recordPf2eAttack(session: import("./combat").CombatSessionState) {
+  return {
+    ...session,
+    combatants: session.combatants.map((actor, index) =>
+      index === session.currentTurnIndex
+        ? { ...actor, pf2eAttacks: (actor.pf2eAttacks ?? 0) + 1 }
+        : actor,
+    ),
+  };
+}
+
+export function pf2eAttackExpression(expression: string, count = 0, agile = false) {
+  const penalty = getPf2eMultipleAttackPenalty(count, agile);
+  return penalty ? expression + penalty : expression;
 }

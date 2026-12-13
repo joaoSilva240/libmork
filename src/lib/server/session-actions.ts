@@ -607,9 +607,6 @@ export async function applyNpcUpdate(
   }
 
   const logs: unknown[] = [];
-  const blockedByImmunity: string[] = [];
-  let levelChanged = false;
-
   const setFields: Record<string, unknown> = {};
   const next = {
     hitPoints: npc.hitPoints,

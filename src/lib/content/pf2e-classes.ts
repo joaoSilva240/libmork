@@ -170,7 +170,7 @@ export const PF2E_CLASSES: Pf2eClassDefinition[] = [
   {
     key: "bard",
     name: "Bard",
-    keyAttribute: "empatia",
+    keyAttribute: "sorte",
     hpPerLevel: 8,
     description:
       "Erudito e artista que canaliza a magia oculta através de atuações musicais, poéticas e retórica inspiradora para apoiar aliados e confundir inimigos.",
@@ -629,7 +629,7 @@ export const PF2E_CLASSES: Pf2eClassDefinition[] = [
   {
     key: "oracle",
     name: "Oracle",
-    keyAttribute: "empatia",
+    keyAttribute: "sorte",
     hpPerLevel: 8,
     description:
       "Vidente tocado por forças cósmicas avassaladoras. Porta uma Maldição Divina que debilita seu corpo enquanto liberta poderes miraculosos avassaladores.",
@@ -817,7 +817,7 @@ export const PF2E_CLASSES: Pf2eClassDefinition[] = [
   {
     key: "sorcerer",
     name: "Sorcerer",
-    keyAttribute: "empatia",
+    keyAttribute: "sorte",
     hpPerLevel: 6,
     description:
       "Conjurador com magia inata pulsando em suas veias herdada de linhagens místicas (dracônica, angelical, demoníaca, fada ou aberrante).",
@@ -862,7 +862,7 @@ export const PF2E_CLASSES: Pf2eClassDefinition[] = [
   {
     key: "summoner",
     name: "Summoner",
-    keyAttribute: "empatia",
+    keyAttribute: "sorte",
     hpPerLevel: 10,
     description:
       "Convocador ligado por um elo místico inquebrável a um Eidolon companheiro manifestado diretamente de outros planos para lutar em perfeita sincronia.",
@@ -951,7 +951,7 @@ export const PF2E_CLASSES: Pf2eClassDefinition[] = [
   {
     key: "thaumaturge",
     name: "Thaumaturge",
-    keyAttribute: "empatia",
+    keyAttribute: "sorte",
     hpPerLevel: 8,
     description:
       "Erudito do oculto que carrega implementos mágicos esotéricos (espelho, amuleto, cálice, lanterna, sino) e explora vulnerabilidades místicas em qualquer criatura.",
