@@ -58,9 +58,7 @@ describe("Pf2eCharacterWizard", () => {
   it("renderiza o fluxo de 4 passos começando em Ancestralidade & Herança", () => {
     render(<Pf2eCharacterWizard />);
 
-    expect(
-      screen.getByRole("heading", { name: /Ancestralidade & Herança/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Ancestralidade & Herança/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/Nome do Personagem/i)).toBeInTheDocument();
     // Heranças só aparecem depois de escolher a ancestralidade
     expect(screen.queryByRole("radio", { name: "Humano Versátil" })).not.toBeInTheDocument();
@@ -116,9 +114,7 @@ describe("Pf2eCharacterWizard", () => {
     clickNext();
 
     expect(screen.getByText(/Nome deve ter no mínimo 2 caracteres/i)).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: /Ancestralidade & Herança/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Ancestralidade & Herança/i })).toBeInTheDocument();
   });
 
   it("exige os 4 aumentos livres antes de enviar", async () => {
@@ -159,11 +155,11 @@ describe("Pf2eCharacterWizard", () => {
       "strength",
       "wisdom",
     ]);
-    // Base 10 + Humano (+1 FOR/DES/CON) + Erudito (+2 INT/SAB) + Fighter (+2 FOR) + 4 livres
+    // Base 10 + Humano (+2 FOR/DES) + Erudito (+2 INT/SAB) + Fighter (+2 FOR) + 4 livres
     expect(body.attributes).toEqual({
-      strength: 15,
-      dexterity: 13,
-      constitution: 13,
+      strength: 16,
+      dexterity: 14,
+      constitution: 12,
       intelligence: 14,
       wisdom: 12,
       charisma: 10,

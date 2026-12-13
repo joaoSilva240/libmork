@@ -86,6 +86,27 @@ describe("spendSpell — custo de ações por motor de regras", () => {
 });
 
 describe("applyResolvedDamage — defesa, bloqueio e ataque por motor de regras", () => {
+  it.each([
+    [20, 18, "success", 10],
+    [20, 20, "critical_success", 20],
+    [19, 29, "critical_success", 20],
+    [1, 19, "failure", 0],
+    [1, 15, "critical_failure", 0],
+  ] as const)("PF2e contra CA 19: d20 %i, total %i → %s", (die, total, degree, damage) => {
+    const { session, result } = applyResolvedDamage(
+      makeSession(),
+      "tgt",
+      10,
+      total,
+      "dodge",
+      true,
+      "pf2e",
+      die,
+    );
+    expect(result).toMatchObject({ degree, damageTaken: damage });
+    expect(session.combatants[1].hpCurrent).toBe(40 - damage);
+  });
+
   it("usa a CA do PF2e (com nível) quando rulesEngine = pf2e", () => {
     const session = makeSession();
     // CA PF2e: 10 + 2 (Destreza 14) + 7 (Treinado nv 5) = 19 -> rolagem 15 erra

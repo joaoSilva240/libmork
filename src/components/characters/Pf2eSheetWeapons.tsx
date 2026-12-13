@@ -86,30 +86,35 @@ function toFiniteNumber(value: unknown): number | null {
 function isWeaponRow(row: Pf2eWeaponRow): boolean {
   return Boolean(
     row.content.attackBonus != null ||
-      row.content.hitRoll != null ||
-      row.content.damageRoll != null ||
-      row.junction.hitRoll != null ||
-      row.junction.damageRoll != null ||
-      row.junction.attackBonus != null,
+    row.content.hitRoll != null ||
+    row.content.damageRoll != null ||
+    row.junction.hitRoll != null ||
+    row.junction.damageRoll != null ||
+    row.junction.attackBonus != null,
   );
 }
 
-function isAgileWeapon(content: Record<string, unknown>): boolean {
+export function isAgileWeapon(content: Record<string, unknown>): boolean {
   const raw = content.traits;
   const traits = Array.isArray(raw) ? raw : typeof raw === "string" ? [raw] : [];
   return traits.some(
     (trait) =>
       typeof trait === "string" &&
-      /agil|agile/.test(trait.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()),
+      /agil|agile/.test(
+        trait
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase(),
+      ),
   );
 }
 
-function resolveRank(row: Pf2eWeaponRow): Pf2eProficiencyRank {
+function resolveRank(row: Pf2eWeaponRow, fallback: Pf2eProficiencyRank): Pf2eProficiencyRank {
   const candidates = [row.junction.proficiencyRank, row.content.proficiencyRank];
   for (const candidate of candidates) {
     if (isPf2eProficiencyRank(candidate)) return candidate;
   }
-  return "trained";
+  return fallback;
 }
 
 function resolveAbility(row: Pf2eWeaponRow): Attribute {
@@ -125,6 +130,7 @@ function resolveBaseAttackBonus(
   row: Pf2eWeaponRow,
   attributes: Record<Attribute, number>,
   level: number,
+  weaponRank: Pf2eProficiencyRank,
 ): number {
   const explicit =
     toFiniteNumber(row.content.attackBonus) ??
@@ -137,7 +143,7 @@ function resolveBaseAttackBonus(
   const itemBonus = toFiniteNumber(row.content.itemBonus) ?? 0;
   return (
     getPf2eModifier(attributes[ability]) +
-    getPf2eProficiencyBonus(resolveRank(row), level) +
+    getPf2eProficiencyBonus(resolveRank(row, weaponRank), level) +
     itemBonus
   );
 }
@@ -146,6 +152,9 @@ export type Pf2eSheetWeaponsProps = {
   rows: Pf2eWeaponRow[];
   level: number;
   attributes: NormalizableAttributes;
+  weaponRank?: Pf2eProficiencyRank;
+  attackIndex?: number;
+  onTarget?: (row: Pf2eWeaponRow, name: string, base: number) => void;
   onRollAttack?: (payload: Pf2eAttackRollPayload) => void;
 };
 
@@ -153,6 +162,9 @@ export function Pf2eSheetWeapons({
   rows,
   level,
   attributes,
+  weaponRank = "trained",
+  attackIndex: currentAttack,
+  onTarget,
   onRollAttack,
 }: Pf2eSheetWeaponsProps) {
   const normalized = normalizeAttributeMap(attributes);
@@ -185,7 +197,7 @@ export function Pf2eSheetWeapons({
           {weapons.map((row, weaponIndex) => {
             const name = getWeaponName(row.content);
             const agile = isAgileWeapon(row.content);
-            const base = resolveBaseAttackBonus(row, normalized, currentLevel);
+            const base = resolveBaseAttackBonus(row, normalized, currentLevel, weaponRank);
             return (
               <div
                 key={row.junction.id}
@@ -210,8 +222,13 @@ export function Pf2eSheetWeapons({
                         type="button"
                         data-testid={`pf2e-weapon-${weaponIndex}-attack-${attackIndex}`}
                         aria-label={`${attackIndex + 1}º ataque com ${name} (${formatPf2eBonus(bonus)})`}
-                        onClick={() => handleRoll(name, attackIndex, bonus)}
-                        className="flex-1 rounded-lg border border-secondary-border bg-dominant-container/60 py-1.5 text-xs font-black text-secondary-pure transition-all hover:border-accent/60 hover:bg-accent-glow/20 active:scale-[0.98]"
+                        disabled={currentAttack != null && currentAttack !== attackIndex}
+                        onClick={() =>
+                          onTarget
+                            ? onTarget(row, name, base)
+                            : handleRoll(name, attackIndex, bonus)
+                        }
+                        className="disabled:opacity-40 flex-1 rounded-lg border border-secondary-border bg-dominant-container/60 py-1.5 text-xs font-black text-secondary-pure transition-all hover:border-accent/60 hover:bg-accent-glow/20 active:scale-[0.98]"
                       >
                         {formatPf2eBonus(bonus)}
                       </button>

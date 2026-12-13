@@ -3,20 +3,29 @@
 import React, { useState } from "react";
 import type { DefenseReactionRequestPayload } from "@/context/SocketContext";
 import { getGameSystemForRulesEngine } from "@/lib/engine";
+import type { Pf2eDegreeOfSuccess, Pf2eProficiencyRank } from "@/lib/utils/constants";
 
 interface DefenseReactionModalProps {
   requestPayload: DefenseReactionRequestPayload;
   targetVigor: number;
   targetDestreza: number;
   targetLevel: number;
+  armorRank?: Pf2eProficiencyRank;
+  armorBonus?: number;
   rulesEngine?: string | null;
-  onRespond: (reaction: "dodge" | "block", resultDetails: string, damageTaken: number) => void;
+  onRespond: (
+    reaction: ReactionChoice,
+    resultDetails: string,
+    damageTaken: number,
+    degree?: Pf2eDegreeOfSuccess,
+  ) => void;
   onClose: () => void;
 }
 
 type ReactionChoice = "dodge" | "block";
 
 type ReactionResult = {
+  degree?: Pf2eDegreeOfSuccess;
   reaction: ReactionChoice;
   details: string;
   damageTaken: number;
@@ -32,6 +41,8 @@ export function DefenseReactionModal({
   targetVigor,
   targetDestreza,
   targetLevel,
+  armorRank,
+  armorBonus = 0,
   rulesEngine,
   onRespond,
   onClose,
@@ -40,7 +51,10 @@ export function DefenseReactionModal({
   const [result, setResult] = useState<ReactionResult | null>(null);
   const system = getGameSystemForRulesEngine(rulesEngine);
 
-  const defenseStatic = system.getDefenseValue(targetDestreza, targetLevel);
+  const defenseStatic = system.getDefenseValue(targetDestreza, targetLevel, {
+    armorProficiency: armorRank,
+    itemBonus: armorBonus,
+  });
   const blockValue = system.getBlockValue(targetVigor, targetLevel);
 
   const handleSelectReaction = (reaction: ReactionChoice) => {
@@ -60,6 +74,7 @@ export function DefenseReactionModal({
 
     setIsSubmitting(false);
     setResult({
+      degree: attackRes.degree,
       reaction,
       details: attackRes.details,
       damageTaken: attackRes.damageTaken,
@@ -68,7 +83,11 @@ export function DefenseReactionModal({
 
   const handleConfirmResult = () => {
     if (!result) return;
-    onRespond(result.reaction, result.details, result.damageTaken);
+    if (result.degree) {
+      onRespond(result.reaction, result.details, result.damageTaken, result.degree);
+    } else {
+      onRespond(result.reaction, result.details, result.damageTaken);
+    }
   };
 
   // ===== Etapa 1: escolha (rolagem e dano ocultos) =====

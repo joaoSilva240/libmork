@@ -43,7 +43,10 @@ import type {
 
 export type ReconcilerDbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+import { pf2eStats, type Pf2eProfile } from "@/lib/engine/pf2e-character";
+
 export interface ReconcileDerivedStatsParams {
+  pf2e?: Pf2eProfile | null;
   attributes: AttributeMap;
   level: number;
   heritageHpBonus: number;
@@ -62,7 +65,9 @@ export interface ReconcileDerivedStatsParams {
 export function computeReconciledDerivedStats(params: ReconcileDerivedStatsParams) {
   const safeLevel = Math.max(1, Math.floor(params.level || 1));
   const normalizedAttrs = normalizeAttributeMap(params.attributes ?? {});
-  const baseDerived = getDerivedStats(normalizedAttrs, safeLevel);
+  const baseDerived = params.pf2e?.classKey
+    ? pf2eStats(normalizedAttrs, safeLevel, params.pf2e)
+    : getDerivedStats(normalizedAttrs, safeLevel);
 
   const treeHpBonus = params.skillTreeEffects.statBonuses.hp_max ?? 0;
   const treeManaBonus = params.skillTreeEffects.statBonuses.mana_max ?? 0;
@@ -401,10 +406,7 @@ export async function loadCommittedSkillTreeEffects(
 /**
  * Retorna apenas a lista de imunidades a condições ativas pela Árvore de Habilidades.
  */
-export async function getCharacterConditionImmunities(
-  tx: ReconcilerDbClient,
-  characterId: string,
-) {
+export async function getCharacterConditionImmunities(tx: ReconcilerDbClient, characterId: string) {
   const effects = await loadCommittedSkillTreeEffects(tx, characterId);
   return effects.conditionImmunities;
 }
@@ -450,7 +452,10 @@ export async function reconcileCharacterDerivedStats(
 
     if (race) {
       try {
-        heritageHpBonus = getActiveHeritageBonuses(race.heritages, effectiveHeritages).hitPointsBonus;
+        heritageHpBonus = getActiveHeritageBonuses(
+          race.heritages,
+          effectiveHeritages,
+        ).hitPointsBonus;
       } catch {
         heritageHpBonus = 0;
       }
@@ -460,7 +465,8 @@ export async function reconcileCharacterDerivedStats(
   const skillTreeEffects = await loadCommittedSkillTreeEffects(tx, characterId);
 
   const reconciled = computeReconciledDerivedStats({
-    attributes: options?.overrideAttributes ?? ((character.attributes as AttributeMap) ?? {}),
+    attributes: options?.overrideAttributes ?? (character.attributes as AttributeMap) ?? {},
+    pf2e: character.pf2e,
     level: options?.overrideLevel ?? character.level,
     heritageHpBonus,
     skillTreeEffects,
@@ -504,8 +510,7 @@ export async function resetSkillNodeUsesOnRest(
   characterId: string,
   restType: string,
 ): Promise<{ resetAbilitiesCount: number; resetNodeNames: string[] }> {
-  const isFullRest =
-    restType === "long" || restType === "comfortable" || restType === "luxurious";
+  const isFullRest = restType === "long" || restType === "comfortable" || restType === "luxurious";
 
   const rows = await tx
     .select({

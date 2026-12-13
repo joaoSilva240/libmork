@@ -2,11 +2,13 @@
 // Libmork — Mapeamento central de motores de regras para rótulos e fluxos de UI
 // =============================================================================
 
-export type CreationSystem = "libmork" | "missing_zero" | "fallout_2d20";
+export type CreationSystem = "pf2e" | "libmork" | "missing_zero" | "fallout_2d20";
 
 /** Rótulo legível do motor de regras exibido em convites e detalhes de campanha. */
 export function getRulesEngineLabel(engine: string): string {
   switch (engine) {
+    case "pf2e":
+      return "Pathfinder 2e";
     case "d20_mod":
       return "d20 + modificador";
     case "dual_d20_sum":
@@ -22,6 +24,7 @@ export function getRulesEngineLabel(engine: string): string {
 
 /** Sistema de criação de ficha correspondente ao motor da campanha. */
 export function getCreationSystem(engine: string): CreationSystem {
+  if (engine === "pf2e") return "pf2e";
   if (engine === "missing_zero") return "missing_zero";
   if (engine === "fallout_2d20") return "fallout_2d20";
   return "libmork";

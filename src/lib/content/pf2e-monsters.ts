@@ -23,7 +23,19 @@ export interface Pf2eNpcPinParsed {
   circle?: number;
 }
 
+export interface Pf2eMonsterStats {
+  agileAttacks: string[];
+  level: number;
+  ac?: number;
+  perception?: number;
+  fortitude?: number;
+  reflex?: number;
+  will?: number;
+  speed?: number;
+}
+
 export interface Pf2eMonsterParsed {
+  pf2eStats: Pf2eMonsterStats;
   name: string;
   level: number;
   hitPoints: number;
@@ -34,6 +46,7 @@ export interface Pf2eMonsterParsed {
     vigor: number;
     inteligencia: number;
     empatia: number;
+    sorte: number;
   };
   imageUrl: string | null;
   xpReward: number;
@@ -184,6 +197,10 @@ async function fetchJsonWithRetry(url: string, retries = 2): Promise<any> {
 /**
  * Busca e interpreta o JSON bruto de um monstro do Foundry PF2e.
  */
+function numeric(value: unknown) {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
 export async function fetchAndParsePf2eMonster(path: string): Promise<Pf2eMonsterParsed | null> {
   if (!isValidPf2ePath(path)) {
     logger.warn({ path }, "[fetchAndParsePf2eMonster] Caminho inválido rejeitado");
@@ -217,7 +234,8 @@ export async function fetchAndParsePf2eMonster(path: string): Promise<Pf2eMonste
       destreza: clamp(10 + dexMod * 2),
       vigor: clamp(10 + conMod * 2),
       inteligencia: clamp(10 + intMod * 2),
-      empatia: clamp(10 + Math.max(wisMod, chaMod) * 2),
+      empatia: clamp(10 + wisMod * 2),
+      sorte: clamp(10 + chaMod * 2),
     };
 
     // Imagem da criatura
@@ -228,6 +246,7 @@ export async function fetchAndParsePf2eMonster(path: string): Promise<Pf2eMonste
 
     // Itens / Pins do NPC
     const items = Array.isArray(json.items) ? json.items : [];
+    const agileAttacks: string[] = [];
     const pins: Pf2eNpcPinParsed[] = [];
     let spellCount = 0;
 
@@ -241,6 +260,7 @@ export async function fetchAndParsePf2eMonster(path: string): Promise<Pf2eMonste
 
       // 1. Ataques Ca corpo a corpo / Distância
       if (itemType === "melee") {
+        if (itemSystem.traits?.value?.includes("agile")) agileAttacks.push(itemName);
         const bonus = typeof itemSystem.bonus?.value === "number" ? itemSystem.bonus.value : 0;
         let damageStr = "";
         let damageExpression: string | undefined;
@@ -310,6 +330,16 @@ export async function fetchAndParsePf2eMonster(path: string): Promise<Pf2eMonste
       hitPoints,
       manaPoints,
       attributes: parsedAttributes,
+      pf2eStats: {
+        agileAttacks,
+        level,
+        ac: numeric(attributes.ac?.value),
+        perception: numeric(system.perception?.mod ?? attributes.perception?.value),
+        fortitude: numeric(system.saves?.fortitude?.value),
+        reflex: numeric(system.saves?.reflex?.value),
+        will: numeric(system.saves?.will?.value),
+        speed: numeric(attributes.speed?.value),
+      },
       imageUrl,
       xpReward,
       pins: pins.slice(0, 10), // Limita aos 10 principais pins

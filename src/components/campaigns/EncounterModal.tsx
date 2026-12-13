@@ -162,6 +162,7 @@ export function EncounterModal({
           vigor: (a as unknown as { attributes?: { vigor?: number } }).attributes?.vigor ?? 10,
           destreza:
             (a as unknown as { attributes?: { destreza?: number } }).attributes?.destreza ?? 10,
+          pf2eAc: a.pf2eAc,
           level: a.level || 1,
           avatarUrl: a.imageUrl,
         };

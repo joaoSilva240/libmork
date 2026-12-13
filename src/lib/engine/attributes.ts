@@ -21,7 +21,7 @@ export type NormalizableAttributes = Partial<Record<Attribute, number>> &
   Partial<Record<Pf2eAttribute, number>>;
 
 /** Tradução dos atributos canônicos do Pathfinder 2e para os do Libmork. */
-const PF2E_TO_LIBMORK_ATTRIBUTE = {
+export const PF2E_TO_LIBMORK_ATTRIBUTE = {
   strength: "forca",
   dexterity: "destreza",
   constitution: "vigor",

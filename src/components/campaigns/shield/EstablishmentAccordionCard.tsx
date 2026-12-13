@@ -63,7 +63,7 @@ function useOptionalSocket() {
   }
 }
 
-function getEstablishmentIcon(type?: string | null) {
+function EstablishmentIcon({ type, className }: { type?: string | null; className: string }) {
   const normalized = (type ?? "")
     .trim()
     .toLowerCase()
@@ -75,7 +75,7 @@ function getEstablishmentIcon(type?: string | null) {
     normalized.includes("ferreiro") ||
     normalized.includes("forja")
   ) {
-    return Hammer;
+    return <Hammer className={className} aria-hidden="true" />;
   }
   if (
     normalized.includes("tavern") ||
@@ -83,7 +83,7 @@ function getEstablishmentIcon(type?: string | null) {
     normalized.includes("inn") ||
     normalized.includes("estalagem")
   ) {
-    return Beer;
+    return <Beer className={className} aria-hidden="true" />;
   }
   if (
     normalized.includes("alchemy") ||
@@ -91,7 +91,7 @@ function getEstablishmentIcon(type?: string | null) {
     normalized.includes("boticario") ||
     normalized.includes("potion")
   ) {
-    return FlaskConical;
+    return <FlaskConical className={className} aria-hidden="true" />;
   }
   if (
     normalized.includes("temple") ||
@@ -99,16 +99,16 @@ function getEstablishmentIcon(type?: string | null) {
     normalized.includes("igreja") ||
     normalized.includes("hospital")
   ) {
-    return Sparkles;
+    return <Sparkles className={className} aria-hidden="true" />;
   }
   if (
     normalized.includes("magic") ||
     normalized.includes("arcano") ||
     normalized.includes("biblioteca")
   ) {
-    return BookOpen;
+    return <BookOpen className={className} aria-hidden="true" />;
   }
-  return Store;
+  return <Store className={className} aria-hidden="true" />;
 }
 
 const TRUST_TONE_BADGE: Record<TrustTone, string> = {
@@ -167,7 +167,6 @@ export function EstablishmentAccordionCard({
   const [newContentType, setNewContentType] = useState<"items" | "spells" | "skills">("items");
   const [isAddingItem, setIsAddingItem] = useState(false);
 
-  const TypeIcon = getEstablishmentIcon(establishment.type);
   const openPeriods = sanitizeOpenPeriods(establishment.openPeriods) ?? [];
   const manualOverride = sanitizeManualOverride(establishment.manualOverride);
   const trustLevel = clampTrustLevel(establishment.trustLevel ?? 0);
@@ -187,9 +186,12 @@ export function EstablishmentAccordionCard({
     setIsLoadingInventory(true);
     setInventoryError(null);
     try {
-      const res = await fetch(`/api/worlds/${worldId}/establishments/${establishment.id}/inventory`, {
-        credentials: "include",
-      });
+      const res = await fetch(
+        `/api/worlds/${worldId}/establishments/${establishment.id}/inventory`,
+        {
+          credentials: "include",
+        },
+      );
       const json = await res.json();
       if (res.ok && Array.isArray(json.data)) {
         setInventory(json.data);
@@ -210,10 +212,7 @@ export function EstablishmentAccordionCard({
     }
   }, [hasLoadedInventory, isExpanded, loadInventory]);
 
-  const patchEstablishment = async (
-    payload: Record<string, unknown>,
-    notifyInventory = false,
-  ) => {
+  const patchEstablishment = async (payload: Record<string, unknown>, notifyInventory = false) => {
     setIsBusy(true);
     try {
       const res = await fetch(`/api/worlds/${worldId}/establishments/${establishment.id}/toggle`, {
@@ -269,17 +268,20 @@ export function EstablishmentAccordionCard({
       const stockValue = newInfiniteStock ? -1 : Math.max(0, Number(newStock) || 0);
       const priceValue = Math.max(0, Number(newPrice) || 0);
 
-      const res = await fetch(`/api/worlds/${worldId}/establishments/${establishment.id}/inventory`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          name: trimmed,
-          priceGold: priceValue,
-          stock: stockValue,
-          contentType: newContentType,
-        }),
-      });
+      const res = await fetch(
+        `/api/worlds/${worldId}/establishments/${establishment.id}/inventory`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            name: trimmed,
+            priceGold: priceValue,
+            stock: stockValue,
+            contentType: newContentType,
+          }),
+        },
+      );
       const json = await res.json();
       if (!res.ok || !json.data) {
         setInventoryError(json.error || "Erro ao adicionar produto");
@@ -382,11 +384,11 @@ export function EstablishmentAccordionCard({
                 aria-hidden="true"
               />
             )}
-            <TypeIcon
+            <EstablishmentIcon
+              type={establishment.type}
               className={`h-3.5 w-3.5 shrink-0 ${
                 isOpen ? "text-emerald-400" : "text-secondary-muted"
               }`}
-              aria-hidden="true"
             />
             <span className="truncate text-xs font-semibold text-secondary-pure group-hover:text-accent-hover">
               {establishment.name}
@@ -746,7 +748,10 @@ export function EstablishmentAccordionCard({
                           className="min-w-[20px] text-center text-[10px] font-semibold tabular-nums text-secondary-pure"
                         >
                           {isInfinite ? (
-                            <InfinityIcon className="mx-auto h-3 w-3 text-accent-hover" aria-hidden="true" />
+                            <InfinityIcon
+                              className="mx-auto h-3 w-3 text-accent-hover"
+                              aria-hidden="true"
+                            />
                           ) : (
                             item.stock
                           )}
@@ -755,7 +760,9 @@ export function EstablishmentAccordionCard({
                           type="button"
                           data-testid={`est-item-stock-inc-${item.id}`}
                           disabled={itemDisabled}
-                          onClick={() => void handleUpdateStock(item, isInfinite ? 1 : item.stock + 1)}
+                          onClick={() =>
+                            void handleUpdateStock(item, isInfinite ? 1 : item.stock + 1)
+                          }
                           aria-label={`Aumentar estoque de ${item.name}`}
                           className="rounded border border-secondary-border bg-secondary-card p-0.5 text-secondary-muted hover:text-secondary-pure disabled:opacity-30 cursor-pointer"
                         >
@@ -767,7 +774,11 @@ export function EstablishmentAccordionCard({
                           disabled={itemDisabled}
                           onClick={() => void handleUpdateStock(item, isInfinite ? 1 : -1)}
                           aria-label={`Alternar estoque infinito de ${item.name}`}
-                          title={isInfinite ? "Mudar para estoque limitado (1)" : "Mudar para estoque infinito"}
+                          title={
+                            isInfinite
+                              ? "Mudar para estoque limitado (1)"
+                              : "Mudar para estoque infinito"
+                          }
                           className={`rounded border p-0.5 transition-colors disabled:opacity-30 cursor-pointer ${
                             isInfinite
                               ? "border-accent bg-accent/20 text-accent-hover"

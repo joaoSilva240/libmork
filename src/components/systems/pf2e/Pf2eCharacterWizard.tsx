@@ -7,7 +7,10 @@
 
 import React, { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AncestryPreviewDialog, attributeSummary } from "@/components/characters/AncestryPreviewDialog";
+import {
+  AncestryPreviewDialog,
+  attributeSummary,
+} from "@/components/characters/AncestryPreviewDialog";
 import { getAncestryBannerArt, getAncestryBannerStyle } from "@/lib/content/ancestry-banner-art";
 import { BookOpen, GraduationCap, Plus, Shield, Sparkles, Swords } from "lucide-react";
 import { PF2E_ATTRIBUTES } from "@/lib/utils/constants";
@@ -18,6 +21,7 @@ import { PF2E_CLASSES } from "@/lib/content/pf2e-classes";
 import type { Pf2eClassDefinition } from "@/lib/content/pf2e-classes";
 import { PF2E_BACKGROUNDS } from "@/lib/content/pf2e-backgrounds";
 import type { Pf2eBackgroundDefinition } from "@/lib/content/pf2e-backgrounds";
+import { buildAttributes } from "@/lib/engine/pf2e-character";
 import { getPf2eModifier } from "@/lib/engine/pf2e-rules";
 import { Button, Input } from "@/components/ui";
 
@@ -33,6 +37,7 @@ type WizardData = {
   heritageName: string | null;
   backgroundKey: string | null;
   classKey: string | null;
+  ancestryBoosts: Pf2eAttribute[];
   freeBoosts: Pf2eAttribute[];
 };
 
@@ -45,10 +50,6 @@ const STEPS = [
 
 const STEP_ICONS = [Shield, BookOpen, Swords, Sparkles];
 
-/** Valor inicial de todo atributo PF2e antes dos boosts. */
-const BASE_ATTRIBUTE_VALUE = 10;
-/** Cada boost de atributo concede +2. */
-const BOOST_VALUE = 2;
 /** Quantidade de aumentos livres de nível 1. */
 const FREE_BOOSTS = 4;
 
@@ -90,6 +91,7 @@ const INITIAL_DATA: WizardData = {
   heritageName: null,
   backgroundKey: null,
   classKey: null,
+  ancestryBoosts: [],
   freeBoosts: [],
 };
 
@@ -125,39 +127,17 @@ export function Pf2eCharacterWizard({
     [wizardData.classKey],
   );
 
-  /** Atributos finais: base 10 + ancestralidade + antecedente + classe + aumentos livres. */
-  const attributes = useMemo(() => {
-    const values = Object.fromEntries(
-      PF2E_ATTRIBUTES.map((attribute) => [attribute, BASE_ATTRIBUTE_VALUE]),
-    ) as Record<Pf2eAttribute, number>;
-
-    const applyBonus = (libmorkKey: string, amount: number) => {
-      const attribute = LIBMORK_TO_PF2E_ATTRIBUTE[libmorkKey];
-      if (attribute) values[attribute] += amount;
-    };
-
-    for (const [key, bonus] of Object.entries(race?.attributeBonuses ?? {})) {
-      applyBonus(key, bonus);
-    }
-
-    // Boosts repetidos no mesmo conjunto não acumulam (regra do PF2e).
-    for (const key of new Set(background?.attributeBoosts ?? [])) {
-      applyBonus(key, BOOST_VALUE);
-    }
-
-    if (characterClass?.keyAttribute) {
-      applyBonus(characterClass.keyAttribute, BOOST_VALUE);
-    }
-
-    for (const attribute of wizardData.freeBoosts) {
-      values[attribute] += BOOST_VALUE;
-    }
-
-    return values;
-  }, [race, background, characterClass, wizardData.freeBoosts]);
+  const attributes = useMemo(() => buildAttributes(wizardData), [wizardData]);
 
   const handleRaceChange = useCallback(
-    (key: string) => updateData({ raceKey: key, heritageName: null }),
+    (key: string) => {
+      const race = PF2E_RACES.find((r) => r.key === key);
+      const ancestryBoosts = Object.entries(race?.attributeBonuses ?? {})
+        .filter(([, value]) => value > 0)
+        .slice(0, 2)
+        .map(([name]) => LIBMORK_TO_PF2E_ATTRIBUTE[name]);
+      updateData({ raceKey: key, heritageName: null, ancestryBoosts });
+    },
     [updateData],
   );
 
@@ -220,7 +200,14 @@ export function Pf2eCharacterWizard({
           return true;
       }
     },
-    [wizardData.name, wizardData.heritageName, wizardData.freeBoosts.length, race, background, characterClass],
+    [
+      wizardData.name,
+      wizardData.heritageName,
+      wizardData.freeBoosts.length,
+      race,
+      background,
+      characterClass,
+    ],
   );
 
   const goNext = useCallback(() => {
@@ -242,6 +229,14 @@ export function Pf2eCharacterWizard({
       const payload: Record<string, unknown> = {
         name: wizardData.name.trim(),
         attributes,
+        pf2e: {
+          raceKey: wizardData.raceKey,
+          heritageName: wizardData.heritageName,
+          classKey: wizardData.classKey,
+          backgroundKey: wizardData.backgroundKey,
+          ancestryBoosts: wizardData.ancestryBoosts,
+          freeBoosts: wizardData.freeBoosts,
+        },
         description: [
           race ? `Ancestralidade: ${race.name}` : null,
           wizardData.heritageName ? `Herança: ${wizardData.heritageName}` : null,
@@ -278,8 +273,7 @@ export function Pf2eCharacterWizard({
   }, [
     validateStep,
     currentStep,
-    wizardData.name,
-    wizardData.heritageName,
+    wizardData,
     attributes,
     race,
     background,
@@ -508,9 +502,7 @@ function StepAncestry({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className={`text-sm font-bold ${
-                      isSelected ? "text-purple-200" : "text-white"
-                    }`}
+                    className={`text-sm font-bold ${isSelected ? "text-purple-200" : "text-white"}`}
                   >
                     {entry.name}
                   </span>
@@ -550,10 +542,11 @@ function StepAncestry({
             { label: "Idiomas", value: preview.languages.join(", ") },
             {
               label: "Atributos",
-              value: attributeSummary(
-                preview.attributeBonuses,
-                (key) => ATTRIBUTE_SHORT_LABELS[LIBMORK_TO_PF2E_ATTRIBUTE[key]] ?? key,
-              ) || "Sem ajustes fixos",
+              value:
+                attributeSummary(
+                  preview.attributeBonuses,
+                  (key) => ATTRIBUTE_SHORT_LABELS[LIBMORK_TO_PF2E_ATTRIBUTE[key]] ?? key,
+                ) || "Sem ajustes fixos",
             },
           ]}
           sections={[
@@ -570,6 +563,32 @@ function StepAncestry({
 
       {race && (
         <div>
+          <fieldset className="mb-4 flex gap-3">
+            <legend className="mb-2 text-sm">Dois aumentos de ancestralidade (+2 cada)</legend>
+            {data.ancestryBoosts.map((value, index) => (
+              <select
+                key={index}
+                aria-label={`Aumento de ancestralidade ${index + 1}`}
+                className="min-w-0 flex-1 rounded-lg bg-gray-900 p-2 text-sm"
+                value={value}
+                onChange={(event) => {
+                  const boosts = [...data.ancestryBoosts];
+                  boosts[index] = event.target.value as Pf2eAttribute;
+                  updateData({ ancestryBoosts: boosts });
+                }}
+              >
+                {PF2E_ATTRIBUTES.map((attr) => (
+                  <option
+                    key={attr}
+                    value={attr}
+                    disabled={attr !== value && data.ancestryBoosts.includes(attr)}
+                  >
+                    {ATTRIBUTE_LABELS[attr]}
+                  </option>
+                ))}
+              </select>
+            ))}
+          </fieldset>
           <span className="mb-2 block text-xs font-bold uppercase text-gray-300">Herança</span>
           <div
             className="grid grid-cols-1 sm:grid-cols-2 gap-2"
@@ -664,10 +683,7 @@ function StepBackground({
               <p className="mt-2 text-[10px] font-semibold text-purple-300">
                 Boosts:{" "}
                 {entry.attributeBoosts
-                  .map(
-                    (key) =>
-                      ATTRIBUTE_LABELS[LIBMORK_TO_PF2E_ATTRIBUTE[key]] ?? key,
-                  )
+                  .map((key) => ATTRIBUTE_LABELS[LIBMORK_TO_PF2E_ATTRIBUTE[key]] ?? key)
                   .join(" e ")}
               </p>
               <p className="mt-0.5 text-[10px] font-semibold text-gray-300">
@@ -736,9 +752,8 @@ function StepClass({
                 {entry.description}
               </p>
               <p className="mt-2 text-[10px] font-semibold text-purple-300">
-                Atributo-chave:{" "}
-                {keyAttribute ? ATTRIBUTE_LABELS[keyAttribute] : entry.keyAttribute} •{" "}
-                {entry.hpPerLevel} PV/nível
+                Atributo-chave: {keyAttribute ? ATTRIBUTE_LABELS[keyAttribute] : entry.keyAttribute}{" "}
+                • {entry.hpPerLevel} PV/nível
               </p>
             </button>
           );

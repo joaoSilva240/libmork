@@ -35,6 +35,35 @@ describe("Pf2eSheetSkills — perícias com proficiência TEML", () => {
     mockSkillsFetch();
   });
 
+  it("aplica o rank salvo e o atributo no teste contra CD", async () => {
+    const onCheck = vi.fn();
+    const onRank = vi.fn();
+    renderWithQuery(
+      <Pf2eSheetSkills
+        characterId="char-pf2e"
+        level={3}
+        attributes={{
+          forca: 16,
+          destreza: 10,
+          vigor: 10,
+          inteligencia: 10,
+          empatia: 10,
+          sorte: 10,
+        }}
+        ranks={{ Atletismo: "expert" }}
+        onCheck={onCheck}
+        onRank={onRank}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Classe de dificuldade"), { target: { value: "23" } });
+    fireEvent.click(await screen.findByLabelText("Rolar Atletismo"));
+    expect(onCheck).toHaveBeenCalledWith("Atletismo", 10, 23, "expert");
+    fireEvent.change(screen.getByLabelText("Proficiência de Atletismo"), {
+      target: { value: "master" },
+    });
+    await waitFor(() => expect(onRank).toHaveBeenCalledWith("Atletismo", "master"));
+  });
+
   it("exibe um badge TEML por perícia", async () => {
     renderWithQuery(<Pf2eSheetSkills characterId="char-pf2e" level={3} />);
 

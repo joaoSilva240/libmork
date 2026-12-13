@@ -36,6 +36,7 @@ export interface DefenseValueOptions {
 }
 
 export interface AttackResolutionResult {
+  degree?: Pf2eDegreeOfSuccess;
   hit: boolean;
   damageTaken: number;
   blocked: number;

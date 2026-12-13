@@ -1040,6 +1040,8 @@ export function PlayerDashboard() {
                                     alt="D&D"
                                     className="h-4 w-auto object-contain inline-block"
                                   />
+                                ) : campaign.rulesEngine === "pf2e" ? (
+                                  "Pathfinder 2e"
                                 ) : campaign.rulesEngine === "missing_zero" ? (
                                   <span className="text-red-300 font-semibold font-mono">
                                     MISSING — Edição ZERO
@@ -1337,6 +1339,8 @@ export function PlayerDashboard() {
                               className="h-3.5 w-auto object-contain inline-block"
                             />
                           </span>
+                        ) : selectedCampaign.rulesEngine === "pf2e" ? (
+                          "Pathfinder 2e"
                         ) : selectedCampaign.rulesEngine === "missing_zero" ? (
                           <span className="inline-flex items-center gap-1 rounded bg-red-950/90 border border-red-900/60 px-2.5 py-0.5 text-red-300 text-[11px] font-semibold tracking-wider font-mono drop-shadow-sm">
                             MISSING — Edição ZERO
@@ -1643,7 +1647,9 @@ export function PlayerDashboard() {
                                 👥 NPCs
                               </h3>
                               {campaignDetails.npcs.length === 0 ? (
-                                <p className="text-xs text-secondary-muted">Nenhum NPC disponível</p>
+                                <p className="text-xs text-secondary-muted">
+                                  Nenhum NPC disponível
+                                </p>
                               ) : (
                                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                   {campaignDetails.npcs.map((npc) => (

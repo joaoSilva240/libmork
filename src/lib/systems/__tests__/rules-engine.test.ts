@@ -35,6 +35,9 @@ describe("rules-engine helpers", () => {
     expect(getCharacterCreationHref("missing_zero", "camp-2")).toBe(
       "/player/characters/new?system=missing_zero&campaignId=camp-2",
     );
+    expect(getCharacterCreationHref("pf2e", "camp-3")).toBe(
+      "/player/characters/new?system=pf2e&campaignId=camp-3",
+    );
     expect(getCharacterCreationHref("d20_mod")).toBe("/player/characters/new?system=libmork");
   });
 });

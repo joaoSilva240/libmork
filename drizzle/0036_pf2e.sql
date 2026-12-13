@@ -1,0 +1,2 @@
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS pf2e jsonb;
+ALTER TABLE npcs ADD COLUMN IF NOT EXISTS pf2e_stats jsonb;

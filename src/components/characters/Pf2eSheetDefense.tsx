@@ -12,7 +12,12 @@ import {
   getPf2eProficiencyBonus,
 } from "@/lib/engine/pf2e-rules";
 import { normalizeAttributeMap, type NormalizableAttributes } from "@/lib/engine/attributes";
-import { PF2E_SAVES, type Attribute, type Pf2eProficiencyRank, type Pf2eSave } from "@/lib/utils/constants";
+import {
+  PF2E_SAVES,
+  type Attribute,
+  type Pf2eProficiencyRank,
+  type Pf2eSave,
+} from "@/lib/utils/constants";
 import { Pf2eProficiencyBadge, formatPf2eBonus } from "./Pf2eSheetProficiencyBadge";
 
 const SAVE_META: Record<Pf2eSave, { label: string; attribute: Attribute; Icon: LucideIcon }> = {
@@ -27,6 +32,7 @@ export type Pf2eSheetDefenseProps = {
   attributes: NormalizableAttributes;
   level: number;
   /** Graus de proficiência por salvaguarda/percepção; padrão: treinado. */
+  armorRank?: Pf2eProficiencyRank;
   saveRanks?: Partial<Record<Pf2eSave | "perception", Pf2eProficiencyRank>>;
   /** Bônus extra de CA proveniente da Árvore de Habilidades. */
   armorClassBonus?: number;
@@ -38,6 +44,7 @@ export function Pf2eSheetDefense({
   rulesEngine,
   attributes,
   level,
+  armorRank,
   saveRanks,
   armorClassBonus = 0,
   saveBonus = 0,
@@ -46,7 +53,9 @@ export function Pf2eSheetDefense({
   const normalized = normalizeAttributeMap(attributes);
   const currentLevel = Math.max(1, level);
 
-  const armorClass = system.getDefenseValue(normalized.destreza, currentLevel) + (armorClassBonus || 0);
+  const armorClass =
+    system.getDefenseValue(normalized.destreza, currentLevel, { armorProficiency: armorRank }) +
+    (armorClassBonus || 0);
 
   const perceptionRank = saveRanks?.perception ?? "trained";
   const perception = calculatePf2eSave({

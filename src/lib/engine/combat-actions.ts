@@ -8,7 +8,7 @@ import {
 } from "./combat";
 import { hasEnoughMana, resolveSpellCost } from "./spells";
 import { getGameSystemForRulesEngine } from "./registry";
-import type { GameSystem } from "./types";
+import type { AttackResolutionResult, GameSystem } from "./types";
 
 /**
  * Valida o custo de uma magia usando o sistema de regras informado.
@@ -94,7 +94,8 @@ export function applyResolvedDamage(
   reaction: DefenseReaction,
   isPhysical: boolean,
   rulesEngine?: string | null,
-) {
+  naturalRoll?: number,
+): { session: CombatSessionState; result: AttackResolutionResult } {
   const target = session.combatants.find((c) => c.id === targetId);
   if (!target) {
     const missingResult =
@@ -109,6 +110,7 @@ export function applyResolvedDamage(
             isPhysical,
           })
         : getGameSystemForRulesEngine(rulesEngine).resolveAttack({
+            naturalRoll,
             rawDamage: 0,
             reaction,
             attackRoll,
@@ -134,10 +136,14 @@ export function applyResolvedDamage(
       : (() => {
           const system = getGameSystemForRulesEngine(rulesEngine);
           return system.resolveAttack({
+            naturalRoll,
             rawDamage: Math.max(0, rawDamage),
             reaction,
             attackRoll,
-            defenseValue: system.getDefenseValue(target.destreza, target.level),
+            defenseValue:
+              rulesEngine === "pf2e" && target.pf2eAc != null
+                ? target.pf2eAc
+                : system.getDefenseValue(target.destreza, target.level),
             vigor: target.vigor,
             level: target.level,
             isPhysical,

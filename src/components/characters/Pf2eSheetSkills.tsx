@@ -6,7 +6,9 @@
 
 import { useState } from "react";
 import { useCharacterContentQuery } from "@/hooks/queries/useCharacterContentQueries";
-import { getPf2eProficiencyBonus } from "@/lib/engine/pf2e-rules";
+import { skillAttributes } from "@/lib/engine/pf2e-character";
+import { normalizeAttributeMap, type AttributeMap } from "@/lib/engine/attributes";
+import { getPf2eModifier, getPf2eProficiencyBonus } from "@/lib/engine/pf2e-rules";
 import { PF2E_PROFICIENCY_RANKS, type Pf2eProficiencyRank } from "@/lib/utils/constants";
 import { Spinner } from "@/components/ui";
 import {
@@ -51,9 +53,24 @@ function resolveSkillRank(row: Pf2eSkillRow): Pf2eProficiencyRank {
 export type Pf2eSheetSkillsProps = {
   characterId: string;
   level: number;
+  attributes?: AttributeMap;
+  ranks?: Record<string, Pf2eProficiencyRank>;
+  onRank?: (key: string, rank: Pf2eProficiencyRank) => Promise<void>;
+  onCheck?: (name: string, bonus: number, dc: number, rank: Pf2eProficiencyRank) => void;
 };
 
-export function Pf2eSheetSkills({ characterId, level }: Pf2eSheetSkillsProps) {
+export function Pf2eSheetSkills({
+  characterId,
+  level,
+  attributes,
+  ranks,
+  onRank,
+  onCheck,
+}: Pf2eSheetSkillsProps) {
+  const [difficulty, setDifficulty] = useState("15");
+  const dc = Number(difficulty);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
   const [groupMode, setGroupMode] = useState<GroupMode>("all");
   const skillsQuery = useCharacterContentQuery(characterId, "skills");
   const currentLevel = Math.max(1, level);
@@ -69,8 +86,33 @@ export function Pf2eSheetSkills({ characterId, level }: Pf2eSheetSkillsProps) {
       })),
   ];
 
+  const nameOf = (row: Pf2eSkillRow) => getSkillName(row.content);
+  const skillKey = (row: Pf2eSkillRow) => {
+    const name = nameOf(row);
+    return Object.hasOwn(skillAttributes, name) || name.startsWith("Saber ")
+      ? name
+      : String(row.content.id ?? name);
+  };
+  const rankOf = (row: Pf2eSkillRow) => {
+    const rank = ranks?.[skillKey(row)];
+    return isPf2eProficiencyRank(rank) ? rank : resolveSkillRank(row);
+  };
+  if (attributes) {
+    const names = new Set(rows.map(nameOf));
+    for (const name of [
+      ...Object.keys(skillAttributes),
+      ...Object.keys(ranks ?? {}).filter((k) => k.startsWith("Saber ")),
+    ]) {
+      if (!names.has(name)) rows.push({ junction: { id: "pf2e-" + name }, content: { name } });
+    }
+  }
   const renderRow = (row: Pf2eSkillRow) => {
-    const rank = resolveSkillRank(row);
+    const rank = rankOf(row);
+    const name = nameOf(row);
+    const ability = skillAttributes[name] ?? "inteligencia";
+    const bonus =
+      getPf2eProficiencyBonus(rank, currentLevel) +
+      (attributes ? getPf2eModifier(normalizeAttributeMap(attributes)[ability]) : 0);
     return (
       <div
         key={row.junction.id}
@@ -80,10 +122,46 @@ export function Pf2eSheetSkills({ characterId, level }: Pf2eSheetSkillsProps) {
           {getSkillName(row.content)}
         </span>
         <div className="flex shrink-0 items-center gap-2">
+          {onRank && (
+            <select
+              aria-label={`Proficiência de ${name}`}
+              value={rank}
+              disabled={saving}
+              className="max-w-20 rounded-lg bg-dominant-deep p-1 text-xs"
+              onChange={async (event) => {
+                setSaving(true);
+                setError(false);
+                try {
+                  await onRank(skillKey(row), event.target.value as Pf2eProficiencyRank);
+                } catch {
+                  setError(true);
+                } finally {
+                  setSaving(false);
+                }
+              }}
+            >
+              {PF2E_PROFICIENCY_RANKS.map((r) => (
+                <option key={r} value={r}>
+                  {PF2E_RANK_INFO[r].label}
+                </option>
+              ))}
+            </select>
+          )}
           <Pf2eProficiencyBadge rank={rank} />
           <span className="min-w-8 text-right text-xs font-black text-secondary-pure">
-            {formatPf2eBonus(getPf2eProficiencyBonus(rank, currentLevel))}
+            {formatPf2eBonus(bonus)}
           </span>
+          {onCheck && (
+            <button
+              type="button"
+              aria-label={`Rolar ${name}`}
+              disabled={saving || !Number.isInteger(dc) || dc < 1 || dc > 100}
+              className="rounded-lg bg-accent px-2 py-2 text-xs font-bold text-white disabled:opacity-40"
+              onClick={() => onCheck(name, bonus, dc, rank)}
+            >
+              d20
+            </button>
+          )}
         </div>
       </div>
     );
@@ -109,6 +187,20 @@ export function Pf2eSheetSkills({ characterId, level }: Pf2eSheetSkillsProps) {
         </select>
       </div>
 
+      {onCheck && (
+        <label className="mb-3 flex items-center justify-between gap-2 text-sm">
+          Classe de dificuldade
+          <input
+            type="number"
+            min="1"
+            max="100"
+            value={difficulty}
+            onChange={(e) => setDifficulty(e.target.value)}
+            className="w-20 rounded-lg border border-secondary-border bg-dominant-deep p-2"
+          />
+        </label>
+      )}
+      {error && <p role="alert">Não foi possível salvar a proficiência.</p>}
       {skillsQuery.isLoading ? (
         <div className="flex items-center justify-center py-4">
           <Spinner size="md" />
@@ -120,7 +212,7 @@ export function Pf2eSheetSkills({ characterId, level }: Pf2eSheetSkillsProps) {
       ) : groupMode === "rank" ? (
         <div className="space-y-3">
           {RANK_ORDER.map((rank) => {
-            const groupRows = rows.filter((row) => resolveSkillRank(row) === rank);
+            const groupRows = rows.filter((row) => rankOf(row) === rank);
             if (groupRows.length === 0) return null;
             return (
               <div key={rank} data-testid="pf2e-skill-group" data-rank={rank} className="space-y-2">

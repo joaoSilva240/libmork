@@ -664,7 +664,7 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
                 </span>
               </div>
               <RollOutcomeChips roll={roll} />
-              <DegreeBadge degree={(roll as RollDataPayload & { degree?: unknown }).degree} />
+              <DegreeBadge degree={roll.degree} />
             </div>
 
             {!isCompact && roll.diceDetail && (
@@ -698,9 +698,7 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
         key={log.id}
         data-testid="session-log-entry"
         className={`rounded-lg border bg-dominant-deep ${isCompact ? "p-1.5" : "p-2"} ${
-          impact?.kind === "hp" && impact.delta < 0
-            ? "border-red-800/80"
-            : "border-dominant-border"
+          impact?.kind === "hp" && impact.delta < 0 ? "border-red-800/80" : "border-dominant-border"
         }`}
       >
         <div className="flex items-start gap-2">

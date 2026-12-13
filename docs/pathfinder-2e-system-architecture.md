@@ -143,7 +143,7 @@ Fluxo clássico de 4 passos do PF2e:
 ### 5.4. Escudo do Mestre e Combate (`MasterRoster` & `ActorOverlay`)
 
 - O log da sessão (`SessionLog`) exibe o grau de sucesso alcançado nas rolagens contra a CA ou DC do alvo.
-- Em acertos críticos (`critical_success`) resolvidos pelo sistema, o dano total é dobrado; os emissores ainda dobram os dados no Natural 20 pela regra Libmork (ver 7.2).
+- Apenas `resolvePf2eAttack` dobra o dano total em um sucesso crítico, antes de aplicar o bloqueio. Sem CA de alvo, a rolagem livre mantém o dano base.
 - NPCs do Bestiário PF2e exibem CA estática e reações ativas (ex.: _Ataque de Oportunidade / Escudo Reativo_) — stat blocks ainda não consumidos.
 
 ---
@@ -155,8 +155,8 @@ Fluxo clássico de 4 passos do PF2e:
 | **Fase 1** | Motor e Regras Matemáticas      | `Pf2eSystem`, graus de sucesso, MAP, cálculo TEML e testes unitários      | Entregue                                                        |
 | **Fase 2** | Schemas, Validadores e Campanha | `rulesEngine: "pf2e"` nas campanhas, seeds de backgrounds e schemas       | Entregue (schema aceita chaves PF2e; backgrounds em `content/`) |
 | **Fase 3** | Criação de Personagem           | Card no seletor de sistema e Wizard de criação PF2e                       | Entregue (`Pf2eCharacterWizard`)                                |
-| **Fase 4** | Ficha Especializada do Jogador  | Interface com CA, Salvaguardas, badges TEML e armas com MAP               | Entregue (sem persistência de rank/bônus de arma)               |
-| **Fase 5** | Combate & Escudo do Mestre      | Integração dos graus de sucesso no `SessionLog` e stat blocks de monstros | Parcial: log e modais entregues; stat blocks não                |
+| **Fase 4** | Ficha Especializada do Jogador  | Interface com CA, Salvaguardas, badges TEML e armas com MAP               | Entregue com ranks persistidos                                  |
+| **Fase 5** | Combate & Escudo do Mestre      | Integração dos graus de sucesso no `SessionLog` e stat blocks de monstros | Entregue com CA importada e ações de monstros                   |
 
 ---
 
@@ -168,7 +168,7 @@ Fluxo clássico de 4 passos do PF2e:
 - Modais de combate do jogador (`DeathSaveModal`, `DefenseReactionModal`) recebem `rulesEngine` de `CharacterDetail`, que lê o campo da rota `/api/player/campaigns/[id]/details`.
 - `TestResolutionResult.degree` expõe o grau de sucesso estruturado.
 - `normalizeAttributeMap` aceita as chaves canônicas do PF2e além das do Libmork.
-- **Schema de personagem:** `attributesSchema` (`src/lib/validators/character.ts`) aceita o formato Libmork (soma 58) ou o canônico do PF2e (soma livre), com `isLibmorkAttributes`/`isPf2eAttributes`.
+- **Schema de personagem:** `attributesSchema` (`src/lib/validators/character.ts`) aceita o formato Libmork (soma 58) ou o canônico do PF2e (aumentos de nível 1), com `isLibmorkAttributes`/`isPf2eAttributes`.
 - **Criação de personagem:** card "Pathfinder 2e" em `/player/characters/new` e `Pf2eCharacterWizard` (ancestralidade/herança, antecedente, classe, 4 aumentos livres) com `src/lib/content/pf2e-backgrounds.ts`.
 - **Ficha do jogador:** `Pf2eSheetDefense`, `Pf2eSheetSkills` e `Pf2eSheetWeapons` montados por `CharacterDetail` quando a campanha é `pf2e` — CA, salvaguardas, badges TEML e os 3 ataques com MAP.
 - **Custo de magias:** `CharacterContent` resolve o custo por `system.getSpellActionCost` (2 ações no PF2e) e repassa `rulesEngine` para `spendSpell`/`applyResolvedDamage`.
@@ -176,31 +176,23 @@ Fluxo clássico de 4 passos do PF2e:
 - **Log da sessão:** `SessionLog` exibe o grau de sucesso (`DegreeBadge`) quando o payload traz `degree`.
 - **Ataque com dado natural:** `resolvePf2eAttack` usa `naturalRoll` para aplicar Natural 20/1; `PendingDefenseReaction.naturalRoll` viaja no pedido de reação e `DefenseReactionModal` o repassa ao sistema. Os emissores (`ActorOverlay`, `CharacterContent`) extraem o d20 de `attack.rolledDice`.
 
-### 7.2. Pendências funcionais
+- **Combate:** `applyResolvedDamage` recebe o dado natural contra NPCs. O log recebe `AttackResolutionResult.degree` pelo evento de rolagem do atacante contra NPCs ou pela confirmação da defesa contra personagens.
 
-- **Ataque contra NPC:** `applyResolvedDamage` não recebe `naturalRoll`, então o grau contra alvos NPC continua calculado só pelo total. Além disso, os emissores já dobram os dados de dano no Natural 20 (regra Libmork) e o sistema dobraria o dano total de novo — a definição de quem dobra no PF2e precisa ser decidida antes de ligar as duas pontas.
-- **Pipeline de rolagem:** `RollDataPayload`/`createRollSchema` não carregam `degree` e nenhuma tela de rolagem oferece CD, logo `GameSystem.resolveTest` não é usado em runtime — o grau só aparece quando o motor o calcula (ataques).
-- **Proficiência TEML:** o rank é lido de `junction.proficiencyRank`/`content.proficiencyRank` quando existe, mas `character_skills` só persiste `trained`; sem coluna própria, tudo cai em Treinado/Destreinado.
-- **Bônus de arma:** `Pf2eSheetWeapons` deriva o bônus de atributo + proficiência + `itemBonus` do conteúdo; não há campo persistido para bônus de arma por personagem.
-- **Ancestralidade, antecedente e classe:** o wizard monta o personagem, mas a escolha vai para `description`; não há colunas próprias nem efeitos mecânicos persistidos.
-- **Botões de ataque da ficha:** rolam o d20 com MAP, mas não gastam ações do combate nem abrem o fluxo de alvo.
-- **Salvaguarda de morte:** `processDeathSaveRoll` usa o modelo 3 sucessos / 3 falhas do Libmork; o _Dying_ 1–4 do PF2e exige migração de `deathSuccesses`/`deathFailures`.
-- **Defesa:** `Pf2eSystem.getDefenseValue` assume armadura `trained` e ignora bônus de item, escudo erguido e limite de Destreza (os parâmetros existem em `DefenseValueOptions`, mas nenhum consumidor os preenche).
-- **Mapeamento de atributos:** `wisdom → empatia` e `charisma → sorte` são um compromisso semântico; o PF2e usa Sabedoria e Carisma como atributos próprios.
-- **Stat blocks de monstros PF2e:** não há consumo de `pf2e-monsters.ts` no escudo do mestre.
+### 7.2. Dados persistidos e compatibilidade
 
-### 7.3. Código sem consumidor
+Aplique [0036_pf2e.sql](../drizzle/0036_pf2e.sql) antes de atualizar o servidor. As duas colunas JSONB são opcionais. A migração é idempotente e mantém os registros anteriores.
 
-- `PF2E_DEGREES_OF_SUCCESS` (`src/lib/utils/constants.ts`): alimenta apenas os tipos derivados.
-- `degree` no pipeline de rolagem: produzido pelo motor, mas nenhum payload de rolagem o transporta (ver 7.2).
-- `normalizeAttributes` (`src/lib/validators/character.ts`): removido junto com o teste — `normalizeAttributeMap` do motor cobre o caso.
+- O assistente usa a opção de dois aumentos livres da ancestralidade, com uma sugestão inicial do catálogo. O servidor valida a herança, antecedente, classe e os quatro aumentos finais e recalcula os seis atributos. `characters.pf2e` guarda essas escolhas e os graus por perícia. Os PV usam a ancestralidade uma vez e a classe mais Constituição por nível.
+- Nas fichas antigas, os graus usam a indicação de treinamento existente até serem editados. A ficha oferece testes contra CD com modificador de atributo e TEML. Não se inferem escolhas a partir do texto livre da descrição.
+- Ataques com alvo consomem ações e contam ataques separadamente para aplicar MAP. O contador reinicia no início do próximo turno da criatura.
+- Novas importações guardam CA, nível original, percepção, salvaguardas, deslocamento e ataques ágeis em `npcs.pf2e_stats`. O mestre vê esses dados no escudo. NPCs antigos sem bloco usam defesa calculada até nova importação.
 
----
+### 7.3. Limites fora do escopo da issue #100
 
-## 8. Critérios de Aceite Globais
+- O fluxo de recuperação ainda usa os contadores compartilhados de morte, sem uma trilha própria de Morrendo.
+- A ficha não automatiza todos os efeitos de equipamento, como limite de Destreza ou erguer o escudo.
+- A criação usa as opções iniciais sugeridas por classe e antecedente. Os graus de perícia podem ser editados na ficha.
 
-1. Campanhas criadas com `rulesEngine: "pf2e"` aplicam regras de graus de sucesso e MAP no combate. — **Parcial:** graus de sucesso no fluxo de reação defensiva; MAP nos botões de ataque da ficha; ataque contra NPC ainda sem dado natural (7.2).
-2. Fichas de personagens criadas no sistema PF2e utilizam os 6 atributos clássicos e proficiências TEML. — **Parcial:** os atributos canônicos são aceitos na criação, mas persistem nas chaves do Libmork; o rank TEML não é persistido (7.2).
-3. Campanhas existentes nos sistemas `libmork`, `missing_zero` e `fallout_2d20` continuam funcionando sem qualquer alteração ou quebra. — **Atendido** (motor Libmork permanece o padrão de `getGameSystemForRulesEngine`).
-4. Cobertura de testes unitários para a resolução matemática de PF2e (`resolvePf2eDegreeOfSuccess`, `calculatePf2eAc`, `getPf2eMultipleAttackPenalty`). — **Atendido.**
-5. `npx tsc --noEmit` e suíte de testes de CI aprovados sem avisos ou falhas. — **Atendido.**
+## 8. Verificação
+
+Execute `npx tsc --noEmit` e `npm run test`. Os testes de PF2e cobrem criação, bônus de proficiência, ataques, CA, MAP, reações defensivas e exibição de graus no log.

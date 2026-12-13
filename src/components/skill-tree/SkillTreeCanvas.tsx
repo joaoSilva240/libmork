@@ -131,7 +131,9 @@ export function SkillTreeCanvas({
   // Transformação da câmera (pan/zoom)
   const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 0.82 });
   const cameraRef = useRef(camera);
-  cameraRef.current = camera;
+  React.useLayoutEffect(() => {
+    cameraRef.current = camera;
+  }, [camera]);
 
   const [viewportSize, setViewportSize] = useState({ width: 760, height: 460 });
 
@@ -338,9 +340,7 @@ export function SkillTreeCanvas({
 
     for (const [group, list] of groups.entries()) {
       if (list.length < 2) continue;
-      const sorted = [...list].sort(
-        (n1, n2) => Math.atan2(n1.y, n1.x) - Math.atan2(n2.y, n2.x),
-      );
+      const sorted = [...list].sort((n1, n2) => Math.atan2(n1.y, n1.x) - Math.atan2(n2.y, n2.x));
       for (let i = 0; i < sorted.length - 1; i++) {
         const a = sorted[i];
         const b = sorted[i + 1];
@@ -490,7 +490,11 @@ export function SkillTreeCanvas({
       const [p1, p2] = pts;
       const dist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
       const pinch = pinchStateRef.current;
-      const nextZoom = clamp(pinch.initialZoom * (dist / pinch.initialDistance), MIN_ZOOM, MAX_ZOOM);
+      const nextZoom = clamp(
+        pinch.initialZoom * (dist / pinch.initialDistance),
+        MIN_ZOOM,
+        MAX_ZOOM,
+      );
 
       const rect = containerRef.current?.getBoundingClientRect();
       const midLocalX = (p1.x + p2.x) / 2 - (rect?.left ?? 0);
@@ -823,9 +827,7 @@ export function SkillTreeCanvas({
         <div
           data-testid="skill-tree-list-view"
           className={`space-y-3 p-2.5 sm:p-3 ${
-            isFullscreen
-              ? "flex-1 min-h-0 overflow-y-auto"
-              : "sm:max-h-[520px] sm:overflow-y-auto"
+            isFullscreen ? "flex-1 min-h-0 overflow-y-auto" : "sm:max-h-[520px] sm:overflow-y-auto"
           }`}
         >
           {listGroups.map(([groupName, groupNodes]) => (

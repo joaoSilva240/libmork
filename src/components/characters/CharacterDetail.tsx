@@ -26,7 +26,7 @@ import type { Character, RpgRace } from "@/types";
 import { queryKeys } from "@/lib/client/queryKeys";
 import type { AggregatedSkillTreeEffects } from "@/lib/skill-tree/types";
 import { ATTRIBUTES } from "@/lib/utils/constants";
-import type { Attribute } from "@/lib/utils/constants";
+import type { Attribute, Pf2eDegreeOfSuccess } from "@/lib/utils/constants";
 import { getActiveHeritageMovementSize, getDerivedStats } from "@/lib/engine/attributes";
 import { calculateCharacterEncumbrance, formatTotalBulk } from "@/lib/engine/encumbrance";
 import { useRaceDetailsQuery } from "@/hooks/queries/useCharacterContentQueries";
@@ -40,9 +40,13 @@ import {
 } from "@/components/skill-tree/CharacterSkillTreeTab";
 import { SkillTreeIcon } from "@/components/skill-tree/SkillTreeIcons";
 import { Pf2eSheetDefense } from "@/components/characters/Pf2eSheetDefense";
+import { classTraining } from "@/lib/engine/pf2e-character";
+import { pf2eSystem } from "@/lib/engine/systems/pf2eSystem";
+import { PF2E_RANK_INFO } from "./Pf2eSheetProficiencyBadge";
 import { Pf2eSheetSkills } from "@/components/characters/Pf2eSheetSkills";
 import {
   Pf2eSheetWeapons,
+  type Pf2eSheetWeaponsProps,
   type Pf2eAttackRollPayload,
   type Pf2eWeaponRow,
 } from "@/components/characters/Pf2eSheetWeapons";
@@ -157,9 +161,9 @@ export function CharacterDetail() {
   const [activeTab, setActiveTab] = useState<TabType>("status");
   const [showSettingsOverlay, setShowSettingsOverlay] = useState(false);
   const [isStatusCardCollapsed, setIsStatusCardCollapsed] = useState(false);
-  const [campaignLiveStates, setCampaignLiveStates] = useState<
-    Record<string, CampaignLiveState>
-  >({});
+  const [campaignLiveStates, setCampaignLiveStates] = useState<Record<string, CampaignLiveState>>(
+    {},
+  );
   const [inventorySubTab, setInventorySubTab] = useState<"backpack" | "skill-tree">("backpack");
   const [desktopTab, setDesktopTab] = useState<"skills" | "backpack" | "skill-tree">("skills");
   const [availableSkillPoints, setAvailableSkillPoints] = useState(0);
@@ -216,7 +220,12 @@ export function CharacterDetail() {
   const [manualInitiative, setManualInitiative] = useState("");
   const [defenseRequestPayload, setDefenseRequestPayload] =
     useState<DefenseReactionRequestPayload | null>(null);
-  const [campaignRulesEngine, setCampaignRulesEngine] = useState<string | null>(null);
+  const [campaignEngine, setCampaignRulesEngine] = useState<string | null>(null);
+  const campaignRulesEngine = campaignEngine ?? (character?.pf2e ? "pf2e" : null);
+  const isPf2eCampaign = campaignRulesEngine === "pf2e";
+  const attributeLabels = isPf2eCampaign
+    ? { ...ATTRIBUTE_LABELS, vigor: "Constituição", empatia: "Sabedoria", sorte: "Carisma" }
+    : ATTRIBUTE_LABELS;
 
   // Pontos de Sombra (RF-045, D-26)
   const [showShadowModal, setShowShadowModal] = useState(false);
@@ -500,10 +509,7 @@ export function CharacterDetail() {
       }));
     };
 
-    const handleWorldChange = (payload: {
-      campaignId?: string;
-      world?: LiveWorldInfo | null;
-    }) => {
+    const handleWorldChange = (payload: { campaignId?: string; world?: LiveWorldInfo | null }) => {
       if (!payload?.campaignId) return;
       setCampaignLiveStates((prev) => ({
         ...prev,
@@ -877,11 +883,15 @@ export function CharacterDetail() {
     reaction: "dodge" | "block",
     details: string,
     damageTaken: number,
+    degree?: Pf2eDegreeOfSuccess,
   ) => {
     if (!character || !defenseRequestPayload) return;
 
     const currentTarget = combatState?.combatants.find(
-      (combatant) => combatant.id === character.id,
+      (combatant) =>
+        combatant.id === character.id ||
+        combatant.characterId === character.id ||
+        combatant.id === `character:${character.id}`,
     );
     const updatedTarget = currentTarget ? applyHpChange(currentTarget, -damageTaken) : null;
     if (updatedTarget && combatState) {
@@ -928,7 +938,10 @@ export function CharacterDetail() {
       rollType: "defesa",
       formula: reaction === "dodge" ? "Esquiva (Estática)" : "Bloqueio (Mitigação)",
       result: damageTaken,
-      diceDetail: details,
+      degree,
+      diceDetail: degree
+        ? `Ataque de ${defenseRequestPayload.attackerName} contra ${character.name}: ${details}`
+        : details,
       senderRole: "player",
     });
 
@@ -1318,9 +1331,7 @@ export function CharacterDetail() {
       }
 
       const resetSuffix =
-        resetAbilitiesCount > 0
-          ? ` · ${resetAbilitiesCount} habilidade(s) recarregada(s).`
-          : ".";
+        resetAbilitiesCount > 0 ? ` · ${resetAbilitiesCount} habilidade(s) recarregada(s).` : ".";
       addToast(
         `${REST_OPTIONS[restType].label}: recuperados +${result.hpRecovered} HP e +${result.manaRecovered} MP${resetSuffix}`,
         "success",
@@ -1367,7 +1378,9 @@ export function CharacterDetail() {
     // Set loading state and roll after 3 seconds
     setIsRollingDice(true);
 
-    const stats = getDerivedStats(character.attributes, character.level);
+    const stats = isPf2eCampaign
+      ? pf2eSystem.getDerivedStats(character.attributes, character.level)
+      : getDerivedStats(character.attributes, character.level);
     const baseMod = stats.modifiers[attr];
     const activeTreeModifiers = (skillTreeEffects?.rollModifiers ?? []).filter((rm, idx) =>
       activeRollModifierKeys.includes(`${rm.sourceNodeId}:${rm.scope}:${idx}`),
@@ -1377,13 +1390,13 @@ export function CharacterDetail() {
       return /^[+-]?\d+$/.test(trimmed) ? sum + Number(trimmed) : sum;
     }, 0);
     const mod = baseMod + extraNumericTreeBonus;
-    const luckMod = stats.modifiers.sorte;
+    const luckMod = isPf2eCampaign ? 0 : stats.modifiers.sorte;
     const rollRes = rollD20WithModifier(mod, luckMod);
     showDice3D(d20s(rollRes.die));
 
     setTimeout(() => {
       const total = rollRes.total;
-      const label = ATTRIBUTE_LABELS[attr];
+      const label = attributeLabels[attr];
       const luckDetail =
         rollRes.luckActivated && rollRes.luckRoll
           ? ` [Sorte: ${rollRes.luckRoll.original} → ${rollRes.luckRoll.final}]`
@@ -1499,9 +1512,10 @@ export function CharacterDetail() {
     return null;
   }
 
-  const stats = getDerivedStats(character.attributes, character.level);
-  const effectiveBlock =
-    typeof character.block === "number" ? character.block : stats.block;
+  const stats = isPf2eCampaign
+    ? pf2eSystem.getDerivedStats(character.attributes, character.level)
+    : getDerivedStats(character.attributes, character.level);
+  const effectiveBlock = typeof character.block === "number" ? character.block : stats.block;
   const treeArmorClassBonus = skillTreeEffects?.statBonuses.armor_class ?? 0;
   const treeSpeedBonus = skillTreeEffects?.statBonuses.speed ?? 0;
   const treeExtraTrainedSkills = skillTreeEffects?.statBonuses.extra_trained_skills ?? 0;
@@ -1523,8 +1537,48 @@ export function CharacterDetail() {
     100,
     Math.max(0, (character.hitPointsCurrent / Math.max(character.hitPointsMax, 1)) * 100),
   );
-  const isPf2eCampaign = campaignRulesEngine === "pf2e";
+  const training = classTraining(character.pf2e?.classKey);
   const inventoryRows: Pf2eWeaponRow[] = Array.isArray(inventoryItems) ? inventoryItems : [];
+
+  const pf2eSkills = (
+    <Pf2eSheetSkills
+      characterId={character.id}
+      level={character.level}
+      attributes={character.attributes}
+      ranks={character.pf2e?.ranks}
+      onRank={async (key, rank) => {
+        const ranks = { ...character.pf2e?.ranks, [key]: rank };
+        const res = await fetch(`/api/characters/${character.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pf2eRanks: ranks }),
+        });
+        if (!res.ok) throw new Error("Falha ao salvar proficiência");
+        setCharacter((prev) => (prev ? { ...prev, pf2e: { ...prev.pf2e, ranks } } : prev));
+      }}
+      onCheck={(name, bonus, dc, rank) => {
+        const check = pf2eSystem.resolveTest("d20_mod", bonus, dc);
+        const title = `[${PF2E_RANK_INFO[rank].letter}] ${name}`;
+        const formula = `1d20 ${bonus < 0 ? "-" : "+"} ${Math.abs(bonus)} vs CD ${dc}`;
+        const dice = d20s(check.total - bonus);
+        showDice3D(dice);
+        setActiveRollResult({ title, formula, result: check.total, detail: check.details });
+        if (character.campaignId)
+          rollDice({
+            campaignId: character.campaignId,
+            actorId: character.id,
+            actorName: character.name,
+            rollType: title,
+            formula,
+            result: check.total,
+            degree: check.degree,
+            diceDetail: check.details,
+            senderRole: "player",
+            rolledDice: dice,
+          });
+      }}
+    />
+  );
 
   const persistActorStatus = async (
     actor: { id: string; characterId?: string | null; npcId?: string | null; type?: string },
@@ -1777,7 +1831,7 @@ export function CharacterDetail() {
               <div className="flex min-w-0 items-center gap-2">
                 <LmAttributeIcon attribute={attr} size={isDesktop ? 24 : 28} className="shrink-0" />
                 <span className="truncate text-xs font-semibold text-secondary-pure">
-                  {ATTRIBUTE_LABELS[attr]}
+                  {attributeLabels[attr]}
                 </span>
               </div>
 
@@ -1819,9 +1873,7 @@ export function CharacterDetail() {
                   aria-pressed={isActive}
                   onClick={() =>
                     setActiveRollModifierKeys((prev) =>
-                      prev.includes(modKey)
-                        ? prev.filter((k) => k !== modKey)
-                        : [...prev, modKey],
+                      prev.includes(modKey) ? prev.filter((k) => k !== modKey) : [...prev, modKey],
                     )
                   }
                   className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] font-semibold transition-colors cursor-pointer touch-manipulation ${
@@ -1896,11 +1948,7 @@ export function CharacterDetail() {
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border bg-secondary-card"
                     style={{ borderColor: ability.branchColor }}
                   >
-                    <SkillTreeIcon
-                      name={ability.icon}
-                      size={15}
-                      className="text-secondary-pure"
-                    />
+                    <SkillTreeIcon name={ability.icon} size={15} className="text-secondary-pure" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -2074,8 +2122,9 @@ export function CharacterDetail() {
     </div>
   );
 
-  const backpackContentNode = (
+  const renderBackpack = (pf2eWeapons?: Pf2eSheetWeaponsProps) => (
     <CharacterContent
+      pf2eWeapons={pf2eWeapons}
       characterId={character.id}
       characterClassId={character.classId}
       characterRaceId={character.raceId}
@@ -2098,15 +2147,26 @@ export function CharacterDetail() {
       defaultType="items"
       allowedTypes={["items", "spells", "conditions"]}
       rulesEngine={campaignRulesEngine}
-      skillTreeImmunities={
-        skillTreeEffects?.conditionImmunities.map((c) => c.conditionName) ?? []
-      }
+      skillTreeImmunities={skillTreeEffects?.conditionImmunities.map((c) => c.conditionName) ?? []}
       skillTreeMaxSpellCircle={skillTreeEffects?.maxSpellCircleUnlocked ?? 0}
       isTurnLocked={isTurnLocked}
       onStartRolling={() => setIsRollingDice(true)}
       onEndRolling={() => setIsRollingDice(false)}
       onPersistActorStatus={persistActorStatus}
     />
+  );
+
+  const weaponProps = {
+    rows: inventoryRows,
+    level: character.level,
+    attributes: character.attributes,
+    weaponRank: training.weapon,
+    onRollAttack: handlePf2eWeaponRoll,
+  };
+  const pf2eWeaponsNode = combatState?.active ? (
+    renderBackpack(weaponProps)
+  ) : (
+    <Pf2eSheetWeapons {...weaponProps} />
   );
 
   const skillTreeNode = (
@@ -2248,6 +2308,8 @@ export function CharacterDetail() {
                   rulesEngine={campaignRulesEngine}
                   attributes={character.attributes}
                   level={character.level}
+                  armorRank={training.armor}
+                  saveRanks={training.saves}
                   armorClassBonus={treeArmorClassBonus}
                   saveBonus={treeSaveBonus}
                 />
@@ -2259,14 +2321,7 @@ export function CharacterDetail() {
             <div className="min-w-0 space-y-4">
               {activeAbilitiesNode}
 
-              {isPf2eCampaign && (
-                <Pf2eSheetWeapons
-                  rows={inventoryRows}
-                  level={character.level}
-                  attributes={character.attributes}
-                  onRollAttack={handlePf2eWeaponRoll}
-                />
-              )}
+              {isPf2eCampaign && pf2eWeaponsNode}
 
               <div className="space-y-4 rounded-2xl border border-secondary-border bg-secondary-card p-4 shadow-sm">
                 {/* Barra de 3 Abas do Desktop (Perícias é a primeira aba) */}
@@ -2345,9 +2400,7 @@ export function CharacterDetail() {
                     aria-label="Perícias do personagem"
                     className="space-y-3"
                   >
-                    {isPf2eCampaign && (
-                      <Pf2eSheetSkills characterId={character.id} level={character.level} />
-                    )}
+                    {isPf2eCampaign && pf2eSkills}
                     {skillsContentNode}
                   </section>
                 )}
@@ -2379,7 +2432,7 @@ export function CharacterDetail() {
                       {encumbranceBarNode}
                     </div>
 
-                    {backpackContentNode}
+                    {renderBackpack()}
                   </section>
                 )}
 
@@ -2422,6 +2475,8 @@ export function CharacterDetail() {
                     rulesEngine={campaignRulesEngine}
                     attributes={character.attributes}
                     level={character.level}
+                    armorRank={training.armor}
+                    saveRanks={training.saves}
                     armorClassBonus={treeArmorClassBonus}
                     saveBonus={treeSaveBonus}
                   />
@@ -2437,14 +2492,7 @@ export function CharacterDetail() {
                   {activeAbilitiesNode}
 
                   {/* Armas com os 3 ataques e penalidade de ataque múltiplo (MAP) */}
-                  {isPf2eCampaign && (
-                    <Pf2eSheetWeapons
-                      rows={inventoryRows}
-                      level={character.level}
-                      attributes={character.attributes}
-                      onRollAttack={handlePf2eWeaponRoll}
-                    />
-                  )}
+                  {isPf2eCampaign && pf2eWeaponsNode}
                 </div>
               )}
 
@@ -2491,9 +2539,7 @@ export function CharacterDetail() {
                   )}
 
                   {/* Perícias com proficiência TEML (Pathfinder 2e) */}
-                  {isPf2eCampaign && (
-                    <Pf2eSheetSkills characterId={character.id} level={character.level} />
-                  )}
+                  {isPf2eCampaign && pf2eSkills}
 
                   {/* Gerenciador completo de Perícias */}
                   {skillsContentNode}
@@ -2580,7 +2626,7 @@ export function CharacterDetail() {
                       {encumbranceBarNode}
 
                       {/* Conteúdo da Ficha (Itens, Magias, Habilidades, Condições) */}
-                      {backpackContentNode}
+                      {renderBackpack()}
                     </>
                   )}
                 </div>
@@ -2865,6 +2911,8 @@ export function CharacterDetail() {
           targetDestreza={character.attributes.destreza}
           targetLevel={character.level}
           rulesEngine={campaignRulesEngine}
+          armorRank={isPf2eCampaign ? training.armor : undefined}
+          armorBonus={isPf2eCampaign ? treeArmorClassBonus : 0}
           onRespond={handleRespondDefense}
           onClose={() => setDefenseRequestPayload(null)}
         />

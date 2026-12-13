@@ -194,6 +194,7 @@ export function MasterRoster({
             if (freshPlayer) {
               return {
                 ...actor,
+                attributes: rulesEngine === "pf2e" ? freshPlayer.attributes : undefined,
                 level: freshPlayer.level,
                 xp: freshPlayer.xp,
                 hitPoints: freshPlayer.hitPointsCurrent,
@@ -211,6 +212,8 @@ export function MasterRoster({
             if (freshNpc) {
               return {
                 ...actor,
+                attributes: rulesEngine === "pf2e" ? freshNpc.attributes : undefined,
+                pf2eAc: rulesEngine === "pf2e" ? freshNpc.pf2eStats?.ac : undefined,
                 level: freshNpc.level,
                 xp: freshNpc.xp,
                 hitPoints: freshNpc.hitPoints,
@@ -231,7 +234,7 @@ export function MasterRoster({
     } catch {
       setError("Erro de conexão. Tente novamente.");
     }
-  }, [campaignId]);
+  }, [campaignId, rulesEngine]);
 
   const handleDropActor = useCallback(
     (e: React.DragEvent) => {
@@ -705,22 +708,26 @@ export function MasterRoster({
     }
   };
 
-  const toActor = (player: RosterPlayer): RosterActor => ({
-    kind: "character",
-    id: player.id,
-    name: player.name,
-    imageUrl: player.imageUrl,
-    level: player.level,
-    xp: player.xp,
-    hitPoints: player.hitPointsCurrent,
-    hitPointsMax: player.hitPointsMax,
-    manaPoints: player.manaPointsCurrent,
-    manaPointsMax: player.manaPointsMax,
-    conditions: player.conditions,
-    status: player.status,
-    system: player.system,
-    origin: player.origin,
-  });
+  const toActor = useCallback(
+    (player: RosterPlayer): RosterActor => ({
+      kind: "character",
+      id: player.id,
+      attributes: rulesEngine === "pf2e" ? player.attributes : undefined,
+      name: player.name,
+      imageUrl: player.imageUrl,
+      level: player.level,
+      xp: player.xp,
+      hitPoints: player.hitPointsCurrent,
+      hitPointsMax: player.hitPointsMax,
+      manaPoints: player.manaPointsCurrent,
+      manaPointsMax: player.manaPointsMax,
+      conditions: player.conditions,
+      status: player.status,
+      system: player.system,
+      origin: player.origin,
+    }),
+    [rulesEngine],
+  );
 
   const actors = useMemo<RosterActor[]>(
     () => [
@@ -728,6 +735,8 @@ export function MasterRoster({
       ...roster.npcs.map((npc) => ({
         kind: "npc" as const,
         id: npc.id,
+        attributes: rulesEngine === "pf2e" ? npc.attributes : undefined,
+        pf2eAc: rulesEngine === "pf2e" ? npc.pf2eStats?.ac : undefined,
         name: npc.name,
         imageUrl: npc.imageUrl,
         level: npc.level,
@@ -740,14 +749,13 @@ export function MasterRoster({
         xpReward: npc.xpReward,
       })),
     ],
-    [roster.npcs, roster.players],
+    [roster.npcs, roster.players, rulesEngine, toActor],
   );
 
   const selectedWorld =
     worlds.find((w) => w.id === selectedWorldId) ??
     externalWorlds?.find((w) => w.id === selectedWorldId);
-  const selectableWorlds =
-    externalWorlds && externalWorlds.length > 0 ? externalWorlds : worlds;
+  const selectableWorlds = externalWorlds && externalWorlds.length > 0 ? externalWorlds : worlds;
   const isCarouselVisible =
     showRoster &&
     sceneMods.carousel !== "hidden" &&
@@ -957,9 +965,7 @@ export function MasterRoster({
       <div
         data-testid="mesa-canvas-container"
         className={`relative flex-1 min-h-[220px] overflow-hidden rounded-lg border mb-1.5 ${
-          isMissing
-            ? "border-zinc-800 bg-[#0a0b0d]"
-            : "border-dominant-border bg-dominant-deep"
+          isMissing ? "border-zinc-800 bg-[#0a0b0d]" : "border-dominant-border bg-dominant-deep"
         }`}
       >
         {!showCanvas && !showMap ? (
@@ -1306,6 +1312,7 @@ export function MasterRoster({
             vigor: (a as unknown as { attributes?: { vigor?: number } }).attributes?.vigor ?? 10,
             destreza:
               (a as unknown as { attributes?: { destreza?: number } }).attributes?.destreza ?? 10,
+            pf2eAc: a.pf2eAc,
             level: a.level ?? 1,
             hpCurrent: a.hitPoints ?? 15,
             hpMax: a.hitPointsMax ?? 15,

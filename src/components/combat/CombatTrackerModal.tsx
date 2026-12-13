@@ -14,6 +14,7 @@ interface CombatTrackerModalProps {
     type: "character" | "npc";
     vigor: number;
     destreza: number;
+    pf2eAc?: number;
     level: number;
     hpCurrent: number;
     hpMax: number;
@@ -51,6 +52,7 @@ export function CombatTrackerModal({
       manaMax: actor.manaMax,
       vigor: actor.vigor,
       destreza: actor.destreza,
+      pf2eAc: actor.pf2eAc,
       level: actor.level,
       avatarUrl: actor.avatarUrl,
     }));

@@ -12,6 +12,7 @@ const SYSTEM_META: Record<string, { label: string; order: number }> = {
   d20_mod: { label: "D&D / d20", order: 1 },
   dual_d20_sum: { label: "2d20 somado", order: 2 },
   fallout_2d20: { label: "Fallout 2d20", order: 3 },
+  pf2e: { label: "Pathfinder 2e", order: 5 },
   missing_zero: { label: "MISSING", order: 4 },
 };
 
@@ -29,15 +30,13 @@ function renderSystemBadge(rulesEngine: string) {
 
   return (
     <span className="inline-flex items-center gap-1 rounded bg-dominant-dark/90 border border-dominant-border px-2 py-1 text-secondary-pure text-[11px] drop-shadow-sm">
-      {rulesEngine === "missing_zero" ? (
+      {rulesEngine === "pf2e" ? (
+        "Pathfinder 2e"
+      ) : rulesEngine === "missing_zero" ? (
         "MISSING — Edição ZERO"
       ) : rulesEngine === "d20_mod" ? (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img
-          src="/DD-Logo.png"
-          alt="D&D"
-          className="h-4 w-auto object-contain inline-block"
-        />
+        <img src="/DD-Logo.png" alt="D&D" className="h-4 w-auto object-contain inline-block" />
       ) : (
         "2d20 somado"
       )}
@@ -107,7 +106,7 @@ export function CampaignList() {
   }, []);
 
   const resumeCampaign = useMemo(
-    () => (lastCampaignId ? campaigns.find((c) => c.id === lastCampaignId) ?? null : null),
+    () => (lastCampaignId ? (campaigns.find((c) => c.id === lastCampaignId) ?? null) : null),
     [campaigns, lastCampaignId],
   );
 
@@ -252,7 +251,11 @@ export function CampaignList() {
         </div>
 
         {systemChips.length > 2 && (
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por sistema">
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            role="group"
+            aria-label="Filtrar por sistema"
+          >
             {systemChips.map((chip) => {
               const isSelected = systemFilter === chip.id;
               return (
