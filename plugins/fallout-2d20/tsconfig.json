@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "noEmit": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "compilerOptions": { "baseUrl": "../..", "paths": { "@libmork/sdk": ["packages/sdk/src/index.ts"], "@libmork/sdk/*": ["packages/sdk/src/*"] } },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "manifest.json"],
+  "exclude": ["node_modules", "dist", "release"]
+}

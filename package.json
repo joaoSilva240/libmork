@@ -33,6 +33,7 @@
     "db:apply-world-time": "node scripts/apply-world-time-migration.js",
     "db:apply-skill-tree": "node scripts/apply-skill-tree-migration.js",
     "db:apply-skill-tree-grants": "node scripts/apply-skill-tree-grants-migration.js",
+    "db:migrate-fallout-plugin": "tsx scripts/migrate-fallout-plugin.ts",
     "db:sync-class-trees": "node scripts/sync-legacy-class-skill-trees.js",
     "storage:migrate-to-s3": "tsx scripts/migrate-uploads-to-s3.ts",
     "storage:mirror-catalog": "tsx scripts/mirror-existing-catalog-art.ts",

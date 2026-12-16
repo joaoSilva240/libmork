@@ -1,0 +1,13 @@
+import * as React from "react";
+import type { DiceRollerModalProps, SessionLogItemProps } from "@libmork/sdk";
+export const PipBoyPaperdoll: React.FC<{ parts?: Record<string, unknown> }> = ({ parts = {} }) => <div className="fallout-paperdoll" aria-label="Paperdoll Fallout">{["head","torso","armL","armR","legL","legR"].map((part) => <span key={part} data-status={String((parts[part] as { status?: string } | undefined)?.status ?? "healthy")}>{part}</span>)}</div>;
+export const PipBoyPortrait: React.FC<{ name: string }> = ({ name }) => <div className="fallout-portrait" aria-label={`Retrato de ${name}`}>☢</div>;
+export const PipBoySlider: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = (props) => <input type="range" {...props}/>;
+export const PipBoyTabNav: React.FC<{ tabs: string[]; active: string; onSelect: (tab: string) => void }> = ({ tabs, active, onSelect }) => <nav className="fallout-tabs">{tabs.map((tab) => <button key={tab} aria-pressed={active===tab} onClick={() => onSelect(tab)}>{tab}</button>)}</nav>;
+export const PipBoyItemPickerModal: React.FC<{ onPick?: (item: unknown) => void }> = ({ onPick }) => <button onClick={() => onPick?.(null)}>Escolher item do compêndio</button>;
+export const PipBoyPerkPickerModal: React.FC<{ onPick?: (perk: unknown) => void }> = ({ onPick }) => <button onClick={() => onPick?.(null)}>Escolher perk</button>;
+export const FalloutPerksTree: React.FC<Record<string, unknown>> = ({ perks = [] }) => <section><h3>Árvore de Perks</h3><ul>{(Array.isArray(perks) ? perks : []).map((perk, i) => <li key={`${String(perk)}-${i}`}>{String(perk)}</li>)}</ul></section>;
+export const APTrackerWidget: React.FC<{ partyAP: number; overseerAP: number }> = ({ partyAP, overseerAP }) => <output>AP Equipe {partyAP} · AP Supervisor {overseerAP}</output>;
+export const RadiationConditionChip: React.FC<{ stage: string }> = ({ stage }) => <span className="fallout-radiation-chip">☢ {stage}</span>;
+export const FalloutDiceRollerModal: React.FC<DiceRollerModalProps> = ({ isOpen, onClose, onRolled }) => isOpen ? <div className="fallout-panel" role="dialog"><h2>Dados de Combate</h2><button onClick={() => onRolled?.({ kind: "combat-dice" })}>Rolar</button><button onClick={onClose}>Fechar</button></div> : null;
+export const FalloutSessionLogItem: React.FC<SessionLogItemProps> = ({ entry }) => <span>{String(entry.payload.details ?? "Rolagem Fallout 2d20")}</span>;

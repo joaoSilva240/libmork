@@ -1,0 +1,30 @@
+{
+  "id": "fallout_2d20",
+  "name": "Fallout 2d20",
+  "version": "1.0.0",
+  "sdkVersion": "^1.0.0",
+  "description": "Sistema Fallout 2d20: Pip-Boy, regras 2d20, radiação, dados de combate, compêndios e painel do Supervisor.",
+  "author": { "name": "Libmork", "url": "https://github.com/joaoSilva240/libmork" },
+  "license": "MIT",
+  "repository": "https://github.com/joaoSilva240/libmork-system-fallout-2d20",
+  "categories": ["rpg-system", "post-apocalyptic"],
+  "tags": ["fallout", "2d20", "pip-boy", "modiphius"],
+  "schemaVersion": 1,
+  "characterJsonSchema": { "type": "object", "required": ["id", "ownerId", "campaignId", "name", "origin", "attributes", "skills", "hpCurrent", "hpMax", "radiation", "items", "perks", "bodyParts"] },
+  "entries": { "client": "./client.mjs", "rules": "./rules.mjs", "styles": "./styles.css" },
+  "permissions": ["characters:read", "characters:write", "campaign:state:read", "campaign:state:write", "compendium:read", "realtime:emit", "realtime:subscribe", "dice3d:roll", "pdf:open", "theme:apply"],
+  "capabilities": { "characterSheet": true, "characterCreator": true, "shieldPanels": true, "sessionLogItem": true, "diceRoller": true, "skillTree": true, "catalogPicker": true, "d20Combat": false, "securityLevel": "level1_declarative" },
+  "themes": [
+    { "id": "vault-tec", "label": "Vault-Tec", "description": "Azul Vault-Tec e dourado industrial para o Escudo do Mestre.", "target": "shield", "isDefault": true, "tokens": { "mode": "dark", "colors": { "dominant": { "pure": "#07111d", "deep": "#0b1c2d", "dark": "#102a43", "container": "#173a58", "border": "#285578" }, "secondary": { "pure": "#ffffff", "offwhite": "#eff7ff", "muted": "#a9c2d8", "border": "#47657d", "card": "#102538" }, "accent": { "primary": "#e2b335", "vibrant": "#ffd34e", "hover": "#ffe27b", "dark": "#957019", "glow": "rgba(255,211,78,.22)" } }, "fonts": { "heading": "Overseer, sans-serif", "body": "Overseer, sans-serif" }, "ui": { "borderRadius": "md", "textScale": "md", "iconScale": "md" }, "wcag": { "level": "AAA", "isAaaCompliant": true } } },
+    { "id": "pipboy", "label": "Pip-Boy", "description": "Verde fósforo para a ficha do sobrevivente.", "target": "sheet", "tokens": { "mode": "dark", "colors": { "dominant": { "pure": "#050a05", "deep": "#091109", "dark": "#0d190d", "container": "#142414", "border": "#315331" }, "secondary": { "pure": "#e7ffe7", "offwhite": "#d1f7d1", "muted": "#9bc49b", "border": "#385638", "card": "#101d10" }, "accent": { "primary": "#57e65a", "vibrant": "#8aff8d", "hover": "#b6ffb8", "dark": "#267a29", "glow": "rgba(87,230,90,.2)" } }, "fonts": { "heading": "Overseer, monospace", "body": "Overseer, monospace" }, "ui": { "borderRadius": "sm", "textScale": "md", "iconScale": "md" }, "wcag": { "level": "AAA", "isAaaCompliant": true } } }
+  ],
+  "fonts": [{ "family": "Overseer", "file": "assets/Overseer.otf", "format": "opentype", "weight": "400", "style": "normal", "display": "swap" }],
+  "compendiums": [
+    { "collectionType": "origins", "label": "Origens", "singularLabel": "Origem", "seedFile": "compendiums/origins.json", "searchableFields": ["name", "data.description"] },
+    { "collectionType": "items", "label": "Itens Fallout", "singularLabel": "Item", "seedFile": "compendiums/items.json", "searchableFields": ["name", "tags"], "facetFields": ["data.category", "data.rarity"], "tradable": true },
+    { "collectionType": "perks", "label": "Vantagens", "singularLabel": "Vantagem", "seedFile": "compendiums/perks.json", "searchableFields": ["name", "data.requirements"] },
+    { "collectionType": "conditions", "label": "Condições", "singularLabel": "Condição", "seedFile": "compendiums/conditions.json", "searchableFields": ["name"] }
+  ],
+  "documents": [{ "docKey": "core-rulebook", "title": "Fallout: The Roleplaying Game — Core Rulebook", "description": "Vincule seu PDF comercial para abrir as regras contextuais.", "language": "en", "source": { "type": "user-slot", "expectedEdition": "Core Rulebook", "publisher": "Modiphius Entertainment", "required": false }, "bookmarks": [{ "key": "character-creation", "label": "Criação de personagem", "page": 56 }, { "key": "combat", "label": "Combate", "page": 118 }, { "key": "radiation", "label": "Radiação", "page": 167 }] }],
+  "metadata": { "upstreamCoreSystemId": "fallout_2d20", "migration": "PostgreSQL fallout_characters/fallout_campaign_states to MongoDB character_sheets/campaign_system_states" }
+}

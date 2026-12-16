@@ -1,0 +1,5 @@
+[
+  { "slug": "stimpack", "name": "Stimpak", "tags": ["consumable", "medicine"], "data": { "category": "consumable", "sourceKey": "items/stimpack", "quantity": 1, "weight": 0.1 } },
+  { "slug": "radaway", "name": "RadAway", "tags": ["consumable", "radiation"], "data": { "category": "consumable", "sourceKey": "items/radaway", "quantity": 1, "weight": 0.1 } },
+  { "slug": "10mm-pistol", "name": "Pistola 10mm", "tags": ["weapon", "small-guns"], "data": { "category": "weapon", "sourceKey": "weapons/10mm-pistol", "damageType": "physical", "skill": "small_guns" } }
+]
