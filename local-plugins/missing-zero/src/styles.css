@@ -1,0 +1,18 @@
+.missing-zero-theme,
+.missing-zero-theme * {
+  --missing-paper: #e9dfc5;
+  --missing-ink: #283a4a;
+  --missing-vhs-blue: #6d95b5;
+}
+
+.missing-zero-theme .missing-zero-card {
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 1.72rem, rgb(109 149 181 / 16%) 1.74rem, transparent 1.78rem);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 35%);
+  font-family: "Courier New", monospace;
+}
+
+.missing-zero-theme input,
+.missing-zero-theme select {
+  accent-color: var(--missing-vhs-blue);
+  color: var(--missing-paper);
+}
