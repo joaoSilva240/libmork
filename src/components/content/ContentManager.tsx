@@ -20,6 +20,7 @@ import { LibraryNpcs } from "@/components/npcs/LibraryNpcs";
 import { LibraryWorlds } from "@/components/worlds/LibraryWorlds";
 import { LibraryDocuments } from "@/components/library/LibraryDocuments";
 import { getCsrfToken } from "@/lib/client/csrf";
+import { CompendiumManager } from "@/components/compendium/CompendiumManager";
 
 type FieldDef = {
   name: string;
@@ -420,6 +421,10 @@ export function extractItemDamageInfo(item: Record<string, unknown>): {
 }
 
 export function ContentManager({ basePath, title }: ContentManagerProps) {
+  const [libraryMode, setLibraryMode] = useState<"core" | "compendium">("core");
+  const [compendiumSystems, setCompendiumSystems] = useState<Array<{ systemId: string; name: string }>>([]);
+  const [compendiumSystemId, setCompendiumSystemId] = useState("libmork");
+  useEffect(() => { void fetch("/api/compendium/systems").then((r) => r.json()).then((json) => { const systems = json.data ?? []; setCompendiumSystems(systems); if (systems.length) setCompendiumSystemId(systems[0].systemId); }).catch(() => undefined); }, []);
   const [activeType, setActiveType] = useState<ManagerContentType>("skills");
   const [selectedSkillTreeClassId, setSelectedSkillTreeClassId] = useState<string | null>(null);
   const campaignIdFromPath =
@@ -1003,6 +1008,18 @@ export function ContentManager({ basePath, title }: ContentManagerProps) {
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-purple-900/50 bg-gray-950/70 p-3">
+        <label className="text-sm font-semibold text-gray-200">Biblioteca
+          <select aria-label="Área da Biblioteca" className="ml-2 rounded bg-gray-900 p-2" value={libraryMode} onChange={(event) => setLibraryMode(event.target.value as "core" | "compendium")}>
+            <option value="core">Biblioteca Core (Mundos &amp; Documentos/PDFs)</option>
+            <option value="compendium">Compêndios por Sistema</option>
+          </select>
+        </label>
+        {libraryMode === "compendium" && <label className="text-sm text-gray-200">Sistema
+          <select aria-label="Sistema" className="ml-2 rounded bg-gray-900 p-2" value={compendiumSystemId} onChange={(event) => setCompendiumSystemId(event.target.value)}>{compendiumSystems.map((system) => <option key={system.systemId} value={system.systemId}>{system.name}</option>)}</select>
+        </label>}
+      </div>
+      {libraryMode === "compendium" ? <CompendiumManager key={compendiumSystemId} systemId={compendiumSystemId} campaignId={campaignIdFromPath} /> : <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl font-bold text-secondary-pure">{title}</h2>
 
@@ -2686,6 +2703,7 @@ export function ContentManager({ basePath, title }: ContentManagerProps) {
           </div>
         </div>
       )}
+      </div>}
     </div>
   );
 }
