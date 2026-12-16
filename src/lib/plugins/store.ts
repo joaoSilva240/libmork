@@ -55,7 +55,7 @@ export async function installPluginPackage(buffer: Buffer, contentType: string, 
       license: manifest.license, categories: manifest.categories ?? [], permissions: manifest.permissions,
       characterSchema: manifest.characterJsonSchema, compendiums: (manifest.compendiums ?? []).map((c) => ({ collectionType: c.collectionType, label: c.label, icon: c.icon, jsonSchema: c.itemSchema })),
       documents: (manifest.documents ?? []).map((d) => ({ docKey: d.docKey, title: d.title, sourceType: d.source.type, pathOrUrl: d.source.type === "bundled" ? d.source.path : d.source.type === "external" ? d.source.url : undefined, bookmarks: (d.bookmarks ?? []).map(({ key, label, page }) => ({ key, label, page })) })),
-      themes: (manifest.themes ?? []).map((t) => t.id), rawManifest: manifest,
+      themes: (manifest.themes ?? []).map((t) => t.id), rawManifest: manifest as unknown as Record<string, unknown>,
     });
     const themeRepo = new ThemeRepo(mongo);
     for (const theme of manifest.themes ?? []) {
