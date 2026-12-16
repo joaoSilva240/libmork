@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -18,10 +18,25 @@ import {
 import { Button, Form, Input } from "@/components/ui";
 import { InitialContentModal } from "@/components/campaigns/InitialContentModal";
 import type { RulesEngine } from "@/lib/utils/constants";
-import { themes, type ThemeName, evaluateThemeContrast } from "@/lib/theme";
+import { useTheme } from "@/context/ThemeContext";
+import {
+  themes,
+  getThemeById,
+  listThemes,
+  type ThemeName,
+  evaluateThemeContrast,
+} from "@/lib/theme";
 
 export function CampaignForm() {
   const router = useRouter();
+  const { availableThemes } = useTheme();
+
+  const shieldThemes = useMemo(() => {
+    const source = availableThemes.length > 0 ? availableThemes : listThemes({ target: "shield" });
+    return source
+      .filter((t) => t.name !== "custom")
+      .filter((t) => (t.target ?? "both") === "shield" || (t.target ?? "both") === "both");
+  }, [availableThemes]);
 
   // Estados dos Campos Principais (Coluna 1)
   const [name, setName] = useState("");
@@ -654,8 +669,7 @@ export function CampaignForm() {
                 role="radiogroup"
                 aria-label="Seleção de tema da campanha"
               >
-                {Object.values(themes)
-                  .filter((t) => t.name !== "custom")
+                {shieldThemes
                   .filter((t) => (themeModeFilter === "all" ? true : t.mode === themeModeFilter))
                   .map((t) => {
                     const isSelected = selectedTheme === t.name;
@@ -692,6 +706,14 @@ export function CampaignForm() {
                             >
                               {t.mode === "dark" ? "Escuro" : "Claro"}
                             </span>
+                            {t.origin === "plugin" && (
+                              <span
+                                data-testid={`campaign-theme-plugin-badge-${t.name}`}
+                                className="text-[9px] px-1.5 py-0.2 rounded font-mono bg-purple-950/70 text-purple-200 border border-purple-700/50 truncate"
+                              >
+                                {t.systemId ? `Plugin · ${t.systemId}` : "Plugin"}
+                              </span>
+                            )}
                           </div>
                           {isSelected && (
                             <span className="h-2 w-2 rounded-full bg-purple-400 shrink-0" />
@@ -1095,7 +1117,10 @@ export function CampaignForm() {
 
               {/* Card Simulado */}
               {(() => {
-                const previewTheme = themes[selectedTheme] || themes["default-dark"];
+                const previewTheme =
+                  shieldThemes.find((t) => t.name === selectedTheme) ??
+                  getThemeById(selectedTheme) ??
+                  themes["default-dark"];
                 return (
                   <div
                     className="relative overflow-hidden rounded-xl border p-5 shadow-xl transition-all"

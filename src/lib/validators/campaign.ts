@@ -18,7 +18,7 @@ export const createCampaignSchema = z.object({
   difficultyModifierShadowPoints: z.number().int().min(0).default(0),
   coverImageUrl: z.string().url().or(z.string().startsWith("/")).optional().nullable(),
   worldMapUrl: z.string().url().or(z.string().startsWith("/")).optional().nullable(),
-  theme: z.string().max(50).optional().default("default-dark"),
+  theme: z.string().max(120).optional().default("default-dark"),
   dice3dPlayersEnabled: z.boolean().optional().default(true),
   dice3dMasterEnabled: z.boolean().optional().default(true),
   initialNpcIds: z.array(z.string().uuid()).optional().default([]),
@@ -39,7 +39,7 @@ export const updateCampaignSchema = z.object({
   difficultyModifierShadowPoints: z.number().int().min(0).optional(),
   coverImageUrl: z.string().url().or(z.string().startsWith("/")).optional().nullable(),
   worldMapUrl: z.string().url().or(z.string().startsWith("/")).optional().nullable(),
-  theme: z.string().max(50).optional(),
+  theme: z.string().max(120).optional(),
   dice3dPlayersEnabled: z.boolean().optional(),
   dice3dMasterEnabled: z.boolean().optional(),
 });

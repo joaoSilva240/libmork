@@ -2,9 +2,20 @@
 // Libmork — Sistema de Temas e Acessibilidade (WCAG AAA)
 // =============================================================================
 
-export type ThemeMode = "dark" | "light";
+import {
+  buildPluginThemeId,
+  parsePluginThemeId,
+  type PluginThemeDefinition,
+  type PluginThemeOrigin,
+  type PluginThemeTarget,
+} from "@libmork/sdk";
+import type { ThemeDocument, UpsertThemeInput } from "@/lib/persistence/types";
 
-export type ThemeName =
+export type ThemeMode = "dark" | "light";
+export type ThemeTarget = PluginThemeTarget;
+export type ThemeOrigin = PluginThemeOrigin;
+
+export type BuiltinThemeName =
   | "default-dark"
   | "crimson-dark"
   | "emerald-dark"
@@ -18,6 +29,17 @@ export type ThemeName =
   | "nordic-light"
   | "high-contrast-light"
   | "custom";
+
+export type ThemeName = string;
+
+export interface ThemeCustomFontFace {
+  family: string;
+  src: string;
+  weight?: string;
+  style?: string;
+  format?: string;
+  display?: string;
+}
 
 export type FontFamilyId =
   | "cinzel"
@@ -573,6 +595,16 @@ export interface ThemeConfig {
   description: string;
   mode: ThemeMode;
   badge?: string;
+  target?: ThemeTarget;
+  systemId?: string | null;
+  origin?: ThemeOrigin;
+  scopeClass?: string;
+  stylesheetUrl?: string;
+  customFaces?: ThemeCustomFontFace[];
+  cssVariables?: Record<string, string>;
+  customCss?: string;
+  ownerId?: string | null;
+  version?: number;
   colors: ThemeColors;
   fonts: ThemeFonts;
   ui?: ThemeUiDetails;
@@ -771,12 +803,15 @@ export function evaluateThemeContrast(theme: ThemeConfig): {
 // Coleção de Temas Padrão (Dark e Light) — Todos com Contraste AAA Garantido
 // =============================================================================
 
-export const themes: Record<ThemeName, ThemeConfig> = {
+export const themes: Record<BuiltinThemeName, ThemeConfig> = {
   "default-dark": {
     name: "default-dark",
     label: "Roxo Abissal",
     description: "Tema escuro padrão com toques arcanos de ametista e alto contraste.",
     mode: "dark",
+    target: "both",
+    systemId: null,
+    origin: "core",
     colors: {
       dominant: {
         pure: "#000000",
@@ -814,6 +849,9 @@ export const themes: Record<ThemeName, ThemeConfig> = {
     label: "Carmesim Vampírico",
     description: "Tons góticos profundos de sangue e rubi em atmosfera de terror.",
     mode: "dark",
+    target: "both",
+    systemId: null,
+    origin: "core",
     colors: {
       dominant: {
         pure: "#050203",
@@ -851,6 +889,9 @@ export const themes: Record<ThemeName, ThemeConfig> = {
     label: "Esmeralda & Floresta",
     description: "Verde esmeralda druídico em ambiente soturno de floresta antiga.",
     mode: "dark",
+    target: "both",
+    systemId: null,
+    origin: "core",
     colors: {
       dominant: {
         pure: "#020704",
@@ -888,6 +929,9 @@ export const themes: Record<ThemeName, ThemeConfig> = {
     label: "Ouro & Âmbar Solar",
     description: "Tons quentes de ouro forjado, tochas e tabernas acolhedoras.",
     mode: "dark",
+    target: "both",
+    systemId: null,
+    origin: "core",
     colors: {
       dominant: {
         pure: "#050401",
@@ -925,6 +969,9 @@ export const themes: Record<ThemeName, ThemeConfig> = {
     label: "Safira Astral",
     description: "Azul cósmico e estrelado com excelente clareza visual e serenidade.",
     mode: "dark",
+    target: "both",
+    systemId: null,
+    origin: "core",
     colors: {
       dominant: {
         pure: "#02050b",
@@ -963,6 +1010,9 @@ export const themes: Record<ThemeName, ThemeConfig> = {
     description: "Azul icônico dos Refúgios Vault-Tec com detalhes em amarelo-ouro e alto contraste.",
     mode: "dark",
     badge: "Especial",
+    target: "both",
+    systemId: null,
+    origin: "core",
     colors: {
       dominant: {
         pure: "#031326",
@@ -1001,6 +1051,9 @@ export const themes: Record<ThemeName, ThemeConfig> = {
     description: "Preto e pergaminho da prancha Monochrome Grimdark, com destaque em areia e bronze.",
     mode: "dark",
     badge: "Especial",
+    target: "both",
+    systemId: null,
+    origin: "core",
     colors: {
       dominant: {
         pure: "#0B0B0B",
@@ -1042,6 +1095,9 @@ export const themes: Record<ThemeName, ThemeConfig> = {
     label: "Alto Contraste Preto",
     description: "Preto absoluto com 21:1 de contraste para máxima acessibilidade visual.",
     mode: "dark",
+    target: "both",
+    systemId: null,
+    origin: "core",
     colors: {
       dominant: {
         pure: "#000000",
@@ -1079,6 +1135,9 @@ export const themes: Record<ThemeName, ThemeConfig> = {
     label: "Pergaminho RPG (Claro)",
     description: "Tons de pergaminho antigo com texto em tinta nanquim de alto contraste.",
     mode: "light",
+    target: "both",
+    systemId: null,
+    origin: "core",
     colors: {
       dominant: {
         pure: "#efe5cd",
@@ -1116,6 +1175,9 @@ export const themes: Record<ThemeName, ThemeConfig> = {
     label: "Alabastro Puro (Claro)",
     description: "Tema claro moderno e imaculado com destaque roxo real em padrão AAA.",
     mode: "light",
+    target: "both",
+    systemId: null,
+    origin: "core",
     colors: {
       dominant: {
         pure: "#e2e8f0",
@@ -1153,6 +1215,9 @@ export const themes: Record<ThemeName, ThemeConfig> = {
     label: "Névoa Morkvold (Claro)",
     description: "Prata e azul nórdico para ambientes claros, frios e minimalistas.",
     mode: "light",
+    target: "both",
+    systemId: null,
+    origin: "core",
     colors: {
       dominant: {
         pure: "#cbd5e1",
@@ -1190,6 +1255,9 @@ export const themes: Record<ThemeName, ThemeConfig> = {
     label: "Alto Contraste Branco",
     description: "Branco e preto absolutos com contraste total de 21:1 para máxima legibilidade.",
     mode: "light",
+    target: "both",
+    systemId: null,
+    origin: "core",
     colors: {
       dominant: {
         pure: "#ffffff",
@@ -1227,6 +1295,9 @@ export const themes: Record<ThemeName, ThemeConfig> = {
     label: "Personalizado",
     description: "Cores e fontes personalizadas pelo usuário com verificação de contraste AAA.",
     mode: "dark",
+    target: "both",
+    systemId: null,
+    origin: "user",
     colors: {
       dominant: {
         pure: "#000000",
@@ -1260,143 +1331,954 @@ export const themes: Record<ThemeName, ThemeConfig> = {
   },
 };
 
-export const DEFAULT_THEME: ThemeName = "default-dark";
+export const DEFAULT_THEME: BuiltinThemeName = "default-dark";
 export const THEME_STORAGE_KEY = "libmork:theme-config";
 
+export function isBuiltinThemeName(name: string): name is BuiltinThemeName {
+  return Object.prototype.hasOwnProperty.call(themes, name);
+}
+
 // =============================================================================
-// Aplicação no DOM e Persistência
+// Conversão Pura: ThemeConfig <-> ThemeDocument (MongoDB) <-> PluginThemeDefinition (SDK)
 // =============================================================================
 
-export function applyTheme(config: ThemeConfig): void {
-  if (typeof document === "undefined") return;
+function resolveValidFontId(
+  id: string | undefined,
+  fallback: FontFamilyId,
+  disallowHeadingOnly = false,
+): FontFamilyId {
+  if (id && Object.prototype.hasOwnProperty.call(AVAILABLE_FONTS, id)) {
+    const candidate = id as FontFamilyId;
+    if (!disallowHeadingOnly || !AVAILABLE_FONTS[candidate].headingOnly) {
+      return candidate;
+    }
+  }
+  return fallback;
+}
 
-  const root = document.documentElement;
-  root.setAttribute("data-theme", config.name);
-  root.setAttribute("data-theme-mode", config.mode);
-  root.style.colorScheme = config.mode;
+function resolveValidFontPresetId(id: string | undefined): FontPresetId | undefined {
+  if (id && Object.prototype.hasOwnProperty.call(FONT_PRESETS, id)) {
+    return id as FontPresetId;
+  }
+  return undefined;
+}
+
+function resolveStylesheetUrl(cssFile?: string, stylesheetBaseUrl?: string): string | undefined {
+  if (!cssFile || typeof cssFile !== "string") return undefined;
+  const trimmed = cssFile.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith("/") || /^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  if (stylesheetBaseUrl) {
+    const cleanBase = stylesheetBaseUrl.replace(/\/+$/, "");
+    const cleanFile = trimmed.replace(/^\/+/, "");
+    return `${cleanBase}/${cleanFile}`;
+  }
+  return trimmed;
+}
+
+function isPluginThemeDefinitionInput(
+  input: ThemeConfig | PluginThemeDefinition,
+): input is PluginThemeDefinition {
+  return "tokens" in input && !("colors" in input);
+}
+
+export function pluginThemeDefinitionToConfig(
+  def: PluginThemeDefinition,
+  options?: {
+    stylesheetBaseUrl?: string;
+    customFaces?: ThemeCustomFontFace[];
+  },
+): ThemeConfig {
+  const parsedId = parsePluginThemeId(def.themeId);
+  const canonicalName = parsedId
+    ? buildPluginThemeId(parsedId.systemId, parsedId.themeId)
+    : buildPluginThemeId(def.systemId, def.id);
+  const systemId = parsedId?.systemId ?? def.systemId;
+
+  const headingId = resolveValidFontId(def.tokens.fonts?.headingId, "cinzel");
+  const bodyId = resolveValidFontId(def.tokens.fonts?.bodyId, "sans", true);
+  const presetId = resolveValidFontPresetId(def.tokens.fonts?.presetId);
+
+  const heading = def.tokens.fonts?.heading?.trim() || AVAILABLE_FONTS[headingId].css;
+  const body = def.tokens.fonts?.body?.trim() || AVAILABLE_FONTS[bodyId].css;
+  const stylesheetUrl = resolveStylesheetUrl(def.cssFile, options?.stylesheetBaseUrl);
+
+  return {
+    name: canonicalName,
+    label: def.label,
+    description: def.description ?? `Tema do sistema ${systemId}`,
+    mode: def.tokens.mode,
+    ...(def.badge ? { badge: def.badge } : {}),
+    target: def.target,
+    systemId,
+    origin: def.origin ?? "plugin",
+    ...(def.scopeClass ? { scopeClass: def.scopeClass } : {}),
+    ...(stylesheetUrl ? { stylesheetUrl } : {}),
+    ...(options?.customFaces?.length
+      ? { customFaces: options.customFaces.map((f) => ({ ...f })) }
+      : {}),
+    ...(def.tokens.cssVariables ? { cssVariables: { ...def.tokens.cssVariables } } : {}),
+    ownerId: def.ownerId ?? null,
+    colors: {
+      dominant: { ...def.tokens.colors.dominant },
+      secondary: { ...def.tokens.colors.secondary },
+      accent: { ...def.tokens.colors.accent },
+    },
+    fonts: {
+      heading,
+      body,
+      headingId,
+      bodyId,
+      ...(presetId ? { presetId } : {}),
+    },
+    ui: def.tokens.ui ? { ...def.tokens.ui } : { ...DEFAULT_UI_DETAILS },
+  };
+}
+
+export function themeConfigToPluginDefinition(config: ThemeConfig): PluginThemeDefinition {
+  const parsed = parsePluginThemeId(config.name);
+  const rawSystemId = (parsed?.systemId ?? config.systemId ?? "core").trim().toLowerCase();
+  const rawSlug = (parsed?.themeId ?? config.name).trim().toLowerCase();
+  const systemId = /^[a-z0-9][a-z0-9_-]{0,63}$/.test(rawSystemId) ? rawSystemId : "core";
+  const slug = /^[a-z0-9][a-z0-9_-]{0,63}$/.test(rawSlug)
+    ? rawSlug
+    : rawSlug
+        .replace(/[^a-z0-9_-]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 64) || "theme";
+  const themeId = buildPluginThemeId(systemId, slug);
+  const contrast = evaluateThemeContrast(config);
+
+  return {
+    id: slug,
+    themeId,
+    systemId,
+    label: config.label,
+    ...(config.description?.trim() ? { description: config.description.trim() } : {}),
+    ...(config.badge?.trim() ? { badge: config.badge.trim() } : {}),
+    target: config.target ?? "both",
+    tokens: {
+      mode: config.mode,
+      colors: {
+        dominant: { ...config.colors.dominant },
+        secondary: { ...config.colors.secondary },
+        accent: { ...config.colors.accent },
+      },
+      fonts: {
+        heading: config.fonts.heading,
+        body: config.fonts.body,
+        headingId: config.fonts.headingId,
+        bodyId: config.fonts.bodyId,
+        ...(config.fonts.presetId ? { presetId: config.fonts.presetId } : {}),
+      },
+      ...(config.ui ? { ui: { ...config.ui } } : {}),
+      ...(config.cssVariables ? { cssVariables: { ...config.cssVariables } } : {}),
+      wcag: {
+        level: contrast.isAaaCompliant
+          ? "AAA"
+          : contrast.textOnDeepRatio >= 4.5 && contrast.textOnCardRatio >= 4.5
+            ? "AA"
+            : "FAIL",
+        isAaaCompliant: contrast.isAaaCompliant,
+        textOnDeepRatio: contrast.textOnDeepRatio,
+        textOnCardRatio: contrast.textOnCardRatio,
+        offwhiteOnDeepRatio: contrast.offwhiteOnDeepRatio,
+        mutedOnCardRatio: contrast.mutedOnCardRatio,
+        scoreSummary: contrast.scoreSummary,
+      },
+    },
+    ...(config.scopeClass?.trim() ? { scopeClass: config.scopeClass.trim() } : {}),
+    ...(config.stylesheetUrl?.trim() ? { cssFile: config.stylesheetUrl.trim() } : {}),
+    ...(config.origin ? { origin: config.origin } : {}),
+    ...(config.ownerId ? { ownerId: config.ownerId } : {}),
+  };
+}
+
+export function themeConfigToDocument(
+  input: ThemeConfig | PluginThemeDefinition,
+  overrides?: Partial<UpsertThemeInput>,
+): UpsertThemeInput {
+  const config = isPluginThemeDefinitionInput(input)
+    ? pluginThemeDefinitionToConfig(input)
+    : input;
+
+  const themeId = overrides?.themeId ?? config.name;
+  const parsedPlugin = parsePluginThemeId(themeId);
+  const inferredOrigin: ThemeOrigin = parsedPlugin
+    ? "plugin"
+    : isBuiltinThemeName(themeId) && themeId !== "custom"
+      ? "core"
+      : "user";
+
+  const rawFaces =
+    config.customFaces ??
+    (config.fonts as ThemeFonts & { customFaces?: ThemeCustomFontFace[] }).customFaces;
+  const customFaces = rawFaces?.length
+    ? rawFaces.map((face) => ({
+        family: face.family,
+        src: face.src,
+        ...(face.weight ? { weight: face.weight } : {}),
+        ...(face.style ? { style: face.style } : {}),
+        ...(face.format ? { format: face.format } : {}),
+      }))
+    : undefined;
+
+  const doc: UpsertThemeInput = {
+    ...(overrides?._id !== undefined ? { _id: overrides._id } : {}),
+    themeId,
+    name: overrides?.name ?? config.label,
+    ...(overrides?.description !== undefined
+      ? { description: overrides.description }
+      : config.description !== undefined
+        ? { description: config.description }
+        : {}),
+    systemId:
+      overrides?.systemId !== undefined
+        ? overrides.systemId
+        : (config.systemId ?? parsedPlugin?.systemId ?? null),
+    target: overrides?.target ?? config.target ?? "both",
+    mode: overrides?.mode ?? config.mode,
+    ...(overrides?.badge !== undefined
+      ? { badge: overrides.badge }
+      : config.badge !== undefined
+        ? { badge: config.badge }
+        : {}),
+    colors: overrides?.colors ?? {
+      dominant: { ...config.colors.dominant },
+      secondary: { ...config.colors.secondary },
+      accent: { ...config.colors.accent },
+    },
+    fonts: overrides?.fonts ?? {
+      heading: config.fonts.heading,
+      body: config.fonts.body,
+      headingId: config.fonts.headingId,
+      bodyId: config.fonts.bodyId,
+      ...(config.fonts.presetId ? { presetId: config.fonts.presetId } : {}),
+      ...(customFaces ? { customFaces } : {}),
+    },
+    ...(overrides?.ui !== undefined
+      ? { ui: overrides.ui }
+      : config.ui !== undefined
+        ? { ui: { ...config.ui } }
+        : {}),
+    scopeClass:
+      overrides?.scopeClass !== undefined ? overrides.scopeClass : (config.scopeClass ?? null),
+    ...(overrides?.customCss !== undefined
+      ? { customCss: overrides.customCss }
+      : config.customCss !== undefined
+        ? { customCss: config.customCss }
+        : {}),
+    origin: overrides?.origin ?? config.origin ?? inferredOrigin,
+    ownerId: overrides?.ownerId !== undefined ? overrides.ownerId : (config.ownerId ?? null),
+    version: overrides?.version ?? config.version ?? 1,
+  };
+
+  return doc;
+}
+
+export type ThemeDocumentLike = Pick<
+  ThemeDocument,
+  | "themeId"
+  | "name"
+  | "description"
+  | "systemId"
+  | "target"
+  | "mode"
+  | "badge"
+  | "colors"
+  | "fonts"
+  | "ui"
+  | "scopeClass"
+  | "customCss"
+  | "origin"
+  | "ownerId"
+  | "version"
+> & {
+  stylesheetUrl?: string;
+  cssVariables?: Record<string, string>;
+};
+
+export function themeDocumentToConfig(doc: ThemeDocumentLike): ThemeConfig {
+  const parsedPlugin = parsePluginThemeId(doc.themeId);
+  const headingId = resolveValidFontId(doc.fonts.headingId, "cinzel");
+  const bodyId = resolveValidFontId(doc.fonts.bodyId, "sans", true);
+  const presetId = resolveValidFontPresetId(doc.fonts.presetId);
+  const customFaces = doc.fonts.customFaces?.length
+    ? doc.fonts.customFaces.map((face) => ({ ...face }))
+    : undefined;
+
+  return {
+    name: doc.themeId,
+    label: doc.name,
+    description: doc.description ?? "",
+    mode: doc.mode,
+    ...(doc.badge ? { badge: doc.badge } : {}),
+    target: doc.target ?? "both",
+    systemId: doc.systemId ?? parsedPlugin?.systemId ?? null,
+    origin: doc.origin,
+    ...(doc.scopeClass ? { scopeClass: doc.scopeClass } : {}),
+    ...(doc.stylesheetUrl ? { stylesheetUrl: doc.stylesheetUrl } : {}),
+    ...(customFaces ? { customFaces } : {}),
+    ...(doc.cssVariables ? { cssVariables: { ...doc.cssVariables } } : {}),
+    ...(doc.customCss ? { customCss: doc.customCss } : {}),
+    ownerId: doc.ownerId ?? null,
+    version: doc.version,
+    colors: {
+      dominant: { ...doc.colors.dominant },
+      secondary: { ...doc.colors.secondary },
+      accent: { ...doc.colors.accent },
+    },
+    fonts: {
+      heading: doc.fonts.heading || AVAILABLE_FONTS[headingId].css,
+      body: doc.fonts.body || AVAILABLE_FONTS[bodyId].css,
+      headingId,
+      bodyId,
+      ...(presetId ? { presetId } : {}),
+    },
+    ...(doc.ui ? { ui: { ...DEFAULT_UI_DETAILS, ...doc.ui } } : {}),
+  };
+}
+
+// =============================================================================
+// ThemeRegistry Dinâmico (Core + Plugins + Temas Customizados do Usuário)
+// =============================================================================
+
+export interface ThemeRegistryFilter {
+  target?: ThemeTarget;
+  includeBoth?: boolean;
+  systemId?: string | null;
+  origin?: ThemeOrigin;
+  mode?: ThemeMode;
+  includeCustom?: boolean;
+}
+
+const dynamicThemes = new Map<string, ThemeConfig>();
+const registryListeners = new Set<() => void>();
+let themeRegistryVersion = 0;
+
+function notifyThemeRegistry(): void {
+  themeRegistryVersion += 1;
+  registryListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {
+      // Isola falhas de ouvintes
+    }
+  });
+}
+
+export function getThemeRegistryVersion(): number {
+  return themeRegistryVersion;
+}
+
+function normalizeThemeConfig(input: ThemeConfig | PluginThemeDefinition): ThemeConfig {
+  const base = isPluginThemeDefinitionInput(input)
+    ? pluginThemeDefinitionToConfig(input)
+    : {
+        ...input,
+        colors: {
+          dominant: { ...input.colors.dominant },
+          secondary: { ...input.colors.secondary },
+          accent: { ...input.colors.accent },
+        },
+        fonts: { ...input.fonts },
+        ...(input.ui ? { ui: { ...input.ui } } : {}),
+        ...(input.customFaces
+          ? { customFaces: input.customFaces.map((f) => ({ ...f })) }
+          : {}),
+        ...(input.cssVariables ? { cssVariables: { ...input.cssVariables } } : {}),
+      };
+
+  const parsedPlugin = parsePluginThemeId(base.name);
+  let canonicalName = base.name.trim();
+  let systemId = base.systemId ?? parsedPlugin?.systemId ?? null;
+  const origin: ThemeOrigin =
+    base.origin ??
+    (parsedPlugin ? "plugin" : isBuiltinThemeName(canonicalName) && canonicalName !== "custom" ? "core" : "user");
+
+  if (parsedPlugin) {
+    canonicalName = buildPluginThemeId(parsedPlugin.systemId, parsedPlugin.themeId);
+    systemId = base.systemId ?? parsedPlugin.systemId;
+  } else if (origin === "plugin" && systemId) {
+    canonicalName = buildPluginThemeId(systemId, canonicalName);
+  }
+
+  return {
+    ...base,
+    name: canonicalName,
+    target: base.target ?? "both",
+    systemId,
+    origin,
+  };
+}
+
+function resolveCanonicalThemeKey(themeId: string): string {
+  const trimmed = themeId.trim();
+  const parsed = parsePluginThemeId(trimmed);
+  return parsed ? buildPluginThemeId(parsed.systemId, parsed.themeId) : trimmed;
+}
+
+export function registerDynamicTheme(input: ThemeConfig | PluginThemeDefinition): ThemeConfig {
+  const normalized = normalizeThemeConfig(input);
+  dynamicThemes.set(normalized.name, normalized);
+  notifyThemeRegistry();
+  return normalized;
+}
+
+export function unregisterDynamicTheme(themeId: string): boolean {
+  const canonical = resolveCanonicalThemeKey(themeId);
+  const removed = dynamicThemes.delete(themeId) || dynamicThemes.delete(canonical);
+  if (removed) {
+    notifyThemeRegistry();
+  }
+  return removed;
+}
+
+export function unregisterPluginThemes(systemId: string): number {
+  const normalizedSystem = systemId.trim().toLowerCase();
+  if (!normalizedSystem) return 0;
+
+  let removedCount = 0;
+  for (const [key, theme] of dynamicThemes.entries()) {
+    const themeSystem = theme.systemId?.trim().toLowerCase();
+    const parsed = parsePluginThemeId(key);
+    if (themeSystem === normalizedSystem || parsed?.systemId === normalizedSystem) {
+      dynamicThemes.delete(key);
+      removedCount += 1;
+    }
+  }
+
+  if (removedCount > 0) {
+    notifyThemeRegistry();
+  }
+  return removedCount;
+}
+
+export function getThemeById(themeId: string): ThemeConfig | undefined {
+  if (!themeId || typeof themeId !== "string") return undefined;
+  const direct = dynamicThemes.get(themeId);
+  if (direct) return direct;
+
+  const canonical = resolveCanonicalThemeKey(themeId);
+  const byCanonical = dynamicThemes.get(canonical);
+  if (byCanonical) return byCanonical;
+
+  if (isBuiltinThemeName(themeId)) {
+    return themes[themeId];
+  }
+  return undefined;
+}
+
+export function listThemes(filter?: ThemeRegistryFilter): ThemeConfig[] {
+  const merged = new Map<string, ThemeConfig>();
+
+  for (const builtin of Object.values(themes)) {
+    merged.set(builtin.name, builtin);
+  }
+
+  for (const [key, dynamicTheme] of dynamicThemes.entries()) {
+    merged.set(key, dynamicTheme);
+  }
+
+  const results: ThemeConfig[] = [];
+  for (const theme of merged.values()) {
+    if (!filter?.includeCustom && theme.name === "custom") continue;
+
+    if (filter?.target !== undefined) {
+      const effectiveTarget: ThemeTarget = theme.target ?? "both";
+      if (filter.target !== "both" && filter.includeBoth !== false) {
+        if (effectiveTarget !== filter.target && effectiveTarget !== "both") continue;
+      } else if (effectiveTarget !== filter.target) {
+        continue;
+      }
+    }
+
+    if (filter?.systemId !== undefined) {
+      const themeSystem = theme.systemId ?? null;
+      if (themeSystem !== filter.systemId) continue;
+    }
+
+    if (filter?.origin !== undefined) {
+      const effectiveOrigin: ThemeOrigin =
+        theme.origin ?? (isBuiltinThemeName(theme.name) && theme.name !== "custom" ? "core" : "user");
+      if (effectiveOrigin !== filter.origin) continue;
+    }
+
+    if (filter?.mode !== undefined && theme.mode !== filter.mode) {
+      continue;
+    }
+
+    results.push(theme);
+  }
+
+  return results;
+}
+
+export function resetDynamicThemes(): void {
+  if (dynamicThemes.size === 0) return;
+  dynamicThemes.clear();
+  notifyThemeRegistry();
+}
+
+export function subscribeThemeRegistry(listener: () => void): () => void {
+  registryListeners.add(listener);
+  return () => {
+    registryListeners.delete(listener);
+  };
+}
+
+export const ThemeRegistry = {
+  registerDynamicTheme,
+  unregisterDynamicTheme,
+  unregisterPluginThemes,
+  getThemeById,
+  listThemes,
+  resetDynamicThemes,
+  subscribe: subscribeThemeRegistry,
+};
+
+// =============================================================================
+// Aplicação no DOM (Global & Escopado para Plugins) e Persistência
+// =============================================================================
+
+const TEXT_SCALE_MAP: Record<TextScaleSize, string> = {
+  sm: "90%",
+  md: "100%",
+  lg: "110%",
+  xl: "120%",
+};
+
+const ICON_SCALE_MAP: Record<IconScaleSize, string> = {
+  sm: "0.85",
+  md: "1",
+  lg: "1.2",
+};
+
+const SAFE_CSS_CUSTOM_PROP_REGEX = /^--[a-zA-Z0-9_-]+$/;
+const SAFE_CSS_CLASS_REGEX = /^[a-zA-Z_-][a-zA-Z0-9_-]*$/;
+const SAFE_FONT_FORMAT_MAP: Record<string, string> = {
+  woff2: "woff2",
+  woff: "woff",
+  ttf: "truetype",
+  truetype: "truetype",
+  otf: "opentype",
+  opentype: "opentype",
+  svg: "svg",
+  eot: "embedded-opentype",
+};
+
+function isSafeAssetUrl(rawUrl: string): boolean {
+  if (typeof rawUrl !== "string") return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+  if (/[\0\r\n"'\\<>]/.test(trimmed)) return false;
+  if (trimmed.startsWith("//") || trimmed.toLowerCase().includes("%2e%2e")) return false;
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      return parsed.protocol === "http:" || parsed.protocol === "https:";
+    } catch {
+      return false;
+    }
+  }
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) || trimmed.includes(":")) {
+    return false;
+  }
+  const segments = trimmed.split("/");
+  if (segments.some((seg) => seg === "..")) {
+    return false;
+  }
+  return trimmed.startsWith("/") || /^[a-zA-Z0-9._-]+(?:\/[a-zA-Z0-9._-]+)*$/.test(trimmed);
+}
+
+function sanitizeCssFontFamily(family: string): string {
+  return family.replace(/["'\\\0\r\n;{}<>]/g, "").trim();
+}
+
+function sanitizeCssFontValue(value: string | undefined, fallback: string): string {
+  if (!value) return fallback;
+  const clean = value.replace(/[^a-zA-Z0-9\s-]/g, "").trim();
+  return clean || fallback;
+}
+
+function inferFontFormat(src: string, explicitFormat?: string): string | null {
+  if (explicitFormat) {
+    const normalized = explicitFormat.trim().toLowerCase();
+    if (SAFE_FONT_FORMAT_MAP[normalized]) {
+      return SAFE_FONT_FORMAT_MAP[normalized];
+    }
+  }
+  const cleanSrc = src.split("?")[0]?.split("#")[0]?.toLowerCase() ?? "";
+  if (cleanSrc.endsWith(".woff2")) return "woff2";
+  if (cleanSrc.endsWith(".woff")) return "woff";
+  if (cleanSrc.endsWith(".ttf")) return "truetype";
+  if (cleanSrc.endsWith(".otf")) return "opentype";
+  return null;
+}
+
+export function buildFontFaceCss(faces: readonly ThemeCustomFontFace[]): string {
+  const rules: string[] = [];
+  for (const face of faces) {
+    const family = sanitizeCssFontFamily(face.family);
+    const src = typeof face.src === "string" ? face.src.trim() : "";
+    if (!family || !isSafeAssetUrl(src)) continue;
+
+    const format = inferFontFormat(src, face.format);
+    const weight = sanitizeCssFontValue(face.weight, "normal");
+    const style = sanitizeCssFontValue(face.style, "normal");
+    const display = sanitizeCssFontValue(face.display, "swap");
+    const srcExpr = format ? `url("${src}") format("${format}")` : `url("${src}")`;
+
+    rules.push(
+      `@font-face {\n  font-family: "${family}";\n  src: ${srcExpr};\n  font-weight: ${weight};\n  font-style: ${style};\n  font-display: ${display};\n}`,
+    );
+  }
+  return rules.join("\n");
+}
+
+function applyThemeCssVariables(target: HTMLElement, config: ThemeConfig): string[] {
+  const setProp = (name: string, value: string) => {
+    target.style.setProperty(name, value);
+    appliedProps.push(name);
+  };
+  const appliedProps: string[] = [];
 
   // Dominante (60%)
-  root.style.setProperty("--dominant-pure", config.colors.dominant.pure);
-  root.style.setProperty("--dominant-deep", config.colors.dominant.deep);
-  root.style.setProperty("--dominant-dark", config.colors.dominant.dark);
-  root.style.setProperty("--dominant-container", config.colors.dominant.container);
-  root.style.setProperty("--dominant-border", config.colors.dominant.border);
+  setProp("--dominant-pure", config.colors.dominant.pure);
+  setProp("--dominant-deep", config.colors.dominant.deep);
+  setProp("--dominant-dark", config.colors.dominant.dark);
+  setProp("--dominant-container", config.colors.dominant.container);
+  setProp("--dominant-border", config.colors.dominant.border);
 
   // Secundário (30%)
-  root.style.setProperty("--secondary-pure", config.colors.secondary.pure);
-  root.style.setProperty("--secondary-offwhite", config.colors.secondary.offwhite);
-  root.style.setProperty("--secondary-muted", config.colors.secondary.muted);
-  root.style.setProperty("--secondary-border", config.colors.secondary.border);
-  root.style.setProperty("--secondary-card", config.colors.secondary.card);
+  setProp("--secondary-pure", config.colors.secondary.pure);
+  setProp("--secondary-offwhite", config.colors.secondary.offwhite);
+  setProp("--secondary-muted", config.colors.secondary.muted);
+  setProp("--secondary-border", config.colors.secondary.border);
+  setProp("--secondary-card", config.colors.secondary.card);
 
   // Accent (10%)
-  root.style.setProperty("--accent-primary", config.colors.accent.primary);
-  root.style.setProperty("--accent-vibrant", config.colors.accent.vibrant);
-  root.style.setProperty("--accent-hover", config.colors.accent.hover);
-  root.style.setProperty("--accent-dark", config.colors.accent.dark);
-  root.style.setProperty("--accent-glow", config.colors.accent.glow);
+  setProp("--accent-primary", config.colors.accent.primary);
+  setProp("--accent-vibrant", config.colors.accent.vibrant);
+  setProp("--accent-hover", config.colors.accent.hover);
+  setProp("--accent-dark", config.colors.accent.dark);
+  setProp("--accent-glow", config.colors.accent.glow);
 
   // Tipografia
-  root.style.setProperty("--font-heading", config.fonts.heading);
-  root.style.setProperty("--font-body", config.fonts.body);
+  setProp("--font-heading", config.fonts.heading);
+  setProp("--font-body", config.fonts.body);
 
   // Mapeamento dinâmico de superfícies e tons neutros para Tailwind
-  root.style.setProperty("--theme-bg-deep", config.colors.dominant.deep);
-  root.style.setProperty("--theme-bg-card", config.colors.secondary.card);
-  root.style.setProperty("--theme-bg-container", config.colors.dominant.container);
-  root.style.setProperty("--theme-border-dominant", config.colors.dominant.border);
-  root.style.setProperty("--theme-border-secondary", config.colors.secondary.border);
-  root.style.setProperty("--theme-text-pure", config.colors.secondary.pure);
-  root.style.setProperty("--theme-text-offwhite", config.colors.secondary.offwhite);
-  root.style.setProperty("--theme-text-muted", config.colors.secondary.muted);
+  setProp("--theme-bg-deep", config.colors.dominant.deep);
+  setProp("--theme-bg-card", config.colors.secondary.card);
+  setProp("--theme-bg-container", config.colors.dominant.container);
+  setProp("--theme-border-dominant", config.colors.dominant.border);
+  setProp("--theme-border-secondary", config.colors.secondary.border);
+  setProp("--theme-text-pure", config.colors.secondary.pure);
+  setProp("--theme-text-offwhite", config.colors.secondary.offwhite);
+  setProp("--theme-text-muted", config.colors.secondary.muted);
 
   // Mapeamento direto de tokens Tailwind para sincronização em tempo real (Dark & Light)
-  root.style.setProperty("--color-dominant", config.colors.dominant.deep);
-  root.style.setProperty("--color-dominant-pure", config.colors.dominant.pure);
-  root.style.setProperty("--color-dominant-deep", config.colors.dominant.deep);
-  root.style.setProperty("--color-dominant-dark", config.colors.dominant.dark);
-  root.style.setProperty("--color-dominant-container", config.colors.dominant.container);
-  root.style.setProperty("--color-dominant-border", config.colors.dominant.border);
+  setProp("--color-dominant", config.colors.dominant.deep);
+  setProp("--color-dominant-pure", config.colors.dominant.pure);
+  setProp("--color-dominant-deep", config.colors.dominant.deep);
+  setProp("--color-dominant-dark", config.colors.dominant.dark);
+  setProp("--color-dominant-container", config.colors.dominant.container);
+  setProp("--color-dominant-border", config.colors.dominant.border);
 
-  root.style.setProperty("--color-secondary", config.colors.secondary.pure);
-  root.style.setProperty("--color-secondary-pure", config.colors.secondary.pure);
-  root.style.setProperty("--color-secondary-offwhite", config.colors.secondary.offwhite);
-  root.style.setProperty("--color-secondary-muted", config.colors.secondary.muted);
-  root.style.setProperty("--color-secondary-border", config.colors.secondary.border);
-  root.style.setProperty("--color-secondary-card", config.colors.secondary.card);
+  setProp("--color-secondary", config.colors.secondary.pure);
+  setProp("--color-secondary-pure", config.colors.secondary.pure);
+  setProp("--color-secondary-offwhite", config.colors.secondary.offwhite);
+  setProp("--color-secondary-muted", config.colors.secondary.muted);
+  setProp("--color-secondary-border", config.colors.secondary.border);
+  setProp("--color-secondary-card", config.colors.secondary.card);
 
-  root.style.setProperty("--color-accent", config.colors.accent.primary);
-  root.style.setProperty("--color-accent-primary", config.colors.accent.primary);
-  root.style.setProperty("--color-accent-vibrant", config.colors.accent.vibrant);
-  root.style.setProperty("--color-accent-hover", config.colors.accent.hover);
-  root.style.setProperty("--color-accent-dark", config.colors.accent.dark);
-  root.style.setProperty("--color-accent-glow", config.colors.accent.glow);
+  setProp("--color-accent", config.colors.accent.primary);
+  setProp("--color-accent-primary", config.colors.accent.primary);
+  setProp("--color-accent-vibrant", config.colors.accent.vibrant);
+  setProp("--color-accent-hover", config.colors.accent.hover);
+  setProp("--color-accent-dark", config.colors.accent.dark);
+  setProp("--color-accent-glow", config.colors.accent.glow);
 
   // Sincroniza classes legadas purple com a cor de destaque (accent) selecionada
-  root.style.setProperty("--color-purple-50", config.colors.accent.glow);
-  root.style.setProperty("--color-purple-100", config.colors.accent.glow);
-  root.style.setProperty("--color-purple-200", config.colors.accent.hover);
-  root.style.setProperty("--color-purple-300", config.colors.accent.hover);
-  root.style.setProperty("--color-purple-400", config.colors.accent.hover);
-  root.style.setProperty("--color-purple-500", config.colors.accent.vibrant);
-  root.style.setProperty("--color-purple-600", config.colors.accent.primary);
-  root.style.setProperty("--color-purple-700", config.colors.accent.dark);
-  root.style.setProperty("--color-purple-800", config.colors.accent.dark);
-  root.style.setProperty("--color-purple-900", config.colors.accent.dark);
-  root.style.setProperty("--color-purple-950", config.colors.accent.dark);
+  setProp("--color-purple-50", config.colors.accent.glow);
+  setProp("--color-purple-100", config.colors.accent.glow);
+  setProp("--color-purple-200", config.colors.accent.hover);
+  setProp("--color-purple-300", config.colors.accent.hover);
+  setProp("--color-purple-400", config.colors.accent.hover);
+  setProp("--color-purple-500", config.colors.accent.vibrant);
+  setProp("--color-purple-600", config.colors.accent.primary);
+  setProp("--color-purple-700", config.colors.accent.dark);
+  setProp("--color-purple-800", config.colors.accent.dark);
+  setProp("--color-purple-900", config.colors.accent.dark);
+  setProp("--color-purple-950", config.colors.accent.dark);
 
   // Sincroniza classes legadas gray com as superfícies dinâmicas (Dark vs Light)
-  root.style.setProperty("--color-gray-950", config.colors.dominant.deep);
-  root.style.setProperty("--color-gray-900", config.colors.secondary.card);
-  root.style.setProperty("--color-gray-800", config.colors.dominant.container);
-  root.style.setProperty("--color-gray-700", config.colors.secondary.border);
-  root.style.setProperty("--color-gray-600", config.colors.secondary.muted);
-  root.style.setProperty("--color-gray-500", config.colors.secondary.muted);
-  root.style.setProperty("--color-gray-400", config.colors.secondary.muted);
-  root.style.setProperty("--color-gray-300", config.colors.secondary.offwhite);
-  root.style.setProperty("--color-gray-200", config.colors.secondary.pure);
-  root.style.setProperty("--color-gray-100", config.colors.secondary.pure);
+  setProp("--color-gray-950", config.colors.dominant.deep);
+  setProp("--color-gray-900", config.colors.secondary.card);
+  setProp("--color-gray-800", config.colors.dominant.container);
+  setProp("--color-gray-700", config.colors.secondary.border);
+  setProp("--color-gray-600", config.colors.secondary.muted);
+  setProp("--color-gray-500", config.colors.secondary.muted);
+  setProp("--color-gray-400", config.colors.secondary.muted);
+  setProp("--color-gray-300", config.colors.secondary.offwhite);
+  setProp("--color-gray-200", config.colors.secondary.pure);
+  setProp("--color-gray-100", config.colors.secondary.pure);
 
   // Detalhes da UI (Arredondamento, Escala de Textos e Ícones)
   const ui = config.ui || DEFAULT_UI_DETAILS;
   const selectedRadius = RADIUS_PRESETS[ui.borderRadius] || RADIUS_PRESETS.lg;
 
-  const textScaleMap: Record<TextScaleSize, string> = {
-    sm: "90%",
-    md: "100%",
-    lg: "110%",
-    xl: "120%",
-  };
-  const iconScaleMap: Record<IconScaleSize, string> = {
-    sm: "0.85",
-    md: "1",
-    lg: "1.2",
-  };
-
   // Variáveis customizadas do sistema Libmork
-  root.style.setProperty("--theme-radius", selectedRadius.lg);
-  root.style.setProperty("--radius", selectedRadius.base);
-  root.style.setProperty("--theme-radius-xs", selectedRadius.xs);
-  root.style.setProperty("--theme-radius-sm", selectedRadius.sm);
-  root.style.setProperty("--theme-radius-md", selectedRadius.md);
-  root.style.setProperty("--theme-radius-lg", selectedRadius.lg);
-  root.style.setProperty("--theme-radius-xl", selectedRadius.xl);
-  root.style.setProperty("--theme-radius-2xl", selectedRadius["2xl"]);
-  root.style.setProperty("--theme-radius-3xl", selectedRadius["3xl"]);
+  setProp("--theme-radius", selectedRadius.lg);
+  setProp("--radius", selectedRadius.base);
+  setProp("--theme-radius-xs", selectedRadius.xs);
+  setProp("--theme-radius-sm", selectedRadius.sm);
+  setProp("--theme-radius-md", selectedRadius.md);
+  setProp("--theme-radius-lg", selectedRadius.lg);
+  setProp("--theme-radius-xl", selectedRadius.xl);
+  setProp("--theme-radius-2xl", selectedRadius["2xl"]);
+  setProp("--theme-radius-3xl", selectedRadius["3xl"]);
 
   // Variáveis padrão Tailwind v4
-  root.style.setProperty("--radius-xs", selectedRadius.xs);
-  root.style.setProperty("--radius-sm", selectedRadius.sm);
-  root.style.setProperty("--radius-md", selectedRadius.md);
-  root.style.setProperty("--radius-lg", selectedRadius.lg);
-  root.style.setProperty("--radius-xl", selectedRadius.xl);
-  root.style.setProperty("--radius-2xl", selectedRadius["2xl"]);
-  root.style.setProperty("--radius-3xl", selectedRadius["3xl"]);
+  setProp("--radius-xs", selectedRadius.xs);
+  setProp("--radius-sm", selectedRadius.sm);
+  setProp("--radius-md", selectedRadius.md);
+  setProp("--radius-lg", selectedRadius.lg);
+  setProp("--radius-xl", selectedRadius.xl);
+  setProp("--radius-2xl", selectedRadius["2xl"]);
+  setProp("--radius-3xl", selectedRadius["3xl"]);
 
-  root.style.setProperty("--theme-text-scale", textScaleMap[ui.textScale] || "100%");
-  root.style.setProperty("--theme-icon-scale", iconScaleMap[ui.iconScale] || "1");
-  root.style.fontSize = textScaleMap[ui.textScale] || "100%";
+  setProp("--theme-text-scale", TEXT_SCALE_MAP[ui.textScale] || "100%");
+  setProp("--theme-icon-scale", ICON_SCALE_MAP[ui.iconScale] || "1");
+
+  return appliedProps;
+}
+
+const rootAppliedCustomVars = new WeakMap<HTMLElement, string[]>();
+
+export function applyTheme(config: ThemeConfig): void {
+  if (typeof document === "undefined") return;
+
+  const root = document.documentElement;
+  const prevCustomVars = rootAppliedCustomVars.get(root);
+  if (prevCustomVars) {
+    for (const prop of prevCustomVars) {
+      root.style.removeProperty(prop);
+    }
+    rootAppliedCustomVars.delete(root);
+  }
+
+  root.setAttribute("data-theme", config.name);
+  root.setAttribute("data-theme-mode", config.mode);
+  root.style.colorScheme = config.mode;
+
+  applyThemeCssVariables(root, config);
+
+  if (config.cssVariables) {
+    const appliedCustom: string[] = [];
+    for (const [prop, val] of Object.entries(config.cssVariables)) {
+      if (SAFE_CSS_CUSTOM_PROP_REGEX.test(prop) && typeof val === "string" && !/[\0\r\n;]/.test(val)) {
+        root.style.setProperty(prop, val);
+        appliedCustom.push(prop);
+      }
+    }
+    if (appliedCustom.length > 0) {
+      rootAppliedCustomVars.set(root, appliedCustom);
+    }
+  }
+
+  const ui = config.ui || DEFAULT_UI_DETAILS;
+  root.style.fontSize = TEXT_SCALE_MAP[ui.textScale] || "100%";
   root.setAttribute("data-theme-radius", ui.borderRadius);
+}
+
+function findHeadElementByAttr(
+  tagName: "style" | "link",
+  attrName: string,
+  scopeKey: string,
+): HTMLElement | null {
+  if (typeof document === "undefined" || !document.head) return null;
+  const elements = document.head.querySelectorAll(`${tagName}[${attrName}]`);
+  for (const el of elements) {
+    if (el.getAttribute(attrName) === scopeKey) {
+      return el as HTMLElement;
+    }
+  }
+  return null;
+}
+
+export function syncPluginThemeHeadAssets(
+  scopeKey: string,
+  config: Pick<ThemeConfig, "customFaces" | "stylesheetUrl"> | null,
+): void {
+  if (typeof document === "undefined" || !document.head || !scopeKey) return;
+
+  const existingStyle = findHeadElementByAttr("style", "data-plugin-theme-fonts", scopeKey);
+  const fontCss = config?.customFaces?.length ? buildFontFaceCss(config.customFaces) : "";
+  if (fontCss) {
+    const styleEl = (existingStyle as HTMLStyleElement | null) ?? document.createElement("style");
+    styleEl.setAttribute("data-plugin-theme-fonts", scopeKey);
+    styleEl.textContent = fontCss;
+    if (!existingStyle) {
+      document.head.appendChild(styleEl);
+    }
+  } else if (existingStyle) {
+    existingStyle.remove();
+  }
+
+  const existingLink = findHeadElementByAttr("link", "data-plugin-theme-css", scopeKey);
+  const safeStylesheetUrl =
+    config?.stylesheetUrl && isSafeAssetUrl(config.stylesheetUrl)
+      ? config.stylesheetUrl.trim()
+      : "";
+  if (safeStylesheetUrl) {
+    const linkEl = (existingLink as HTMLLinkElement | null) ?? document.createElement("link");
+    linkEl.rel = "stylesheet";
+    linkEl.setAttribute("data-plugin-theme-css", scopeKey);
+    linkEl.href = safeStylesheetUrl;
+    if (!existingLink) {
+      document.head.appendChild(linkEl);
+    }
+  } else if (existingLink) {
+    existingLink.remove();
+  }
+}
+
+export function clearPluginThemeHeadAssets(scopeKey: string): void {
+  if (typeof document === "undefined" || !document.head || !scopeKey) return;
+  findHeadElementByAttr("style", "data-plugin-theme-fonts", scopeKey)?.remove();
+  findHeadElementByAttr("link", "data-plugin-theme-css", scopeKey)?.remove();
+}
+
+const scopedAppliedVars = new WeakMap<HTMLElement, string[]>();
+const scopedAppliedClasses = new WeakMap<HTMLElement, string[]>();
+const activeScopeElements = new Map<string, Set<HTMLElement>>();
+
+function clearElementScopedStyles(targetElement: HTMLElement): string | undefined {
+  const prevScopeKey = targetElement.getAttribute("data-plugin-theme-scope-key") ?? undefined;
+  targetElement.removeAttribute("data-plugin-theme");
+  targetElement.removeAttribute("data-theme-mode");
+  targetElement.removeAttribute("data-plugin-id");
+  targetElement.removeAttribute("data-plugin-theme-scope-key");
+
+  const prevClasses = scopedAppliedClasses.get(targetElement);
+  if (prevClasses) {
+    for (const cls of prevClasses) {
+      targetElement.classList.remove(cls);
+    }
+    scopedAppliedClasses.delete(targetElement);
+  }
+
+  const prevVars = scopedAppliedVars.get(targetElement);
+  if (prevVars) {
+    for (const prop of prevVars) {
+      targetElement.style.removeProperty(prop);
+    }
+    scopedAppliedVars.delete(targetElement);
+  }
+  targetElement.style.colorScheme = "";
+
+  if (prevScopeKey) {
+    const set = activeScopeElements.get(prevScopeKey);
+    if (set) {
+      set.delete(targetElement);
+      if (set.size === 0) {
+        activeScopeElements.delete(prevScopeKey);
+        clearPluginThemeHeadAssets(prevScopeKey);
+      }
+    }
+  }
+
+  return prevScopeKey;
+}
+
+export function applyScopedPluginTheme(
+  targetElement: HTMLElement | null,
+  config: ThemeConfig,
+  options?: { scopeKey?: string },
+): () => void {
+  if (typeof document === "undefined") {
+    return () => {};
+  }
+
+  const scopeKey = options?.scopeKey ?? config.name;
+
+  if (targetElement) {
+    clearElementScopedStyles(targetElement);
+
+    targetElement.setAttribute("data-plugin-theme", config.name);
+    targetElement.setAttribute("data-theme-mode", config.mode);
+    targetElement.setAttribute("data-plugin-theme-scope-key", scopeKey);
+    if (config.systemId) {
+      targetElement.setAttribute("data-plugin-id", config.systemId);
+    }
+
+    if (config.scopeClass) {
+      const validClasses = config.scopeClass
+        .split(/\s+/)
+        .map((c) => c.trim())
+        .filter((c) => SAFE_CSS_CLASS_REGEX.test(c));
+      if (validClasses.length > 0) {
+        targetElement.classList.add(...validClasses);
+        scopedAppliedClasses.set(targetElement, validClasses);
+      }
+    }
+
+    targetElement.style.colorScheme = config.mode;
+    const appliedProps = applyThemeCssVariables(targetElement, config);
+
+    if (config.cssVariables) {
+      for (const [prop, val] of Object.entries(config.cssVariables)) {
+        if (
+          SAFE_CSS_CUSTOM_PROP_REGEX.test(prop) &&
+          typeof val === "string" &&
+          !/[\0\r\n;]/.test(val)
+        ) {
+          targetElement.style.setProperty(prop, val);
+          appliedProps.push(prop);
+        }
+      }
+    }
+
+    scopedAppliedVars.set(targetElement, appliedProps);
+
+    let scopeSet = activeScopeElements.get(scopeKey);
+    if (!scopeSet) {
+      scopeSet = new Set();
+      activeScopeElements.set(scopeKey, scopeSet);
+    }
+    scopeSet.add(targetElement);
+  }
+
+  syncPluginThemeHeadAssets(scopeKey, config);
+
+  return () => {
+    clearScopedPluginTheme(targetElement, scopeKey);
+  };
+}
+
+export function clearScopedPluginTheme(
+  targetElement: HTMLElement | null,
+  scopeKey?: string,
+): void {
+  if (typeof document === "undefined") return;
+
+  let resolvedScopeKey = scopeKey;
+  if (targetElement) {
+    const cleanedKey = clearElementScopedStyles(targetElement);
+    resolvedScopeKey = resolvedScopeKey ?? cleanedKey;
+  }
+
+  if (resolvedScopeKey) {
+    const remaining = activeScopeElements.get(resolvedScopeKey);
+    if (!remaining || remaining.size === 0) {
+      activeScopeElements.delete(resolvedScopeKey);
+      clearPluginThemeHeadAssets(resolvedScopeKey);
+    }
+  }
 }
 
 export function getStoredTheme(): ThemeConfig {
@@ -1407,34 +2289,65 @@ export function getStoredTheme(): ThemeConfig {
     if (!raw) return { ...themes[DEFAULT_THEME] };
 
     const parsed = JSON.parse(raw);
-    if (parsed && parsed.name && themes[parsed.name as ThemeName]) {
-      // Se for um preset com customizações, mescla com o preset
-      const base = themes[parsed.name as ThemeName];
-      const shouldUpgradeVaultTecFonts =
-        parsed.name === "vault-tec" &&
-        parsed.fonts?.headingId === "optima" &&
-        parsed.fonts?.presetId === "moderno";
+    if (parsed && typeof parsed.name === "string") {
+      const base = getThemeById(parsed.name);
+      if (base) {
+        const shouldUpgradeVaultTecFonts =
+          parsed.name === "vault-tec" &&
+          parsed.fonts?.headingId === "optima" &&
+          parsed.fonts?.presetId === "moderno";
 
-      return {
-        ...base,
-        ...parsed,
-        colors: {
-          dominant: { ...base.colors.dominant, ...parsed.colors?.dominant },
-          secondary: { ...base.colors.secondary, ...parsed.colors?.secondary },
-          accent: { ...base.colors.accent, ...parsed.colors?.accent },
-        },
-        fonts: shouldUpgradeVaultTecFonts
-          ? { ...base.fonts }
-          : {
-              ...base.fonts,
-              ...parsed.fonts,
-            },
-        ui: {
-          ...DEFAULT_UI_DETAILS,
-          ...base.ui,
-          ...parsed.ui,
-        },
-      };
+        return {
+          ...base,
+          ...parsed,
+          colors: {
+            dominant: { ...base.colors.dominant, ...parsed.colors?.dominant },
+            secondary: { ...base.colors.secondary, ...parsed.colors?.secondary },
+            accent: { ...base.colors.accent, ...parsed.colors?.accent },
+          },
+          fonts: shouldUpgradeVaultTecFonts
+            ? { ...base.fonts }
+            : {
+                ...base.fonts,
+                ...parsed.fonts,
+              },
+          ui: {
+            ...DEFAULT_UI_DETAILS,
+            ...base.ui,
+            ...parsed.ui,
+          },
+        };
+      }
+
+      if (
+        (parsed.mode === "dark" || parsed.mode === "light") &&
+        parsed.colors?.dominant?.deep &&
+        parsed.colors?.secondary?.pure &&
+        parsed.colors?.accent?.primary &&
+        parsed.fonts?.heading &&
+        parsed.fonts?.body
+      ) {
+        const headingId = resolveValidFontId(parsed.fonts?.headingId, "cinzel");
+        const bodyId = resolveValidFontId(parsed.fonts?.bodyId, "sans", true);
+        const presetId = resolveValidFontPresetId(parsed.fonts?.presetId);
+
+        return {
+          ...parsed,
+          label: typeof parsed.label === "string" && parsed.label ? parsed.label : parsed.name,
+          description: typeof parsed.description === "string" ? parsed.description : "",
+          fonts: {
+            heading: parsed.fonts.heading,
+            body: parsed.fonts.body,
+            headingId,
+            bodyId,
+            ...(presetId ? { presetId } : {}),
+          },
+          ui: {
+            ...DEFAULT_UI_DETAILS,
+            ...parsed.ui,
+          },
+        };
+      }
     }
   } catch {
     // Fallback silencioso para padrão
@@ -1453,15 +2366,15 @@ export function saveStoredTheme(config: ThemeConfig): void {
 }
 
 export function setTheme(themeName: ThemeName): void {
-  const config = themes[themeName] || themes[DEFAULT_THEME];
+  const config = getThemeById(themeName) || themes[DEFAULT_THEME];
   applyTheme(config);
   saveStoredTheme(config);
 }
 
 export function getCurrentTheme(): ThemeName {
   if (typeof document !== "undefined") {
-    const current = document.documentElement.getAttribute("data-theme") as ThemeName;
-    if (current && themes[current]) {
+    const current = document.documentElement.getAttribute("data-theme");
+    if (current && getThemeById(current)) {
       return current;
     }
   }

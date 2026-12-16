@@ -10,7 +10,6 @@ import { useTheme } from "@/context/ThemeContext";
 import {
   AVAILABLE_FONTS,
   FONT_PRESETS,
-  themes,
   type FontFamilyId,
   type FontPresetId,
   type ThemeMode,
@@ -35,6 +34,7 @@ export function ThemeConfigPanel({
   const {
     theme,
     mode,
+    availableThemes,
     setThemeName,
     setThemeMode,
     setFontPreset,
@@ -52,7 +52,7 @@ export function ThemeConfigPanel({
   const setActiveSubTab = onSubTabChange ?? setInternalSubTab;
   const normalizedSubTab = activeSubTab === "ui_details" ? "ui_details" : "themes_colors";
 
-  const filteredPresets = Object.values(themes)
+  const filteredPresets = availableThemes
     .filter((t) => t.name !== "custom")
     .filter((t) => (filterMode === "all" ? true : t.mode === filterMode));
 
@@ -239,6 +239,19 @@ export function ThemeConfigPanel({
                             }}
                           >
                             {preset.badge}
+                          </span>
+                        )}
+                        {preset.origin === "plugin" && (
+                          <span
+                            data-testid={`theme-plugin-badge-${preset.name}`}
+                            className="shrink-0 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
+                            style={{
+                              backgroundColor: preset.colors.dominant.container,
+                              color: preset.colors.accent.hover,
+                              border: `1px solid ${preset.colors.secondary.border}`,
+                            }}
+                          >
+                            {preset.systemId ? `Plugin · ${preset.systemId}` : "Plugin"}
                           </span>
                         )}
                       </div>
