@@ -10,6 +10,7 @@ import { createCampaignSchema } from "@/lib/validators/campaign";
 import { eq, inArray } from "drizzle-orm";
 import { logger } from "@/lib/logger";
 import { ensureCampaignChatGroup } from "@/lib/server/chat-service";
+import { isCampaignRulesEngineAvailable } from "@/lib/plugins/campaign-systems";
 
 /**
  * GET /api/campaigns
@@ -64,6 +65,13 @@ export async function POST(request: NextRequest) {
           error: "Dados inválidos",
           errors: validation.error.issues,
         },
+        { status: 400 },
+      );
+    }
+
+    if (!(await isCampaignRulesEngineAvailable(validation.data.rulesEngine))) {
+      return NextResponse.json(
+        { success: false, error: "Sistema inválido ou plugin não instalado/habilitado." },
         { status: 400 },
       );
     }
