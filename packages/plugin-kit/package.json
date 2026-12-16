@@ -1,6 +1,7 @@
 {
   "name": "@libmork/plugin-kit",
   "version": "1.0.0",
+  "license": "MIT",
   "description": "CLI e ferramentas de build, dev, validação e empacotamento (.lmpkg) para plugins de sistemas do Libmork.",
   "repository": {
     "type": "git",

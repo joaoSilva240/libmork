@@ -1,6 +1,7 @@
 {
   "name": "@libmork/sdk",
   "version": "1.0.0",
+  "license": "MIT",
   "description": "Contratos oficiais TypeScript, schemas Zod v4, slots React e Host Bridge para plugins de sistemas do Libmork.",
   "repository": {
     "type": "git",
