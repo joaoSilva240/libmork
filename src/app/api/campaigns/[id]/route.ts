@@ -10,6 +10,7 @@ import { updateCampaignSchema } from "@/lib/validators/campaign";
 import { deleteStoredFileByUrl } from "@/lib/utils/uploads";
 import { eq, and } from "drizzle-orm";
 import { logger } from "@/lib/logger";
+import { isCampaignRulesEngineAvailable } from "@/lib/plugins/campaign-systems";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -103,6 +104,16 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
           error: "Dados inválidos",
           errors: validation.error.issues,
         },
+        { status: 400 },
+      );
+    }
+
+    if (
+      validation.data.rulesEngine !== undefined &&
+      !(await isCampaignRulesEngineAvailable(validation.data.rulesEngine))
+    ) {
+      return NextResponse.json(
+        { success: false, error: "Sistema inválido ou plugin não instalado/habilitado." },
         { status: 400 },
       );
     }

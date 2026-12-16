@@ -78,7 +78,8 @@ export const RULES_ENGINES = [
   "fallout_2d20",
   "pf2e",
 ] as const;
-export type RulesEngine = (typeof RULES_ENGINES)[number];
+/** IDs de sistemas legados ou de plugins instalados. */
+export type RulesEngine = string;
 
 /** Ranks de proficiência do Pathfinder 2e (TEML) */
 export const PF2E_PROFICIENCY_RANKS = [

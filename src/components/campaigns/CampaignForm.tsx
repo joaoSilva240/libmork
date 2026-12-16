@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { Button, Form, Input } from "@/components/ui";
 import { InitialContentModal } from "@/components/campaigns/InitialContentModal";
-import type { RulesEngine } from "@/lib/utils/constants";
+import { RULES_ENGINES } from "@/lib/utils/constants";
 import { useTheme } from "@/context/ThemeContext";
 import {
   themes,
@@ -26,6 +26,16 @@ import {
   type ThemeName,
   evaluateThemeContrast,
 } from "@/lib/theme";
+
+const BUILTIN_SYSTEMS = [
+  { id: "d20_mod", name: "Libmork d20", description: "Sistema adaptado misturando D&D, Pathfinder 2e e regras da mesa." },
+  { id: "dual_d20_sum", name: "2d20 Somado (Dual)", description: "Curva de sino com soma direta de 2 dados d20 para resultados concentrados e \u00e9picos." },
+  { id: "pf2e", name: "Pathfinder 2e", description: "Regras oficiais de PF2e com 4 graus de sucesso, profici\u00eancias TEML e MAP." },
+  { id: "missing_zero", name: "MISSING \u2014 Edi\u00e7\u00e3o ZERO", description: "Horror anal\u00f3gico com dados d6, registro pautado e amea\u00e7as de cena." },
+  { id: "fallout_2d20", name: "Fallout 2d20", description: "Sobreviv\u00eancia p\u00f3s-apocal\u00edptica S.P.E.C.I.A.L., dados de combate, radia\u00e7\u00e3o e Pip-Boy." },
+] as const;
+
+type InstalledSystem = { id: string; name: string; description?: string };
 
 export function CampaignForm() {
   const router = useRouter();
@@ -41,7 +51,9 @@ export function CampaignForm() {
   // Estados dos Campos Principais (Coluna 1)
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [rulesEngine, setRulesEngine] = useState<RulesEngine>("d20_mod");
+  const [rulesEngine, setRulesEngine] = useState<string>("d20_mod");
+  const [installedSystems, setInstalledSystems] = useState<InstalledSystem[]>([]);
+  const [systemsLoadFailed, setSystemsLoadFailed] = useState(false);
   const [pvpEnabled, setPvpEnabled] = useState(false);
   const [difficultyModifierShadowPoints, setDifficultyModifierShadowPoints] = useState(0);
   const [selectedTheme, setSelectedTheme] = useState<ThemeName>("default-dark");
@@ -49,6 +61,28 @@ export function CampaignForm() {
   const [selectedNpcIds, setSelectedNpcIds] = useState<string[]>([]);
   const [selectedWorldIds, setSelectedWorldIds] = useState<string[]>([]);
   const [isContentModalOpen, setIsContentModalOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/plugins", { credentials: "include" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Plugin list unavailable");
+        const payload = await response.json();
+        const systems = Array.isArray(payload.data)
+          ? payload.data
+              .filter((plugin: unknown): plugin is { id: string; enabled: boolean; manifest: { name?: string; description?: string } } => {
+                if (!plugin || typeof plugin !== "object") return false;
+                const item = plugin as { id?: unknown; enabled?: unknown; manifest?: unknown };
+                return typeof item.id === "string" && item.enabled === true && !!item.manifest && typeof item.manifest === "object";
+              })
+              .filter((plugin) => !(RULES_ENGINES as readonly string[]).includes(plugin.id))
+              .map((plugin) => ({ id: plugin.id, name: plugin.manifest.name || plugin.id, description: plugin.manifest.description }))
+          : [];
+        if (active) setInstalledSystems(systems);
+      })
+      .catch(() => { if (active) setSystemsLoadFailed(true); });
+    return () => { active = false; };
+  }, []);
 
   // Estados dos Arquivos e Imagens (Coluna 2)
   const [coverImageUrl, setCoverImageUrl] = useState<string | null>(null);
@@ -350,119 +384,26 @@ export function CampaignForm() {
                 <label className="block text-xs font-medium text-gray-300 mb-2">
                   Motor de Resolução de Testes
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                  {/* Card d20_mod */}
-                  <div
-                    onClick={() => !isLoading && setRulesEngine("d20_mod")}
-                    className={`cursor-pointer rounded-xl border p-3.5 transition-all select-none ${
-                      rulesEngine === "d20_mod"
-                        ? "border-purple-500 bg-purple-950/40 ring-1 ring-purple-500/50"
-                        : "border-gray-800 bg-gray-950/60 hover:border-gray-700"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1.5 min-h-[24px]">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src="/DD-Logo.png"
-                        alt="D&D Logo"
-                        className="h-5 w-auto object-contain"
-                      />
-                      {rulesEngine === "d20_mod" && (
-                        <span className="h-2 w-2 rounded-full bg-purple-400" />
-                      )}
-                    </div>
-                    <p className="text-[11px] text-gray-400 leading-relaxed">
-                      Sistema adaptado misturando D&D, Pathfinder 2e e regras da mesa.
-                    </p>
-                  </div>
-
-                  {/* Card dual_d20_sum */}
-                  <div
-                    onClick={() => !isLoading && setRulesEngine("dual_d20_sum")}
-                    className={`cursor-pointer rounded-xl border p-3.5 transition-all select-none ${
-                      rulesEngine === "dual_d20_sum"
-                        ? "border-purple-500 bg-purple-950/40 ring-1 ring-purple-500/50"
-                        : "border-gray-800 bg-gray-950/60 hover:border-gray-700"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1.5 min-h-[24px]">
-                      <span className="font-bold text-xs text-white">2d20 Somado (Dual)</span>
-                      {rulesEngine === "dual_d20_sum" && (
-                        <span className="h-2 w-2 rounded-full bg-purple-400" />
-                      )}
-                    </div>
-                    <p className="text-[11px] text-gray-400 leading-relaxed">
-                      Curva de sino com soma direta de 2 dados d20 para resultados concentrados e
-                      épicos.
-                    </p>
-                  </div>
-
-                  {/* Card pf2e */}
-                  <div
-                    onClick={() => !isLoading && setRulesEngine("pf2e")}
-                    className={`cursor-pointer rounded-xl border p-3.5 transition-all select-none ${
-                      rulesEngine === "pf2e"
-                        ? "border-purple-500 bg-purple-950/50 shadow-md ring-1 ring-purple-500/60"
-                        : "border-gray-800 bg-gray-950/70 hover:border-gray-700 hover:bg-gray-950"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1 min-h-[24px]">
-                      <span className="font-bold text-xs text-white">Pathfinder 2e</span>
-                      {rulesEngine === "pf2e" && (
-                        <span className="h-2 w-2 rounded-full bg-purple-400" />
-                      )}
-                    </div>
-                    <p className="text-[11px] text-gray-400">
-                      Regras oficiais de PF2e com 4 graus de sucesso, proficiências TEML e MAP.
-                    </p>
-                  </div>
-
-                  {/* Card missing_zero */}
-                  <div
-                    onClick={() => !isLoading && setRulesEngine("missing_zero")}
-                    className={`cursor-pointer rounded-xl border p-3.5 transition-all select-none ${
-                      rulesEngine === "missing_zero"
-                        ? "border-purple-500 bg-purple-950/40 ring-1 ring-purple-500/50"
-                        : "border-gray-800 bg-gray-950/60 hover:border-gray-700"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1.5 min-h-[24px]">
-                      <span className="font-bold text-xs text-white">MISSING — Edição ZERO</span>
-                      {rulesEngine === "missing_zero" && (
-                        <span className="h-2 w-2 rounded-full bg-purple-400" />
-                      )}
-                    </div>
-                    <p className="text-[11px] text-gray-400 leading-relaxed">
-                      Horror analógico com dados d6, registro pautado e ameaças de cena.
-                    </p>
-                  </div>
-
-                  {/* Card fallout_2d20 */}
-                  <div
-                    onClick={() => !isLoading && setRulesEngine("fallout_2d20")}
-                    className={`cursor-pointer rounded-xl border p-3.5 transition-all select-none ${
-                      rulesEngine === "fallout_2d20"
-                        ? "border-[#ffc200] bg-[#0c3260] ring-1 ring-[#ffc200]/70"
-                        : "border-[#266db8]/70 bg-[#072242] hover:border-[#ffc200]/80 hover:bg-[#0c3260]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1.5 min-h-[24px]">
-                      <span
-                        style={{ fontFamily: "var(--font-overseer), 'Overseer', sans-serif" }}
-                        className="font-bold text-sm tracking-wide text-[#ffc200]"
-                      >
-                        Fallout 2d20
-                      </span>
-                      {rulesEngine === "fallout_2d20" && (
-                        <span className="h-2 w-2 rounded-full bg-[#ffc200]" />
-                      )}
-                    </div>
-                    <p className="text-[11px] text-[#b8d4f2] leading-relaxed">
-                      Sobrevivência pós-apocalíptica S.P.E.C.I.A.L., dados de combate, radiação e
-                      Pip-Boy.
-                    </p>
-                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {[...BUILTIN_SYSTEMS, ...installedSystems].map((system) => (
+                    <button
+                      key={system.id}
+                      type="button"
+                      aria-pressed={rulesEngine === system.id}
+                      onClick={() => !isLoading && setRulesEngine(system.id)}
+                      disabled={isLoading}
+                      className={`text-left rounded-xl border p-3.5 transition-all ${rulesEngine === system.id ? "border-purple-500 bg-purple-950/40 ring-1 ring-purple-500/50" : "border-gray-800 bg-gray-950/60 hover:border-gray-700"}`}
+                    >
+                      <span className="block font-bold text-xs text-white mb-1.5">{system.name}</span>
+                      <span className="block text-[11px] text-gray-400 leading-relaxed">{system.description}</span>
+                    </button>
+                  ))}
                 </div>
+                {systemsLoadFailed && (
+                  <p role="status" className="mt-2 text-[11px] text-amber-300">
+                    N\u00e3o foi poss\u00edvel carregar sistemas instalados. Os sistemas integrados continuam dispon\u00edveis.
+                  </p>
+                )}
               </div>
 
               {rulesEngine !== "missing_zero" && (

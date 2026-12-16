@@ -3,7 +3,6 @@
 // =============================================================================
 
 import { z } from "zod";
-import { RULES_ENGINES } from "@/lib/utils/constants";
 import { WORLD_TIME_PERIODS } from "@/lib/worlds/worldTime";
 import { initialAssetInputSchema } from "./campaign-asset";
 
@@ -13,7 +12,9 @@ import { initialAssetInputSchema } from "./campaign-asset";
 export const createCampaignSchema = z.object({
   name: z.string().min(2, "Nome deve ter no mínimo 2 caracteres").max(200),
   description: z.string().max(5000).optional().nullable(),
-  rulesEngine: z.enum(RULES_ENGINES).default("d20_mod"),
+  // Legacy engines remain valid. Plugin IDs are checked against the enabled
+  // installation registry by the API route before persistence.
+  rulesEngine: z.string().trim().min(2).max(64).regex(/^[a-z0-9][a-z0-9_-]*$/).default("d20_mod"),
   pvpEnabled: z.boolean().default(false),
   difficultyModifierShadowPoints: z.number().int().min(0).default(0),
   coverImageUrl: z.string().url().or(z.string().startsWith("/")).optional().nullable(),
@@ -34,7 +35,7 @@ export type CreateCampaignInput = z.infer<typeof createCampaignSchema>;
 export const updateCampaignSchema = z.object({
   name: z.string().min(2).max(200).optional(),
   description: z.string().max(5000).optional().nullable(),
-  rulesEngine: z.enum(RULES_ENGINES).optional(),
+  rulesEngine: z.string().trim().min(2).max(64).regex(/^[a-z0-9][a-z0-9_-]*$/).optional(),
   pvpEnabled: z.boolean().optional(),
   difficultyModifierShadowPoints: z.number().int().min(0).optional(),
   coverImageUrl: z.string().url().or(z.string().startsWith("/")).optional().nullable(),
