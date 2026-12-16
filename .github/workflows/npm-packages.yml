@@ -1,0 +1,73 @@
+name: npm packages
+
+on:
+  pull_request:
+    paths:
+      - "packages/sdk/**"
+      - "packages/plugin-kit/**"
+      - "templates/libmork-plugin-template/**"
+      - ".github/workflows/npm-packages.yml"
+  push:
+    tags:
+      - "sdk-v*"
+      - "plugin-kit-v*"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build SDK and plugin-kit
+        run: |
+          npm --prefix packages/sdk run build
+          npm --prefix packages/plugin-kit run build
+      - name: Validate package tarballs
+        run: |
+          npm pack --dry-run ./packages/sdk
+          npm pack --dry-run ./packages/plugin-kit
+      - name: Verify published package metadata
+        run: node scripts/verify-npm-packages.mjs
+
+  publish-sdk:
+    if: startsWith(github.ref, 'refs/tags/sdk-v')
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - run: npm publish --provenance --access public
+        working-directory: packages/sdk
+
+  publish-plugin-kit:
+    if: startsWith(github.ref, 'refs/tags/plugin-kit-v')
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - name: Ensure required SDK version is published
+        run: npm view "@libmork/sdk@$(node -p "require('./packages/plugin-kit/package.json').dependencies['@libmork/sdk'].replace('^','')")" version
+      - run: npm publish --provenance --access public
+        working-directory: packages/plugin-kit

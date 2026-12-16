@@ -90,3 +90,14 @@ export const defaultThemeId = buildPluginThemeId("my-system", "obsidian");
 - Typecheck do SDK: `npx tsc -p packages/sdk/tsconfig.json --noEmit`
 - Build do SDK: `npm --prefix packages/sdk run build`
 - Testes do SDK: `npx vitest run packages/sdk`
+# Publishing
+
+The SDK is a public npm package. Configure npm Trusted Publishing for this
+GitHub repository and the `.github/workflows/npm-packages.yml` workflow before
+the first release. No long-lived npm token is used by CI.
+
+After merging and verifying the release commit, publish with a version tag such
+as `sdk-v1.0.0`. The tag version must match this package's `package.json`.
+The workflow builds the package, checks its tarball and publishes it with npm
+provenance. Releases are immutable; increment the version for every release.
+

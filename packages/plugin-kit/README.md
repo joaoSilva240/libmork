@@ -1,5 +1,17 @@
 # `@libmork/plugin-kit`
 
+## Publicação
+
+O pacote é público no npm e consome uma versão publicada de `@libmork/sdk`.
+Configure o Trusted Publishing do npm para este repositório GitHub e o workflow
+`.github/workflows/npm-packages.yml` antes do primeiro release. A CI usa OIDC,
+sem token npm persistente.
+
+Publique primeiro o SDK (tag `sdk-vX.Y.Z`) e aguarde o workflow concluir. Em
+seguida, publique o plugin-kit com a tag `plugin-kit-vX.Y.Z`. A versão da tag
+deve coincidir com `package.json`; publique nova versão em vez de tentar
+substituir uma versão já existente.
+
 Toolchain oficial (CLI + API programática) para compilar, desenvolver em modo watch, validar e empacotar plugins de sistemas do **Libmork** no formato `.lmpkg`.
 
 ## Instalação
