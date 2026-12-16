@@ -5,6 +5,8 @@ import { useParams } from "next/navigation";
 import { Spinner } from "@/components/ui/Spinner";
 import { CharacterHeroCard } from "@/components/characters/CharacterHeroCard";
 import type { PublicOffSessionSheet } from "@/lib/server/character-share-service";
+import { defaultPluginRegistry } from "@/lib/plugins/registry";
+import { PluginSlotRenderer } from "@/components/plugins/PluginSlotRenderer";
 
 export default function PublicSheetPage() {
   const params = useParams<{ token: string }>();
@@ -53,6 +55,52 @@ export default function PublicSheetPage() {
             O link pode ter sido revogado pelo dono do personagem.
           </p>
         </div>
+      </div>
+    );
+  }
+
+  if (sheet.pluginCharacter && sheet.systemId) {
+    const plugin = defaultPluginRegistry.getPlugin(sheet.systemId);
+    const exportJson = () => {
+      const blob = new Blob([JSON.stringify(sheet.pluginCharacter, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${sheet.pluginCharacter?.summary.name || "ficha"}.json`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    };
+
+    if (!plugin?.character.publicSheet) {
+      return (
+        <div className="flex min-h-screen items-center justify-center bg-dominant-deep px-4 text-secondary-pure">
+          <div className="max-w-md rounded-lg border border-dominant-border p-6 text-center">
+            <h1 className="text-xl font-bold">Sistema indisponível</h1>
+            <p className="mt-2 text-sm text-secondary-muted">
+              O plugin desta ficha não está carregado. Exporte os dados JSON para guardá-los.
+            </p>
+            <button type="button" onClick={exportJson} className="mt-5 rounded border border-dominant-border px-4 py-2 text-sm">
+              Exportar JSON
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="min-h-screen bg-dominant-deep py-8 text-secondary-pure">
+        <PluginSlotRenderer
+          systemId={sheet.systemId}
+          slot="character.publicSheet"
+          componentProps={{ character: sheet.pluginCharacter, shareToken: params.token }}
+          fallback={
+            <div className="mx-auto max-w-md p-6 text-center">
+              Sistema indisponível. <button onClick={exportJson}>Exportar JSON</button>
+            </div>
+          }
+        />
       </div>
     );
   }

@@ -44,9 +44,38 @@ import { JukeboxAudioBridge } from "@/components/audio/JukeboxAudioBridge";
 import { PlayerAssetOverlay } from "@/components/campaigns/PlayerAssetOverlay";
 import { ThemeConfigPanel } from "@/components/theme/ThemeConfigPanel";
 import { useTheme } from "@/context/ThemeContext";
+import { defaultPluginRegistry } from "@/lib/plugins/registry";
+import { PluginSlotRenderer } from "@/components/plugins/PluginSlotRenderer";
+import type { PluginCharacterRecord } from "@libmork/sdk";
 
 function capitalizeNoun(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function normalizePluginCharacter(value: unknown): PluginCharacterRecord | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as PluginCharacterRecord;
+  const persisted = record.summary as unknown as {
+    resources?: Array<{ key: string; label: string; current: number; max?: number; color?: string }>;
+    conditions?: string[];
+  };
+  return {
+    ...record,
+    summary: {
+      ...record.summary,
+      resources: (persisted.resources ?? []).map((resource) => ({
+        id: resource.key,
+        label: resource.label,
+        current: resource.current,
+        max: resource.max,
+        color: resource.color,
+      })),
+      conditions: (persisted.conditions ?? []).map((name, index) => ({
+        id: `condition-${index + 1}`,
+        name,
+      })),
+    },
+  };
 }
 
 /**
@@ -90,6 +119,7 @@ export function PlayerDashboard() {
 
   // Estado de Personagens
   const [characters, setCharacters] = useState<Character[]>([]);
+  const [pluginCharacters, setPluginCharacters] = useState<PluginCharacterRecord[]>([]);
   const [missingHabitants, setMissingHabitants] = useState<MissingHabitant[]>([]);
   const [selectedHabitant, setSelectedHabitant] = useState<MissingHabitant | null>(null);
   const [falloutCharacters, setFalloutCharacters] = useState<FalloutCharacter[]>([]);
@@ -287,6 +317,30 @@ export function PlayerDashboard() {
     }
   };
 
+  const loadPluginCharacters = async () => {
+    const plugins = defaultPluginRegistry.listPlugins().filter((plugin) => plugin.character.card);
+    const results = await Promise.all(
+      plugins.map(async (plugin) => {
+        try {
+          const response = await fetch(
+            `/api/plugins/${encodeURIComponent(plugin.manifest.id)}/characters`,
+            { credentials: "include" },
+          );
+          if (!response.ok) return [];
+          const result = await response.json().catch(() => null);
+          return Array.isArray(result?.data)
+            ? result.data
+                .map((record: unknown) => normalizePluginCharacter(record))
+                .filter((record): record is PluginCharacterRecord => record !== null)
+            : [];
+        } catch {
+          return [];
+        }
+      }),
+    );
+    setPluginCharacters(results.flat());
+  };
+
   const loadWealth = async () => {
     try {
       const response = await fetch("/api/player/wealth", {
@@ -312,10 +366,19 @@ export function PlayerDashboard() {
     void loadCharacters();
     void loadMissingHabitants();
     void loadFalloutCharacters();
+    void loadPluginCharacters();
     void loadCampaigns();
     void loadWealth();
     void loadPlayerName();
   }, []);
+
+  useEffect(
+    () =>
+      defaultPluginRegistry.subscribeRegistry(() => {
+        void loadPluginCharacters();
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!selectedCampaign) {
@@ -845,6 +908,38 @@ export function PlayerDashboard() {
                       </Link>
                     ),
                   )}
+                  {pluginCharacters.map((character) => (
+                    <PluginSlotRenderer
+                      key={`${character.systemId}:${character.id}`}
+                      systemId={character.systemId}
+                      slot="character.card"
+                      componentProps={{
+                        character,
+                        compact: viewMode === "list",
+                        onOpen: (characterId: string) =>
+                          (window.location.href = `/player/characters/${characterId}/sheet`),
+                      }}
+                      fallback={
+                        <Link
+                          href={`/player/characters/${character.id}/sheet`}
+                          className="rounded-xl border border-secondary-border bg-secondary-card p-4"
+                        >
+                          <span className="font-semibold text-secondary-pure">
+                            {character.summary.name}
+                          </span>
+                          <span className="mt-1 block text-xs text-secondary-muted">
+                            {defaultPluginRegistry.getPlugin(character.systemId)?.manifest.name ??
+                              "Sistema indisponível"}
+                          </span>
+                          {character.summary.subtitle && (
+                            <span className="mt-1 block text-xs text-secondary-muted">
+                              {character.summary.subtitle}
+                            </span>
+                          )}
+                        </Link>
+                      }
+                    />
+                  ))}
                   {missingHabitants.map((habitant) => (
                     <MissingHabitantCard
                       key={habitant.id}

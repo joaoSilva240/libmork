@@ -138,7 +138,12 @@ export function InviteClient({ invite, token }: InviteClientProps) {
   const noun = plugin
     ? { singular: "personagem", plural: "personagens" }
     : getCharacterNoun(invite.rulesEngine);
-  const createHref = getCharacterCreationHref(invite.rulesEngine, invite.campaignId);
+  const createHref = plugin
+    ? `/player/characters/new?${new URLSearchParams({
+        system: invite.rulesEngine,
+        ...(invite.campaignId ? { campaignId: invite.campaignId } : {}),
+      }).toString()}`
+    : getCharacterCreationHref(invite.rulesEngine, invite.campaignId);
 
   const [user, setUser] = useState<SessionUser | null>(null);
   const [options, setOptions] = useState<SelectableCharacter[]>([]);

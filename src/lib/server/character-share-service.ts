@@ -8,6 +8,7 @@ import { and, eq, inArray, lte } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   campaignSessions,
+  characterRegistry,
   characterCampaigns,
   characterItems,
   characterSkills,
@@ -21,6 +22,8 @@ import {
 } from "@/lib/db/schema";
 import { generateUrlSafeToken } from "@/lib/utils/tokens";
 import { XP_PER_LEVEL } from "@/lib/utils/constants";
+import { CharacterSheetRepo } from "@/lib/persistence";
+import type { PluginCharacterRecord } from "@libmork/sdk";
 
 export type ShareKind = "view" | "acquire";
 
@@ -54,6 +57,8 @@ export type PublicOffSessionSheet = {
   xp: number;
   raceName: string | null;
   className: string | null;
+  systemId?: string;
+  pluginCharacter?: PluginCharacterRecord;
 };
 
 export type AcquirePreview = {
@@ -199,6 +204,59 @@ export async function getPublicOffSession(token: string): Promise<PublicOffSessi
     .limit(1);
   if (!link) {
     throw new Error("Link inválido ou revogado");
+  }
+
+  const [pluginReference] = await db
+    .select()
+    .from(characterRegistry)
+    .where(eq(characterRegistry.id, link.characterId))
+    .limit(1);
+  if (pluginReference) {
+    const pluginSheet = await new CharacterSheetRepo().findById(link.characterId);
+    if (!pluginSheet || pluginSheet.systemId !== pluginReference.systemId) {
+      throw new Error("Ficha de plugin não encontrada");
+    }
+    const pluginCharacter: PluginCharacterRecord = {
+      id: pluginSheet._id,
+      systemId: pluginSheet.systemId,
+      schemaVersion: pluginSheet.schemaVersion,
+      ownerId: pluginSheet.ownerId,
+      campaignId: pluginSheet.campaignId,
+      summary: {
+        ...pluginSheet.summary,
+        resources: pluginSheet.summary.resources.map((resource) => ({
+          id: resource.key,
+          label: resource.label,
+          current: resource.current,
+          max: resource.max,
+          color: resource.color,
+        })),
+        conditions: pluginSheet.summary.conditions.map((name, index) => ({
+          id: `condition-${index + 1}`,
+          name,
+        })),
+        status: ["alive", "falling", "unconscious", "dead", "reborn", "unknown"].includes(
+          pluginSheet.summary.status,
+        )
+          ? (pluginSheet.summary.status as PluginCharacterRecord["summary"]["status"])
+          : "unknown",
+      },
+      data: pluginSheet.data,
+      createdAt: pluginSheet.createdAt?.toISOString(),
+      updatedAt: pluginSheet.updatedAt?.toISOString(),
+    };
+    return {
+      name: pluginSheet.summary.name,
+      imageUrl: pluginSheet.summary.avatarUrl ?? null,
+      bannerUrl: pluginSheet.summary.bannerUrl ?? null,
+      description: pluginSheet.summary.subtitle ?? null,
+      level: pluginSheet.summary.level ?? 0,
+      xp: 0,
+      raceName: null,
+      className: null,
+      systemId: pluginSheet.systemId,
+      pluginCharacter,
+    };
   }
 
   const [character] = await db

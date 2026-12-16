@@ -15,6 +15,21 @@ import type { CharacterSummary } from "@libmork/sdk";
 
 type SelectableSystem = string;
 
+function toPersistedSummary(summary: CharacterSummary) {
+  return {
+    ...summary,
+    resources: summary.resources.map(({ id, label, current, max, color }) => ({
+      key: id,
+      label,
+      current,
+      max,
+      color,
+    })),
+    conditions: summary.conditions.map((condition) => condition.name),
+    status: summary.status ?? "active",
+  };
+}
+
 function NewCharacterContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -59,7 +74,11 @@ function NewCharacterContent() {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ campaignId, data: payload.data, summary: payload.summary }),
+        body: JSON.stringify({
+          campaignId,
+          data: payload.data,
+          summary: toPersistedSummary(payload.summary),
+        }),
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || !result?.success) {

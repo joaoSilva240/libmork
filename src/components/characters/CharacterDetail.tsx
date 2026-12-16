@@ -87,6 +87,9 @@ import type { CombatSessionState } from "@/lib/engine";
 import type { DuelSessionState } from "@/lib/engine/duel";
 import { createDuelSession, startDuelSession } from "@/lib/engine/duel";
 import { applyHpChange, spendCombatActions } from "@/lib/engine";
+import { defaultPluginRegistry } from "@/lib/plugins/registry";
+import { PluginSlotRenderer } from "@/components/plugins/PluginSlotRenderer";
+import type { PluginCharacterRecord, CharacterSummary } from "@libmork/sdk";
 
 type TabType = "status" | "skills" | "inventory";
 
@@ -109,6 +112,47 @@ const ATTRIBUTE_LABELS: Record<Attribute, string> = {
   empatia: "Empatia",
   sorte: "Sorte",
 };
+
+function normalizePluginCharacter(value: unknown): PluginCharacterRecord | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as PluginCharacterRecord;
+  const persisted = record.summary as unknown as {
+    resources?: Array<{ key: string; label: string; current: number; max?: number; color?: string }>;
+    conditions?: string[];
+  };
+  return {
+    ...record,
+    summary: {
+      ...record.summary,
+      resources: (persisted.resources ?? []).map((resource) => ({
+        id: resource.key,
+        label: resource.label,
+        current: resource.current,
+        max: resource.max,
+        color: resource.color,
+      })),
+      conditions: (persisted.conditions ?? []).map((name, index) => ({
+        id: `condition-${index + 1}`,
+        name,
+      })),
+    },
+  };
+}
+
+function toPersistedPluginSummary(summary: CharacterSummary) {
+  return {
+    ...summary,
+    resources: summary.resources.map(({ id, label, current, max, color }) => ({
+      key: id,
+      label,
+      current,
+      max,
+      color,
+    })),
+    conditions: summary.conditions.map((condition) => condition.name),
+    status: summary.status ?? "active",
+  };
+}
 
 function useIsDesktop(): boolean {
   const [isDesktop, setIsDesktop] = useState(false);
@@ -155,6 +199,10 @@ export function CharacterDetail() {
   } = useSocket();
 
   const [character, setCharacter] = useState<Character | null>(null);
+  const [pluginCharacter, setPluginCharacter] = useState<PluginCharacterRecord | null>(null);
+  const [pluginLookupVersion, setPluginLookupVersion] = useState(0);
+  const [pluginSaveError, setPluginSaveError] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -178,6 +226,42 @@ export function CharacterDetail() {
   const [toasts, setToasts] = useState<
     Array<{ id: string; message: string; type?: "error" | "success" | "info" | "warning" }>
   >([]);
+
+  useEffect(
+    () =>
+      defaultPluginRegistry.subscribeRegistry(() =>
+        setPluginLookupVersion((version) => version + 1),
+      ),
+    [],
+  );
+
+  useEffect(() => {
+    void fetch("/api/auth/me", { credentials: "include" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((result) => setCurrentUserId(result?.data?.id ?? null))
+      .catch(() => setCurrentUserId(null));
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const plugins = defaultPluginRegistry.listPlugins().filter((plugin) => plugin.character.sheet);
+    void Promise.all(
+      plugins.map(async (plugin) => {
+        const response = await fetch(
+          `/api/plugins/${encodeURIComponent(plugin.manifest.id)}/characters/${encodeURIComponent(params.id)}`,
+          { credentials: "include" },
+        ).catch(() => null);
+        if (!response?.ok) return null;
+        const payload = await response.json().catch(() => null);
+        return normalizePluginCharacter(payload?.data) ?? undefined;
+      }),
+    ).then((records) => {
+      if (!cancelled) setPluginCharacter(records.find((record) => record?.id === params.id) ?? null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [params.id, pluginLookupVersion]);
 
   const handleCoinsChange = async (newCoins: CoinsBalance) => {
     if (!character) return;
@@ -1487,6 +1571,96 @@ export function CharacterDetail() {
       <div className="flex flex-1 items-center justify-center min-h-[400px] flex-col space-y-3">
         <Spinner size="xl" />
         <p className="text-xs text-gray-400 font-medium">Carregando ficha...</p>
+      </div>
+    );
+  }
+
+  if (pluginCharacter) {
+    const plugin = defaultPluginRegistry.getPlugin(pluginCharacter.systemId);
+    const exportPluginCharacter = () => {
+      const blob = new Blob([JSON.stringify(pluginCharacter, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${pluginCharacter.summary.name || "ficha"}.json`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    };
+
+    if (!plugin?.character.sheet) {
+      return (
+        <div className="mx-auto max-w-xl px-4 py-12 text-center">
+          <h1 className="text-xl font-bold">Sistema indisponível</h1>
+          <p className="mt-2 text-sm text-secondary-muted">
+            O plugin desta ficha não está carregado. Exporte os dados JSON para guardá-los.
+          </p>
+          <button
+            type="button"
+            onClick={exportPluginCharacter}
+            className="mt-5 rounded border border-secondary-border px-4 py-2 text-sm"
+          >
+            Exportar JSON
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <div className={`min-h-screen bg-dominant-deep text-secondary-pure ${PLAYER_HEADER_OFFSET_CLASS}`}>
+        <PlayerHeader
+          title={pluginCharacter.summary.name}
+          subtitle={plugin.manifest.name}
+          backHref={`/player/characters/${pluginCharacter.id}`}
+          backAriaLabel="Voltar ao personagem"
+        />
+        {currentUserId === pluginCharacter.ownerId && (
+          <div className="mx-auto mt-4 w-full max-w-5xl px-4">
+            <ShareLink characterId={pluginCharacter.id} />
+          </div>
+        )}
+        {pluginSaveError && <p role="alert" className="mx-auto mt-4 max-w-5xl px-4 text-sm text-red-300">{pluginSaveError}</p>}
+        <PluginSlotRenderer
+          systemId={pluginCharacter.systemId}
+          slot="character.sheet"
+          componentProps={{
+            character: pluginCharacter,
+            readOnly: currentUserId !== pluginCharacter.ownerId,
+            canEdit: currentUserId === pluginCharacter.ownerId,
+            campaignId: pluginCharacter.campaignId ?? null,
+            onChange: async (data: Record<string, unknown>, summary?: CharacterSummary) => {
+              setPluginSaveError(null);
+              try {
+                const response = await fetch(
+                  `/api/plugins/${encodeURIComponent(pluginCharacter.systemId)}/characters/${encodeURIComponent(pluginCharacter.id)}`,
+                  {
+                    method: "PATCH",
+                    credentials: "include",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      data,
+                      summary: summary ? toPersistedPluginSummary(summary) : undefined,
+                    }),
+                  },
+                );
+                const result = await response.json().catch(() => null);
+                if (!response.ok || !result?.success) {
+                  setPluginSaveError(result?.error ?? "Não foi possível salvar a ficha.");
+                  return;
+                }
+                setPluginCharacter(normalizePluginCharacter(result.data));
+              } catch {
+                setPluginSaveError("Erro de conexão ao salvar a ficha.");
+              }
+            },
+          }}
+          fallback={
+            <div className="mx-auto max-w-xl p-6 text-center">
+              Sistema indisponível. <button onClick={exportPluginCharacter}>Exportar JSON</button>
+            </div>
+          }
+        />
       </div>
     );
   }

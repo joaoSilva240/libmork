@@ -7,7 +7,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { characters, publicShareLinks } from "@/lib/db/schema";
+import { characterRegistry, characters, publicShareLinks } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
 import { issueShareLink, type ShareKind } from "@/lib/server/character-share-service";
 import { eq, and } from "drizzle-orm";
@@ -34,7 +34,13 @@ async function requireOwnedCharacter(id: string, userId: string) {
     .from(characters)
     .where(and(eq(characters.id, id), eq(characters.ownerId, userId)))
     .limit(1);
-  return character ?? null;
+  if (character) return character;
+  const [pluginCharacter] = await db
+    .select({ id: characterRegistry.id })
+    .from(characterRegistry)
+    .where(and(eq(characterRegistry.id, id), eq(characterRegistry.ownerId, userId)))
+    .limit(1);
+  return pluginCharacter ?? null;
 }
 
 /**
