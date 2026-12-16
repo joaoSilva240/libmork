@@ -1,6 +1,6 @@
 {
   "name": "@libmork/plugin-kit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "MIT",
   "description": "CLI e ferramentas de build, dev, validação e empacotamento (.lmpkg) para plugins de sistemas do Libmork.",
   "repository": {
@@ -43,6 +43,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "prepublishOnly": "npm run typecheck && npm run build"
+    "prepare": "npm run build",
+    "prepublishOnly": "npm run typecheck"
   }
 }
