@@ -450,6 +450,8 @@ export type EncounterParticipant = {
 export type CampaignLog = {
   id: string;
   campaignId: string;
+  /** Sistema da campanha que originou o evento; ausente em eventos legados/realtime. */
+  systemId?: string;
   actorType: "character" | "npc" | "system";
   actorId: string | null;
   actorName: string | null;

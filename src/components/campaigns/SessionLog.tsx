@@ -19,11 +19,13 @@ import {
   Zap,
 } from "lucide-react";
 import type { CampaignLog } from "@/types";
+import type { PluginSessionLogEntry } from "@libmork/sdk/slots";
 import type { Pf2eDegreeOfSuccess } from "@/lib/utils/constants";
 import { Spinner, ConditionIcon } from "@/components/ui";
 import { useSocket, type RollDataPayload } from "@/context/SocketContext";
 import type { D20DieState } from "@/lib/systems/fallout/assets";
 import { getCombatDieFace, getD20Icon } from "@/lib/systems/fallout/assets";
+import { PluginSlotRenderer } from "@/components/plugins/PluginSlotRenderer";
 
 type SessionLogProps = {
   campaignId: string;
@@ -390,6 +392,7 @@ const COMPACT_STORAGE_KEY = "libmork:session-log-compact";
 
 export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps) {
   const [logs, setLogs] = useState<CampaignLog[]>([]);
+  const [campaignSystemId, setCampaignSystemId] = useState<string | undefined>();
   const [liveRolls, setLiveRolls] = useState<RollDataPayload[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -442,7 +445,13 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
         return;
       }
 
-      setLogs(data.data);
+      if (typeof data.systemId === "string") setCampaignSystemId(data.systemId);
+      setLogs(
+        (data.data as CampaignLog[]).map((log) => ({
+          ...log,
+          systemId: log.systemId ?? data.systemId,
+        })),
+      );
       setError(null);
     } catch {
       setError("Erro de conexão. Tente novamente.");
@@ -464,20 +473,29 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
           return prev;
         }
         // Insere no início (mais recente) e limita em 100
-        return [payload.log, ...prev].slice(0, 100);
+        return [
+          { ...payload.log, systemId: payload.log.systemId ?? campaignSystemId },
+          ...prev,
+        ].slice(0, 100);
       });
     });
 
     const unsubscribeUpdated = subscribeCampaignLogUpdated((payload) => {
       if (payload.campaignId !== campaignId || !payload.log) return;
-      setLogs((prev) => prev.map((item) => (item.id === payload.log.id ? payload.log : item)));
+      setLogs((prev) =>
+        prev.map((item) =>
+          item.id === payload.log.id
+            ? { ...payload.log, systemId: payload.log.systemId ?? campaignSystemId }
+            : item,
+        ),
+      );
     });
 
     return () => {
       unsubscribeCreated();
       unsubscribeUpdated();
     };
-  }, [campaignId, loadLogs, subscribeCampaignLogCreated, subscribeCampaignLogUpdated]);
+  }, [campaignId, campaignSystemId, loadLogs, subscribeCampaignLogCreated, subscribeCampaignLogUpdated]);
 
   // Reconciliação automática quando isConnected muda de false para true
   useEffect(() => {
@@ -693,7 +711,7 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
     const result = typeof payload.result === "number" ? payload.result : null;
     const imageUrl = payload.actorImageUrl;
 
-    return (
+    const genericCard = (
       <div
         key={log.id}
         data-testid="session-log-entry"
@@ -776,6 +794,30 @@ export function SessionLog({ campaignId, showDiceRolls = true }: SessionLogProps
           </div>
         </div>
       </div>
+    );
+
+    const systemId = log.systemId ?? campaignSystemId;
+    if (!systemId) return genericCard;
+
+    const entry: PluginSessionLogEntry = {
+      id: log.id,
+      campaignId: log.campaignId,
+      systemId,
+      action: log.action,
+      actorId: log.actorId,
+      actorName: log.actorName,
+      payload,
+      createdAt: String(log.createdAt),
+    };
+
+    return (
+      <PluginSlotRenderer
+        systemId={systemId}
+        campaignId={campaignId}
+        slot="shield.sessionLogItem"
+        componentProps={{ entry, compact: isCompact }}
+        fallback={genericCard}
+      />
     );
   };
 

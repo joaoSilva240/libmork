@@ -100,10 +100,16 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
 
     const data = logs.map((log) => {
       const payload = (log.payload ?? {}) as LogPayload;
-      if ("actorImageUrl" in payload) return log;
+      const serialized = {
+        ...log,
+        // rulesEngine é o identificador persistido do sistema da campanha.
+        // Expor isto na projeção do log permite resolver slots sem heurísticas.
+        systemId: campaign.rulesEngine,
+      };
+      if ("actorImageUrl" in payload) return serialized;
 
       return {
-        ...log,
+        ...serialized,
         payload: {
           ...payload,
           actorImageUrl: log.actorId ? (avatars.get(log.actorId) ?? null) : null,
@@ -113,6 +119,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
 
     return NextResponse.json({
       success: true,
+      systemId: campaign.rulesEngine,
       data,
     });
   } catch (error) {
