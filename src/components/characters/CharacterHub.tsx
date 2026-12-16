@@ -16,6 +16,8 @@ import { Modal } from "@/components/ui/Modal";
 import { CharacterProfileEditor } from "./CharacterProfileEditor";
 import { ShareLink } from "./ShareLink";
 import type { CharacterHub as CharacterHubData } from "@/lib/server/character-share-service";
+import type { PluginCharacterRecord } from "@libmork/sdk";
+import { defaultPluginRegistry } from "@/lib/plugins/registry";
 
 /**
  * Hub off-session do personagem (Issue #79): imersão e narrativa antes da
@@ -28,13 +30,34 @@ export function CharacterHub() {
   const [error, setError] = useState<string | null>(null);
   const [editingBio, setEditingBio] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [pluginCharacter, setPluginCharacter] = useState<PluginCharacterRecord | null>(null);
+  const [pluginLookupVersion, setPluginLookupVersion] = useState(0);
+
+  useEffect(
+    () => defaultPluginRegistry.subscribeRegistry(() => setPluginLookupVersion((value) => value + 1)),
+    [],
+  );
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/characters/${params.id}/hub`, { credentials: "include" })
-      .then((res) => res.json())
+    setLoading(true);
+    setError(null);
+    setHub(null);
+    setPluginCharacter(null);
+    fetch(`/api/characters/${params.id}/plugin`, { credentials: "include" })
+      .then(async (pluginResponse) => {
+        if (pluginResponse.ok) {
+          const pluginResult = await pluginResponse.json().catch(() => null);
+          if (pluginResult?.success && pluginResult.data?.id === params.id) {
+            if (!cancelled) setPluginCharacter(pluginResult.data as PluginCharacterRecord);
+            return null;
+          }
+        }
+        return fetch(`/api/characters/${params.id}/hub`, { credentials: "include" });
+      })
+      .then((response) => (response ? response.json() : null))
       .then((data) => {
-        if (cancelled) return;
+        if (cancelled || !data) return;
         if (data.success) {
           setHub(data.data as CharacterHubData);
         } else {
@@ -50,12 +73,38 @@ export function CharacterHub() {
     return () => {
       cancelled = true;
     };
-  }, [params.id]);
+  }, [params.id, pluginLookupVersion]);
 
   if (loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <Spinner size="lg" />
+      </div>
+    );
+  }
+
+  if (pluginCharacter) {
+    const plugin = defaultPluginRegistry.getPlugin(pluginCharacter.systemId);
+    const exportCharacter = () => {
+      const blob = new Blob([JSON.stringify(pluginCharacter, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${pluginCharacter.summary.name || "ficha"}.json`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    };
+    return (
+      <div className={`mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 pb-8 ${PLAYER_HEADER_OFFSET_CLASS}`}>
+        <PlayerHeader title={pluginCharacter.summary.name} subtitle={plugin?.manifest.name ?? "Sistema indisponível"} backHref="/player" backAriaLabel="Voltar para Personagens" />
+        <section className="rounded-2xl border border-secondary-border bg-secondary-card p-5 shadow-sm">
+          <h2 className="text-lg font-bold text-secondary-pure">Ficha de plugin</h2>
+          <p className="mt-2 text-sm text-secondary-muted">{pluginCharacter.summary.subtitle ?? "Os detalhes da ficha ficam disponíveis na ficha completa."}</p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Link href={`/player/characters/${pluginCharacter.id}/sheet`}><Button variant="primary">Ver Ficha</Button></Link>
+            <button type="button" onClick={exportCharacter} className="rounded-lg border border-secondary-border px-4 py-2 text-sm font-semibold text-secondary-pure">Exportar JSON</button>
+          </div>
+        </section>
       </div>
     );
   }

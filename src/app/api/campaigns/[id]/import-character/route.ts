@@ -13,16 +13,21 @@ import {
   missingHabitants,
   missingActionLedger,
   falloutCharacters,
+  characterRegistry,
 } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
+import { isMongoConfigured } from "@/lib/db/mongo";
+import { CharacterSheetRepo } from "@/lib/persistence";
+import { isValidPluginId } from "@/lib/plugins/api-helpers";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
 const importCharacterSchema = z.object({
   characterId: z.string().uuid(),
+  systemId: z.string().min(1).max(64).optional(),
 });
 
 /**
@@ -52,7 +57,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const { characterId } = validation.data;
+    const { characterId, systemId } = validation.data;
     const { id: campaignId } = await params;
 
     // 1. Obter a campanha pelo campaignId e verificar se ela existe
@@ -88,6 +93,61 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       return NextResponse.json(
         { success: false, error: "Você não tem convite ativo para esta campanha" },
         { status: 403 },
+      );
+    }
+
+    // Fichas polimórficas são vinculadas apenas ao próprio dono e ao sistema
+    // explicitamente configurado na campanha. Nenhum dado de regra é inferido.
+    if (systemId !== undefined) {
+      if (!isValidPluginId(systemId)) {
+        return NextResponse.json({ success: false, error: "ID de plugin inválido" }, { status: 400 });
+      }
+      if (campaign.rulesEngine !== systemId) {
+        return NextResponse.json(
+          { success: false, error: "O sistema da ficha não é compatível com esta campanha" },
+          { status: 409 },
+        );
+      }
+      if (!isMongoConfigured()) {
+        return NextResponse.json(
+          { success: false, error: "Persistência de plugins indisponível" },
+          { status: 503 },
+        );
+      }
+
+      const [registryEntry] = await db
+        .select({ ownerId: characterRegistry.ownerId, systemId: characterRegistry.systemId })
+        .from(characterRegistry)
+        .where(eq(characterRegistry.id, characterId))
+        .limit(1);
+      const sheet = await new CharacterSheetRepo().findById(characterId);
+      if (
+        !registryEntry ||
+        registryEntry.ownerId !== session.user.id ||
+        registryEntry.systemId !== systemId ||
+        !sheet ||
+        sheet.ownerId !== session.user.id ||
+        sheet.systemId !== systemId
+      ) {
+        return NextResponse.json(
+          { success: false, error: "Ficha de plugin não encontrada" },
+          { status: 404 },
+        );
+      }
+      if (sheet.campaignId === campaignId) {
+        return NextResponse.json(
+          { success: false, error: "Esta ficha já está nesta campanha" },
+          { status: 409 },
+        );
+      }
+
+      const updated = await new CharacterSheetRepo().update(characterId, { campaignId });
+      if (!updated) {
+        return NextResponse.json({ success: false, error: "Ficha não encontrada" }, { status: 404 });
+      }
+      return NextResponse.json(
+        { success: true, data: { characterId, systemId, campaignId } },
+        { status: 201 },
       );
     }
 
@@ -192,6 +252,13 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     }
 
     // 5. Fluxo existente para personagens d20 (characters + characterCampaigns)
+    if (!["pf2e", "d20_mod", "dual_d20_sum"].includes(campaign.rulesEngine ?? "")) {
+      return NextResponse.json(
+        { success: false, error: "Esta campanha exige uma ficha do sistema configurado" },
+        { status: 409 },
+      );
+    }
+
     const [character] = await db
       .select()
       .from(characters)

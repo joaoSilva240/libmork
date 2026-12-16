@@ -52,6 +52,17 @@ function capitalizeNoun(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
+function isDynamicPluginSystem(systemId: string): boolean {
+  const legacySystems = new Set<string>([
+    "pf2e",
+    "d20_mod",
+    "dual_d20_sum",
+    "missing_zero",
+    "fallout_2d20",
+  ]);
+  return !legacySystems.has(systemId);
+}
+
 function normalizePluginCharacter(value: unknown): PluginCharacterRecord | null {
   if (!value || typeof value !== "object") return null;
   const record = value as PluginCharacterRecord;
@@ -153,6 +164,7 @@ export function PlayerDashboard() {
   const [importableFalloutCharacters, setImportableFalloutCharacters] = useState<
     FalloutCharacter[]
   >([]);
+  const [importablePluginCharacters, setImportablePluginCharacters] = useState<PluginCharacterRecord[]>([]);
   const [isLoadingImport, setIsLoadingImport] = useState(false);
   const [importSearch, setImportSearch] = useState("");
 
@@ -318,7 +330,7 @@ export function PlayerDashboard() {
   };
 
   const loadPluginCharacters = async () => {
-    const plugins = defaultPluginRegistry.listPlugins().filter((plugin) => plugin.character.card);
+    const plugins = defaultPluginRegistry.listPlugins();
     const results = await Promise.all(
       plugins.map(async (plugin) => {
         try {
@@ -504,6 +516,30 @@ export function PlayerDashboard() {
       return;
     }
 
+    const systemId = targetCampaign?.rulesEngine ?? "";
+    const plugin = isDynamicPluginSystem(systemId) ? defaultPluginRegistry.getPlugin(systemId) : undefined;
+    if (isDynamicPluginSystem(systemId)) {
+      if (!plugin) {
+        addToast("Instale ou habilite o plugin da campanha para importar fichas deste sistema.", "warning");
+        return;
+      }
+      const linkedIds = new Set((targetCampaign?.pluginCharacters ?? []).map((c) => c.id));
+      const available = pluginCharacters.filter(
+        (character) => character.systemId === plugin.manifest.id && !linkedIds.has(character.id),
+      );
+      if (available.length === 0) {
+        addToast("Você não tem fichas deste sistema para importar", "info");
+        return;
+      }
+      setImportablePluginCharacters(available);
+      setImportableCharacters([]);
+      setImportableHabitants([]);
+      setImportableFalloutCharacters([]);
+      setImportingCampaignId(campaignId);
+      setImportSearch("");
+      return;
+    }
+
     const linkedIds = new Set(campaignCharacters.map((c) => c.id));
     const available = characters.filter((c) => !linkedIds.has(c.id));
 
@@ -534,19 +570,25 @@ export function PlayerDashboard() {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ characterId }),
+        body: JSON.stringify({
+          characterId,
+          systemId: targetCampaign && defaultPluginRegistry.hasPlugin(targetCampaign.rulesEngine)
+            ? targetCampaign.rulesEngine
+            : undefined,
+        }),
       });
 
       if (response.status === 201) {
         addToast(`${nounCapitalized} vinculado com sucesso!`, "success");
 
         // Recarregar campanhas e as fichas de cada sistema
-        await Promise.all([loadCampaigns(), loadMissingHabitants(), loadFalloutCharacters()]);
+        await Promise.all([loadCampaigns(), loadMissingHabitants(), loadFalloutCharacters(), loadPluginCharacters()]);
 
         setImportingCampaignId(null);
         setImportableCharacters([]);
         setImportableHabitants([]);
         setImportableFalloutCharacters([]);
+        setImportablePluginCharacters([]);
         return;
       }
 
@@ -696,6 +738,9 @@ export function PlayerDashboard() {
   const filteredImportableFalloutCharacters = importableFalloutCharacters.filter((fc) =>
     fc.name.toLowerCase().includes(importSearch.toLowerCase()),
   );
+  const filteredImportablePluginCharacters = importablePluginCharacters.filter((character) =>
+    character.summary.name.toLowerCase().includes(importSearch.toLowerCase()),
+  );
 
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
@@ -705,6 +750,7 @@ export function PlayerDashboard() {
         setImportableCharacters([]);
         setImportableHabitants([]);
         setImportableFalloutCharacters([]);
+        setImportablePluginCharacters([]);
         setSelectedHabitant(null);
         setSelectedFalloutCharacter(null);
       }
@@ -1394,7 +1440,9 @@ export function PlayerDashboard() {
               ? campaignHabitants.length > 0
                 ? campaignHabitants.some((h) => h.status === "active")
                 : selectedCampaign.characters.some((c) => c.hitPointsCurrent > 0)
-              : selectedCampaign.characters.some((char) => char.hitPointsCurrent > 0);
+              : isDynamicPluginSystem(selectedCampaign.rulesEngine)
+                ? (selectedCampaign.pluginCharacters ?? []).length > 0
+                : selectedCampaign.characters.some((char) => char.hitPointsCurrent > 0);
 
             return (
               <div
@@ -1543,9 +1591,11 @@ export function PlayerDashboard() {
                           <h3 className="text-sm font-semibold text-accent-vibrant [data-theme-mode=light]:text-accent-primary mb-2.5">
                             {isMissing
                               ? "Meus Habitantes nesta campanha"
-                              : isFallout
+                            : isFallout
                                 ? "Meus Sobreviventes nesta campanha"
-                                : "Meus Personagens nesta campanha"}
+                              : isDynamicPluginSystem(selectedCampaign.rulesEngine)
+                                  ? `Minhas fichas de ${defaultPluginRegistry.getPlugin(selectedCampaign.rulesEngine)?.manifest.name ?? selectedCampaign.rulesEngine}`
+                                  : "Meus Personagens nesta campanha"}
                           </h3>
                           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                             {isMissing ? (
@@ -1677,6 +1727,21 @@ export function PlayerDashboard() {
                                     </div>
                                   );
                                 })
+                              )
+                            ) : defaultPluginRegistry.hasPlugin(selectedCampaign.rulesEngine) ? (
+                              (selectedCampaign.pluginCharacters ?? []).length === 0 ? (
+                                <p className="col-span-full text-sm text-secondary-muted">Nenhuma ficha vinculada.</p>
+                              ) : (
+                                selectedCampaign.pluginCharacters?.map((character) => (
+                                  <Link
+                                    key={character.id}
+                                    href={`/player/characters/${character.id}/sheet`}
+                                    className="flex items-center justify-between gap-3 rounded-xl border border-secondary-border bg-dominant-deep/70 p-3.5 transition-colors hover:border-accent/50"
+                                  >
+                                    <span className="min-w-0 truncate font-semibold text-secondary-pure">{character.summary.name}</span>
+                                    <span className="shrink-0 text-xs text-secondary-muted">Abrir ficha</span>
+                                  </Link>
+                                ))
                               )
                             ) : selectedCampaign.characters.length === 0 ? (
                               <p className="col-span-full text-sm text-secondary-muted">
@@ -1965,17 +2030,19 @@ export function PlayerDashboard() {
 
                     {campaignDetailsTab === "resumo" && !hasAliveCharacter && (
                       <div className="space-y-2 border-t border-secondary-border pt-4">
-                        <Link
-                          href={getCharacterCreationHref(
-                            selectedCampaign.rulesEngine,
-                            selectedCampaign.id,
-                          )}
-                          className="block"
-                        >
-                          <Button variant="primary" className="w-full justify-center">
-                            {`+ Criar ${capitalizeNoun(getCharacterNoun(selectedCampaign.rulesEngine).singular)} nesta Campanha`}
-                          </Button>
-                        </Link>
+                        {isDynamicPluginSystem(selectedCampaign.rulesEngine) ? (
+                          defaultPluginRegistry.getPluginSlot(selectedCampaign.rulesEngine, "character.creator") ? (
+                            <Link href={`/player/characters/new?system=${encodeURIComponent(selectedCampaign.rulesEngine)}&campaignId=${encodeURIComponent(selectedCampaign.id)}`} className="block">
+                              <Button variant="primary" className="w-full justify-center">{`+ Criar ${capitalizeNoun(getCharacterNoun(selectedCampaign.rulesEngine).singular)} nesta Campanha`}</Button>
+                            </Link>
+                          ) : (
+                            <p className="rounded-lg border border-secondary-border p-3 text-sm text-secondary-muted">Instale ou habilite o plugin deste sistema para criar fichas.</p>
+                          )
+                        ) : (
+                          <Link href={getCharacterCreationHref(selectedCampaign.rulesEngine, selectedCampaign.id)} className="block">
+                            <Button variant="primary" className="w-full justify-center">{`+ Criar ${capitalizeNoun(getCharacterNoun(selectedCampaign.rulesEngine).singular)} nesta Campanha`}</Button>
+                          </Link>
+                        )}
                         <button
                           type="button"
                           onClick={() =>
@@ -2012,6 +2079,7 @@ export function PlayerDashboard() {
                   setImportableCharacters([]);
                   setImportableHabitants([]);
                   setImportableFalloutCharacters([]);
+                  setImportablePluginCharacters([]);
                   setImportSearch("");
                 }}
                 role="presentation"
@@ -2032,6 +2100,7 @@ export function PlayerDashboard() {
                         setImportableCharacters([]);
                         setImportableHabitants([]);
                         setImportableFalloutCharacters([]);
+                        setImportablePluginCharacters([]);
                         setImportSearch("");
                       }}
                       className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg p-2 text-secondary-muted transition-colors hover:bg-dominant-container hover:text-secondary-pure cursor-pointer touch-manipulation"
@@ -2167,6 +2236,22 @@ export function PlayerDashboard() {
                           );
                         })
                       )}
+                    </div>
+                  ) : isDynamicPluginSystem(importingCampaign?.rulesEngine ?? "") ? (
+                    <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                      {filteredImportablePluginCharacters.length === 0 ? (
+                        <p className="py-4 text-center text-sm text-secondary-muted">Nenhuma ficha encontrada</p>
+                      ) : filteredImportablePluginCharacters.map((character) => (
+                        <div key={character.id} className="flex items-center justify-between gap-3 rounded-lg border border-secondary-border bg-dominant-deep p-2.5">
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-semibold text-secondary-pure">{character.summary.name}</p>
+                            {character.summary.subtitle && <p className="truncate text-[11px] text-secondary-muted">{character.summary.subtitle}</p>}
+                          </div>
+                          <button type="button" disabled={isLoadingImport} onClick={() => handleImportCharacter(character.id)} className="min-h-[38px] shrink-0 rounded-lg border border-accent/40 bg-accent-glow px-3 py-1.5 text-xs font-semibold text-accent-vibrant disabled:opacity-50">
+                            {isLoadingImport ? "…" : "Vincular"}
+                          </button>
+                        </div>
+                      ))}
                     </div>
                   ) : (
                     <div className="max-h-64 space-y-2 overflow-y-auto pr-1">

@@ -229,7 +229,7 @@ export type Campaign = {
   masterId: string;
   name: string;
   description: string | null;
-  rulesEngine: RulesEngine;
+  rulesEngine: RulesEngine | (string & {});
   pvpEnabled: boolean;
   difficultyModifierShadowPoints: number;
   coverImageUrl: string | null;
@@ -493,7 +493,7 @@ export type PlayerCampaign = {
   id: string;
   name: string;
   description: string | null;
-  rulesEngine: RulesEngine;
+  rulesEngine: RulesEngine | (string & {});
   pvpEnabled: boolean;
   coverImageUrl?: string | null;
   worldMapUrl?: string | null;
@@ -514,6 +514,11 @@ export type PlayerCampaign = {
     hitPointsMax: number;
     manaPointsCurrent: number;
     manaPointsMax: number;
+  }>;
+  pluginCharacters?: Array<{
+    id: string;
+    systemId: string;
+    summary: { name: string; subtitle?: string; avatarUrl?: string | null; bannerUrl?: string | null; level?: number };
   }>;
   roster?: Array<{
     id: string;

@@ -20,6 +20,8 @@ import {
 import { requireAuth } from "@/lib/auth/session";
 import { eq, and, inArray } from "drizzle-orm";
 import { logger } from "@/lib/logger";
+import { isMongoConfigured } from "@/lib/db/mongo";
+import { CharacterSheetRepo } from "@/lib/persistence";
 import type { HabitantLine, MissingEquipment, MissingHabitant } from "@/lib/systems/missing/types";
 
 export async function GET() {
@@ -65,6 +67,22 @@ export async function GET() {
       .from(campaigns)
       .innerJoin(users, eq(campaigns.masterId, users.id))
       .where(inArray(campaigns.id, campaignIds));
+
+    // Fichas de plugin: restringe a consulta ao proprietário autenticado e só
+    // expõe nas campanhas às quais a ficha já está vinculada.
+    const pluginSheets = isMongoConfigured()
+      ? await new CharacterSheetRepo().listByOwner(session.user.id)
+      : [];
+    const pluginCharactersByCampaign = new Map<
+      string,
+      Array<{ id: string; systemId: string; summary: (typeof pluginSheets)[number]["summary"] }>
+    >();
+    for (const sheet of pluginSheets) {
+      if (!sheet.campaignId || !campaignIds.includes(sheet.campaignId)) continue;
+      const list = pluginCharactersByCampaign.get(sheet.campaignId) ?? [];
+      list.push({ id: sheet._id, systemId: sheet.systemId, summary: sheet.summary });
+      pluginCharactersByCampaign.set(sheet.campaignId, list);
+    }
 
     // Busca todos os personagens aprovados da campanha (roster d20 completo)
     const allCampaignCharacters = await db
@@ -254,6 +272,7 @@ export async function GET() {
           manaPointsCurrent: c.manaPointsCurrent,
           manaPointsMax: c.manaPointsMax,
         })),
+        pluginCharacters: pluginCharactersByCampaign.get(camp.id) ?? [],
         roster: rosterByCampaign.get(camp.id) ?? [],
         ...(isMissing ? { habitants: habitantsByCampaign.get(camp.id) ?? [] } : {}),
       };
