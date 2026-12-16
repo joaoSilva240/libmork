@@ -25,6 +25,9 @@ services:
     image: ghcr.io/joaosilva240/libmork:latest
     container_name: libmork-app
     restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
     ports:
       - "3000:3000"
     # Permite fallback host.docker.internal quando 9Router está no mesmo host
@@ -38,6 +41,10 @@ services:
       # --- Banco de Dados (PostgreSQL externo — D-34) ---
       # DATABASE_URL é carregada de .env.local ou do ambiente de deploy.
       - DATABASE_URL=${DATABASE_URL:?DATABASE_URL must be set}
+
+      # --- Persistência Poliglota (MongoDB para plugins/documentos polimórficos — Issue #118) ---
+      - MONGODB_URI=${MONGODB_URI:-mongodb://mongodb:27017/libmork}
+      - MONGODB_DB_NAME=${MONGODB_DB_NAME:-libmork}
 
       # --- Autenticação (Cookies HTTP-only) ---
       # AUTH_SECRET é carregada de .env.local ou do ambiente de deploy.
@@ -99,6 +106,24 @@ services:
       timeout: 3s
       retries: 3
 
+  mongodb:
+    image: mongo:7
+    container_name: libmork-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
+    volumes:
+      - libmork-mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
 volumes:
   libmork-uploads:
+    driver: local
+  libmork-mongo-data:
     driver: local

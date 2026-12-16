@@ -181,12 +181,12 @@ export const campaigns = pgTable("campaigns", {
     .references(() => users.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 200 }).notNull(),
   description: text("description"),
-  rulesEngine: varchar("rules_engine", { length: 20 }).notNull().default("d20_mod"),
+  rulesEngine: varchar("rules_engine", { length: 64 }).notNull().default("d20_mod"),
   pvpEnabled: boolean("pvp_enabled").notNull().default(false),
   difficultyModifierShadowPoints: integer("difficulty_modifier_shadow_points").notNull().default(0),
   coverImageUrl: text("cover_image_url"),
   worldMapUrl: text("world_map_url"),
-  theme: varchar("theme", { length: 50 }).notNull().default("default-dark"),
+  theme: varchar("theme", { length: 120 }).notNull().default("default-dark"),
   activeAssetId: uuid("active_asset_id").references((): AnyPgColumn => campaignAssets.id, {
     onDelete: "set null",
   }),
@@ -544,12 +544,15 @@ export const libraryDocuments = pgTable(
     isOfficial: boolean("is_official").notNull().default(false),
     isPublic: boolean("is_public").notNull().default(true),
     campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "cascade" }),
+    systemId: varchar("system_id", { length: 64 }),
+    pluginDocKey: varchar("plugin_doc_key", { length: 100 }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("idx_library_doc_campaign").on(table.campaignId),
     index("idx_library_doc_category").on(table.category),
+    index("idx_library_doc_system").on(table.systemId),
   ],
 );
 
@@ -996,6 +999,9 @@ export const usersRelations = relations(users, ({ many }) => ({
   communityLikes: many(communityLikes),
   communityComments: many(communityComments),
   communityClones: many(communityClones),
+  installedPlugins: many(installedPlugins),
+  pluginDocumentBindings: many(pluginDocumentBindings),
+  characterRegistry: many(characterRegistry),
 }));
 
 export const sessionsRelations = relations(sessions, ({ one }) => ({
@@ -1051,6 +1057,7 @@ export const campaignsRelations = relations(campaigns, ({ one, many }) => ({
     fields: [campaigns.activeAssetId],
     references: [campaignAssets.id],
   }),
+  pluginDocumentBindings: many(pluginDocumentBindings),
 }));
 
 export const campaignAssetsRelations = relations(campaignAssets, ({ one }) => ({
@@ -1232,11 +1239,12 @@ export const duelParticipantsRelations = relations(duelParticipants, ({ one }) =
   }),
 }));
 
-export const libraryDocumentsRelations = relations(libraryDocuments, ({ one }) => ({
+export const libraryDocumentsRelations = relations(libraryDocuments, ({ one, many }) => ({
   campaign: one(campaigns, {
     fields: [libraryDocuments.campaignId],
     references: [campaigns.id],
   }),
+  pluginBindings: many(pluginDocumentBindings),
 }));
 
 /**
@@ -2078,3 +2086,125 @@ export const characterSkillGrantsRelations = relations(characterSkillGrants, ({ 
     references: [skillTreeNodes.id],
   }),
 }));
+
+// =============================================================================
+// PLUGINS DE SISTEMAS & PERSISTÊNCIA POLIGLOTA (Issue #118)
+// =============================================================================
+
+/**
+ * INSTALLED_PLUGINS — Catálogo transacional de plugins instalados no Core.
+ */
+export const installedPlugins = pgTable(
+  "installed_plugins",
+  {
+    id: varchar("id", { length: 64 }).primaryKey(),
+    version: varchar("version", { length: 32 }).notNull(),
+    sdkVersion: varchar("sdk_version", { length: 32 }).notNull().default("1.0.0"),
+    enabled: boolean("enabled").notNull().default(true),
+    isBuiltin: boolean("is_builtin").notNull().default(false),
+    sourceType: varchar("source_type", { length: 30 }).notNull().default("registry"),
+    sourceUrl: text("source_url"),
+    checksumSha256: varchar("checksum_sha256", { length: 64 }),
+    installedById: uuid("installed_by_id").references(() => users.id, { onDelete: "set null" }),
+    installedAt: timestamp("installed_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_installed_plugins_enabled").on(table.enabled),
+    index("idx_installed_plugins_source_type").on(table.sourceType),
+  ],
+);
+
+/**
+ * PLUGIN_DOCUMENT_BINDINGS — Vínculo de slots comerciais (user-slot) de PDFs de plugins
+ * com documentos gerenciados pelo mestre em library_documents.
+ */
+export const pluginDocumentBindings = pgTable(
+  "plugin_document_bindings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    pluginId: varchar("plugin_id", { length: 64 })
+      .notNull()
+      .references(() => installedPlugins.id, { onDelete: "cascade" }),
+    docKey: varchar("doc_key", { length: 100 }).notNull(),
+    libraryDocumentId: uuid("library_document_id").references(() => libraryDocuments.id, {
+      onDelete: "set null",
+    }),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "cascade" }),
+    boundById: uuid("bound_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_plugin_doc_bindings_plugin").on(table.pluginId),
+    index("idx_plugin_doc_bindings_library_doc").on(table.libraryDocumentId),
+    index("idx_plugin_doc_bindings_campaign").on(table.campaignId),
+    uniqueIndex("idx_plugin_doc_bindings_plugin_doc_campaign").on(
+      table.pluginId,
+      table.docKey,
+      table.campaignId,
+    ),
+  ],
+);
+
+/**
+ * CHARACTER_REGISTRY — Registro relacional mínimo de ownership para fichas polimórficas
+ * armazenadas no MongoDB (mesmo UUID compartilhado entre PG e MongoDB).
+ */
+export const characterRegistry = pgTable(
+  "character_registry",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    systemId: varchar("system_id", { length: 64 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_character_registry_owner").on(table.ownerId),
+    index("idx_character_registry_system").on(table.systemId),
+    index("idx_character_registry_owner_system").on(table.ownerId, table.systemId),
+  ],
+);
+
+export const installedPluginsRelations = relations(installedPlugins, ({ one, many }) => ({
+  installedBy: one(users, {
+    fields: [installedPlugins.installedById],
+    references: [users.id],
+  }),
+  documentBindings: many(pluginDocumentBindings),
+}));
+
+export const pluginDocumentBindingsRelations = relations(pluginDocumentBindings, ({ one }) => ({
+  plugin: one(installedPlugins, {
+    fields: [pluginDocumentBindings.pluginId],
+    references: [installedPlugins.id],
+  }),
+  libraryDocument: one(libraryDocuments, {
+    fields: [pluginDocumentBindings.libraryDocumentId],
+    references: [libraryDocuments.id],
+  }),
+  campaign: one(campaigns, {
+    fields: [pluginDocumentBindings.campaignId],
+    references: [campaigns.id],
+  }),
+  boundBy: one(users, {
+    fields: [pluginDocumentBindings.boundById],
+    references: [users.id],
+  }),
+}));
+
+export const characterRegistryRelations = relations(characterRegistry, ({ one }) => ({
+  owner: one(users, {
+    fields: [characterRegistry.ownerId],
+    references: [users.id],
+  }),
+}));
+
+export type InstalledPlugin = typeof installedPlugins.$inferSelect;
+export type NewInstalledPlugin = typeof installedPlugins.$inferInsert;
+export type PluginDocumentBinding = typeof pluginDocumentBindings.$inferSelect;
+export type NewPluginDocumentBinding = typeof pluginDocumentBindings.$inferInsert;
+export type CharacterRegistryEntry = typeof characterRegistry.$inferSelect;
+export type NewCharacterRegistryEntry = typeof characterRegistry.$inferInsert;
