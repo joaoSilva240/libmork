@@ -189,6 +189,7 @@ function resolveSafePluginFilePath(
   assetSegments: string | readonly string[],
   allowedContentTypes: Readonly<Record<string, string>>,
   rootDir?: string,
+  localBuild = false,
 ): ResolvedPluginAssetPath {
   if (
     typeof pluginId !== "string" ||
@@ -217,7 +218,7 @@ function resolveSafePluginFilePath(
 
   const segments = normalizeAssetSegments(assetSegments);
   const resolvedRoot = path.resolve(rootDir ?? getPluginsRootDir());
-  const pluginDir = path.resolve(resolvedRoot, pluginId, version);
+  const pluginDir = path.resolve(resolvedRoot, pluginId, ...(localBuild ? [] : [version]));
   const filePath = path.resolve(pluginDir, ...segments);
 
   assertContainedWithin(resolvedRoot, pluginDir);
@@ -241,6 +242,23 @@ function resolveSafePluginFilePath(
     extension: ext,
     contentType,
   };
+}
+
+/** Resolve a safe asset in the development layout `${LIBMORK_LOCAL_PLUGINS_DIR}/${pluginId}/`. */
+export function resolveSafeLocalPluginAssetPath(
+  pluginId: string,
+  assetVersion: string,
+  assetSegments: string | readonly string[],
+  rootDir: string,
+): ResolvedPluginAssetPath {
+  return resolveSafePluginFilePath(
+    pluginId,
+    assetVersion,
+    assetSegments,
+    PLUGIN_ASSET_CONTENT_TYPES,
+    rootDir,
+    true,
+  );
 }
 
 /**
@@ -288,11 +306,13 @@ export function resolveSafePluginPdfPath(
 export async function verifyRealPluginAssetPath(
   resolved: ResolvedPluginAssetPath,
 ): Promise<VerifiedRealPluginAsset> {
+  let realRootDir: string;
   let realPluginDir: string;
   let realFilePath: string;
   let stats: Awaited<ReturnType<typeof fs.stat>>;
 
   try {
+    realRootDir = await fs.realpath(resolved.rootDir);
     realPluginDir = await fs.realpath(resolved.pluginDir);
     realFilePath = await fs.realpath(resolved.filePath);
     stats = await fs.stat(realFilePath);
@@ -308,6 +328,7 @@ export async function verifyRealPluginAssetPath(
     throw error;
   }
 
+  assertContainedWithin(realRootDir, realPluginDir);
   assertContainedWithin(realPluginDir, realFilePath);
 
   if (!stats.isFile()) {

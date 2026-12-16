@@ -124,8 +124,37 @@ export async function listLocalPluginBuilds() {
     try {
       const raw = JSON.parse(await fs.readFile(path.join(root, item.name, "manifest.json"), "utf8"));
       const validated = validatePluginManifest(raw);
-      if (validated.ok && validated.data.id === item.name && isSdkVersionCompatible(validated.data.sdkVersion)) found.push(validated.data);
+      if (validated.ok && validated.data.id === item.name && isSdkVersionCompatible(validated.data.sdkVersion)) {
+        const fingerprint = await fingerprintLocalBuild(path.join(root, item.name));
+        found.push({ ...validated.data, assetVersion: `0.0.0-local.${fingerprint}` });
+      }
     } catch { /* Build local incompleta ou inválida não entra na lista. */ }
   }
   return found;
+}
+
+async function fingerprintLocalBuild(buildDir: string): Promise<string> {
+  const hash = crypto.createHash("sha256");
+  async function visit(dir: string, relative = "") {
+    const entries = await fs.readdir(dir, { withFileTypes: true });
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      if (entry.name.startsWith(".")) continue;
+      const rel = relative ? `${relative}/${entry.name}` : entry.name;
+      const absolute = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) await visit(absolute, rel);
+      else if (entry.isFile()) {
+        hash.update(rel);
+        hash.update(await fs.readFile(absolute));
+      }
+    }
+  }
+  await visit(buildDir);
+  return hash.digest("hex").slice(0, 24);
+}
+
+export function getLocalPluginsRootDir(): string | null {
+  const configured = process.env.LIBMORK_LOCAL_PLUGINS_DIR?.trim();
+  return configured ? path.resolve(configured) : null;
 }

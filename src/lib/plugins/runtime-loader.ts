@@ -17,6 +17,8 @@ export interface LoadPluginRequest {
   version: string;
   clientEntry?: string;
   stylesEntry?: string | null;
+  /** Asset URL version, separate from manifest.version to support local build revisions. */
+  assetVersion?: string;
   forceReload?: boolean;
   skipSdkVersionCheck?: boolean;
   host?: LibmorkHostBridge;
@@ -289,7 +291,8 @@ export class PluginLoader {
 
   async loadPlugin(request: LoadPluginRequest): Promise<LibmorkPluginDefinition> {
     const clientEntry = request.clientEntry ?? "client.mjs";
-    const clientUrl = buildPluginAssetUrl(request.id, request.version, clientEntry, this.baseUrl);
+    const assetVersion = request.assetVersion ?? request.version;
+    const clientUrl = buildPluginAssetUrl(request.id, assetVersion, clientEntry, this.baseUrl);
     const cacheKey = `${request.id}@${request.version}`;
 
     if (!request.forceReload) {
@@ -310,11 +313,11 @@ export class PluginLoader {
 
       const effectiveStylesEntry =
         request.stylesEntry === null
-          ? undefined
+        ? undefined
           : (request.stylesEntry ?? validated.manifest.entries.styles);
 
       const stylesUrl = effectiveStylesEntry
-        ? buildPluginAssetUrl(request.id, request.version, effectiveStylesEntry, this.baseUrl)
+        ? buildPluginAssetUrl(request.id, assetVersion, effectiveStylesEntry, this.baseUrl)
         : undefined;
 
       if (this.loaded.has(request.id)) {
