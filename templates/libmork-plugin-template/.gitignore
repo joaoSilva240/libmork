@@ -1,0 +1,8 @@
+node_modules/
+dist/
+release/
+*.lmpkg
+*.lmpkg.sha256
+*.tsbuildinfo
+.env
+.env.local
