@@ -175,8 +175,10 @@ describe("CharacterDetail — Cabeçalho Reativo ao Mundo, Configurações Overl
     expect(initialCover).toHaveAttribute("src", "https://cdn.example.com/valfenda.jpg");
 
     // Emitiu campaign:watch-contexts com ambas as campanhas
-    expect(mockSocketEmit).toHaveBeenCalledWith("campaign:watch-contexts", {
-      campaignIds: ["camp-a", "camp-b"],
+    await waitFor(() => {
+      expect(mockSocketEmit).toHaveBeenCalledWith("campaign:watch-contexts", {
+        campaignIds: ["camp-a", "camp-b"],
+      });
     });
 
     // Mestre da campanha B (camp-b) está online -> prioriza camp-b automaticamente

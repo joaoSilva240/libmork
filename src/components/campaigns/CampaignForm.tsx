@@ -67,16 +67,33 @@ export function CampaignForm() {
     fetch("/api/plugins", { credentials: "include" })
       .then(async (response) => {
         if (!response.ok) throw new Error("Plugin list unavailable");
-        const payload = await response.json();
-        const systems = Array.isArray(payload.data)
-          ? payload.data
-              .filter((plugin: unknown): plugin is { id: string; enabled: boolean; manifest: { name?: string; description?: string } } => {
-                if (!plugin || typeof plugin !== "object") return false;
-                const item = plugin as { id?: unknown; enabled?: unknown; manifest?: unknown };
-                return typeof item.id === "string" && item.enabled === true && !!item.manifest && typeof item.manifest === "object";
-              })
-              .filter((plugin) => !(RULES_ENGINES as readonly string[]).includes(plugin.id))
-              .map((plugin) => ({ id: plugin.id, name: plugin.manifest.name || plugin.id, description: plugin.manifest.description }))
+        const payload: { data?: unknown } = await response.json();
+        const systems: InstalledSystem[] = Array.isArray(payload.data)
+          ? (payload.data as unknown[]).flatMap((plugin) => {
+              if (!plugin || typeof plugin !== "object") return [];
+              const item = plugin as {
+                id?: unknown;
+                enabled?: unknown;
+                manifest?: { name?: unknown; description?: unknown } | null;
+              };
+              if (
+                typeof item.id !== "string" ||
+                item.enabled !== true ||
+                !item.manifest ||
+                typeof item.manifest !== "object" ||
+                (RULES_ENGINES as readonly string[]).includes(item.id)
+              ) {
+                return [];
+              }
+              return [
+                {
+                  id: item.id,
+                  name: typeof item.manifest.name === "string" ? item.manifest.name : item.id,
+                  description:
+                    typeof item.manifest.description === "string" ? item.manifest.description : undefined,
+                },
+              ];
+            })
           : [];
         if (active) setInstalledSystems(systems);
       })

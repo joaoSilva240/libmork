@@ -230,9 +230,18 @@ describe("Integração de Temas de Plugins, Escudo/Ficha e Sync (#120)", () => {
   });
 
   it("CampaignForm exibe apenas temas compatíveis com shield/both e aceita IDs plugin:<systemId>:<themeId>", async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ success: true, data: { id: "camp-plugin-1" } }),
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url === "/api/plugins") {
+        return Promise.resolve({ ok: true, json: async () => ({ success: true, data: [] }) });
+      }
+      if (url === "/api/campaigns" && init?.method === "POST") {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ success: true, data: { id: "camp-plugin-1" } }),
+        });
+      }
+      return Promise.resolve({ ok: false, json: async () => ({}) });
     });
     global.fetch = fetchMock as unknown as typeof fetch;
 
@@ -265,10 +274,13 @@ describe("Integração de Temas de Plugins, Escudo/Ficha e Sync (#120)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Concluir e Criar Campanha/i }));
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(
+        fetchMock.mock.calls.some(([url]) => url === "/api/campaigns"),
+      ).toBe(true);
     });
 
-    const payload = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    const createCall = fetchMock.mock.calls.find(([url]) => url === "/api/campaigns");
+    const payload = JSON.parse(createCall?.[1]?.body as string);
     expect(payload.theme).toBe("plugin:fallout_2d20:overseer-vault");
   });
 

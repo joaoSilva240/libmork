@@ -15,7 +15,10 @@ vi.mock("next/navigation", () => ({
 describe("CampaignForm — Seleção de Tema na Criação (RF-Tema)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    global.fetch = vi.fn();
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, data: [] }),
+    });
   });
 
   const renderComponent = () => {
@@ -55,9 +58,18 @@ describe("CampaignForm — Seleção de Tema na Criação (RF-Tema)", () => {
   });
 
   it("allows selecting a different theme and sends chosen theme on form submission", async () => {
-    (global.fetch as any).mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ success: true, data: { id: "new-camp-123" } }),
+    (global.fetch as any).mockImplementation((input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url === "/api/plugins") {
+        return Promise.resolve({ ok: true, json: async () => ({ success: true, data: [] }) });
+      }
+      if (url === "/api/campaigns") {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ success: true, data: { id: "new-camp-123" } }),
+        });
+      }
+      return Promise.resolve({ ok: false, json: async () => ({}) });
     });
 
     renderComponent();
@@ -76,10 +88,14 @@ describe("CampaignForm — Seleção de Tema na Criação (RF-Tema)", () => {
     fireEvent.click(submitButton);
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect((global.fetch as any).mock.calls.some(([url]: [string]) => url === "/api/campaigns")).toBe(
+        true,
+      );
     });
 
-    const [url, options] = (global.fetch as any).mock.calls[0];
+    const [url, options] = (global.fetch as any).mock.calls.find(
+      ([callUrl]: [string]) => callUrl === "/api/campaigns",
+    );
     expect(url).toBe("/api/campaigns");
     expect(options.method).toBe("POST");
 

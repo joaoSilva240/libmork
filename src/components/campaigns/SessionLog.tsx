@@ -19,7 +19,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { CampaignLog } from "@/types";
-import type { PluginSessionLogEntry } from "@libmork/sdk/slots";
+import type { PluginSessionLogEntry } from "@libmork/sdk";
 import type { Pf2eDegreeOfSuccess } from "@/lib/utils/constants";
 import { Spinner, ConditionIcon } from "@/components/ui";
 import { useSocket, type RollDataPayload } from "@/context/SocketContext";

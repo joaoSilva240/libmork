@@ -45,6 +45,7 @@ vi.mock("../MasterFalloutPanel", () => ({
 }));
 
 const baseProps = {
+  systemId: "d20_mod",
   campaignId: "camp-1",
   masterId: "user-1",
   activeAssetId: null,

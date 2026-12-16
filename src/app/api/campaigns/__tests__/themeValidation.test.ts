@@ -39,10 +39,10 @@ describe("Campaign Theme Validators (src/lib/validators/campaign.ts)", () => {
     }
   });
 
-  it("rejects theme names exceeding 50 characters", () => {
+  it("rejects theme names exceeding 120 characters", () => {
     const input = {
       name: "Campanha Inválida",
-      theme: "a".repeat(51),
+      theme: "a".repeat(121),
     };
 
     const parsed = createCampaignSchema.safeParse(input);

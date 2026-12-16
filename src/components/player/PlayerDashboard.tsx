@@ -340,9 +340,10 @@ export function PlayerDashboard() {
           );
           if (!response.ok) return [];
           const result = await response.json().catch(() => null);
-          return Array.isArray(result?.data)
-            ? result.data
-                .map((record: unknown) => normalizePluginCharacter(record))
+          const records: unknown = result?.data;
+          return Array.isArray(records)
+            ? (records as unknown[])
+                .map((record) => normalizePluginCharacter(record))
                 .filter((record): record is PluginCharacterRecord => record !== null)
             : [];
         } catch {
