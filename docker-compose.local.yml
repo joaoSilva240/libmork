@@ -53,9 +53,15 @@ services:
       - S3_PUBLIC_BASE_URL=${S3_PUBLIC_BASE_URL:-}
       - S3_MIRROR_CATALOG_IMAGES=${S3_MIRROR_CATALOG_IMAGES:-false}
       - NEXT_PUBLIC_STATIC_ASSETS_BASE_URL=${NEXT_PUBLIC_STATIC_ASSETS_BASE_URL:-}
+      - PLUGINS_DIR=/app/plugins
+      - ALLOW_PLUGIN_INSTALL=${ALLOW_PLUGIN_INSTALL:-false}
+      - PLUGIN_REGISTRY_URL=${PLUGIN_REGISTRY_URL:-}
+      - LIBMORK_LOCAL_PLUGINS_DIR=/app/local-plugins
     volumes:
       # Volume de imagens de personagens e NPCs (D-33, RF-063)
       - libmork-uploads:/app/uploads
+      - libmork-plugins:/app/plugins
+      - ./local-plugins:/app/local-plugins:ro
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000"]
       interval: 30s
@@ -83,4 +89,6 @@ volumes:
   libmork-uploads:
     driver: local
   libmork-mongo-data:
+    driver: local
+  libmork-plugins:
     driver: local

@@ -7,7 +7,7 @@ import { LogoutButton } from "@/components/auth/LogoutButton";
 import { useDesktopClient } from "@/hooks/useDesktopClient";
 import { LmDiceIcon, LmSettingsIcon } from "@/components/icons";
 import { LmEmblem } from "@/components/brand/LmEmblem";
-import { Library, Globe2, ChevronLeft, ChevronRight, Menu, Server, X } from "lucide-react";
+import { Library, Globe2, ChevronLeft, ChevronRight, Menu, Server, X, Blocks } from "lucide-react";
 
 const STORAGE_KEY = "libmork-master-sidebar-collapsed";
 
@@ -71,6 +71,11 @@ export function MasterSidebar() {
       label: "Biblioteca",
       href: "/master/library",
       Icon: Library,
+    },
+    {
+      label: "Sistemas",
+      href: "/master/systems",
+      Icon: Blocks,
     },
     {
       label: "Comunidade",
