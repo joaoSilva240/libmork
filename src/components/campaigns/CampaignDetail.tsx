@@ -693,6 +693,7 @@ export function CampaignDetail() {
         if (!isModuleVisible("mediaPanel")) return null;
         return (
           <MasterMediaPanel
+            systemId={campaign.rulesEngine}
             campaignId={campaign.id}
             masterId={campaign.masterId}
             activeAssetId={campaign.activeAssetId ?? null}

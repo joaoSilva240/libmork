@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore, useCallback } from "react";
 import { Image, Music, Radiation } from "lucide-react";
 import { LmScenesIcon } from "@/components/icons";
 import { MasterJukebox } from "@/components/campaigns/MasterJukebox";
@@ -12,8 +12,11 @@ import { useSocket } from "@/context/SocketContext";
 import type { Establishment, World } from "@/types";
 import type { ActiveScene } from "@/lib/scenes/sceneConfig";
 import type { WorldTimeOfDay } from "@/lib/worlds/worldTime";
+import { defaultPluginRegistry } from "@/lib/plugins/registry";
+import type { ShieldPanelDefinition } from "@libmork/sdk";
 
 type MasterMediaPanelProps = {
+  systemId: string;
   campaignId: string;
   masterId: string;
   activeAssetId: string | null;
@@ -42,6 +45,8 @@ type MasterMediaPanelProps = {
   activeScene?: ActiveScene;
 };
 
+const EMPTY_PLUGIN_PANELS: ShieldPanelDefinition[] = [];
+
 /**
  * Painel Unificado de Cenário & Mídia do Escudo (issue #89): consolida
  * Mundos, Assets e Jukebox em um contêiner com abas. As abas ficam montadas
@@ -49,6 +54,7 @@ type MasterMediaPanelProps = {
  * Campanhas Fallout 2d20 ganham a aba de recursos (AP e Radiação).
  */
 export function MasterMediaPanel({
+  systemId,
   campaignId,
   masterId,
   activeAssetId,
@@ -77,6 +83,18 @@ export function MasterMediaPanel({
   const { subscribeCampaignAssetActivated, subscribeCampaignAssetDeactivated } = useSocket();
   const [liveAssetId, setLiveAssetId] = useState<string | null>(activeAssetId);
   const [playingCount, setPlayingCount] = useState(0);
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      defaultPluginRegistry.subscribeRegistry((event) => {
+        if (event.pluginId === systemId) listener();
+      }),
+    [systemId],
+  );
+  const pluginPanels = useSyncExternalStore(
+    subscribe,
+    () => defaultPluginRegistry.getPluginSlot(systemId, "shield.panels") ?? EMPTY_PLUGIN_PANELS,
+    () => defaultPluginRegistry.getPluginSlot(systemId, "shield.panels") ?? EMPTY_PLUGIN_PANELS,
+  );
 
   useEffect(() => {
     setLiveAssetId(activeAssetId);
@@ -177,7 +195,33 @@ export function MasterMediaPanel({
     },
   ];
 
+  const registeredTabs: ShieldTabDef[] = (pluginPanels as ShieldPanelDefinition[]).map((panel) => {
+    const Panel = panel.component;
+    return {
+      id: `plugin:${systemId}:${panel.id}`,
+      label: panel.label,
+      shortLabel: panel.shortLabel,
+      icon: panel.icon,
+      badge: panel.badge,
+      isLive: panel.isLive,
+      liveTitle: panel.liveTitle,
+      visible: panel.defaultVisible ?? true,
+      content: (
+        <Panel
+          campaignId={campaignId}
+          masterId={masterId}
+          systemId={systemId}
+          isActive
+        />
+      ),
+    };
+  });
+
   return (
-    <ShieldTabContainer persistKey="libmork:shield-tab:media" tabs={tabs} className={className} />
+    <ShieldTabContainer
+      persistKey="libmork:shield-tab:media"
+      tabs={[...tabs, ...registeredTabs]}
+      className={className}
+    />
   );
 }
