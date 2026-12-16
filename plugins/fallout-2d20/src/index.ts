@@ -1,0 +1,11 @@
+import { buildPluginThemeId, defineLibmorkPlugin, pluginManifestSchema, type PluginManifest, type PluginThemeDefinition } from "@libmork/sdk";
+import rawManifest from "../manifest.json";
+import { falloutRulesAdapter } from "./rules";
+import { FalloutCharacterWizard } from "./sheet/FalloutCharacterWizard";
+import { PipBoySheet } from "./sheet/PipBoySheet";
+import { MasterFalloutPanel } from "./shield/MasterFalloutPanel";
+import { FalloutDiceRollerModal, FalloutPerksTree, FalloutSessionLogItem, PipBoyItemPickerModal } from "./components";
+const manifest: PluginManifest = pluginManifestSchema.parse(rawManifest);
+const themes: PluginThemeDefinition[] = (manifest.themes ?? []).flatMap((theme) => theme.tokens ? [{ id: theme.id, themeId: buildPluginThemeId(manifest.id, theme.id), systemId: manifest.id, label: theme.label, description: theme.description, target: theme.target, tokens: theme.tokens, origin: "plugin" as const }] : []);
+export const plugin = defineLibmorkPlugin({ manifest, rules: falloutRulesAdapter, themes, character: { sheet: PipBoySheet, creator: FalloutCharacterWizard }, shield: { panels: [{ id: "fallout-overseer", label: "Fallout 2d20", shortLabel: "Fallout", icon: () => null, defaultVisible: true, component: MasterFalloutPanel }], sessionLogItem: FalloutSessionLogItem }, components: { diceRoller: FalloutDiceRollerModal, skillTree: FalloutPerksTree, catalogPicker: PipBoyItemPickerModal } });
+export default plugin;

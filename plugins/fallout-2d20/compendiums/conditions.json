@@ -1,0 +1,5 @@
+[
+  { "slug": "radiation", "name": "Irradiado", "tags": ["condition", "radiation"], "data": { "derived": true, "sourceKey": "conditions/radiation" } },
+  { "slug": "bleeding", "name": "Sangrando", "tags": ["condition"], "data": { "derived": false, "sourceKey": "conditions/bleeding" } },
+  { "slug": "crippled", "name": "Membro Aleijado", "tags": ["condition", "injury"], "data": { "derived": false, "sourceKey": "conditions/crippled" } }
+]

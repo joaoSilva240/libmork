@@ -1,0 +1,4 @@
+[
+  { "slug": "educated", "name": "Educado", "tags": ["perk", "intelligence"], "data": { "requirements": "INT 6", "sourceKey": "perks/educated" } },
+  { "slug": "toughness", "name": "Resistência", "tags": ["perk", "endurance"], "data": { "requirements": "END 6", "sourceKey": "perks/toughness" } }
+]

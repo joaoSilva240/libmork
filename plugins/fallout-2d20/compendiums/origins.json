@@ -1,0 +1,9 @@
+[
+  { "slug": "vault_dweller", "name": "Morador de Refúgio", "tags": ["origin", "vault-tec"], "data": { "description": "Sobrevivente criado em um Refúgio Vault-Tec.", "source": "Core Rulebook" } },
+  { "slug": "wastelander", "name": "Habitante dos Ermos", "tags": ["origin"], "data": { "description": "Sobrevivente criado nos ermos.", "source": "Core Rulebook" } },
+  { "slug": "brotherhood_initiate", "name": "Iniciado da Irmandade", "tags": ["origin", "brotherhood"], "data": { "description": "Recruta da Irmandade do Aço.", "source": "Core Rulebook" } },
+  { "slug": "ghoul", "name": "Ghoul", "tags": ["origin", "radiation-immune"], "data": { "description": "Humano transformado por exposição prolongada à radiação.", "source": "Core Rulebook" } },
+  { "slug": "super_mutant", "name": "Super Mutante", "tags": ["origin", "radiation-immune"], "data": { "description": "Humano alterado pelo Vírus de Evolução Forçada.", "source": "Core Rulebook" } },
+  { "slug": "mister_handy", "name": "Robô Mister Handy", "tags": ["origin", "robot", "radiation-immune"], "data": { "description": "Robô utilitário de pré-guerra.", "source": "Core Rulebook" } },
+  { "slug": "survivor", "name": "Sobrevivente", "tags": ["origin"], "data": { "description": "Sobrevivente sem origem especializada.", "source": "Core Rulebook" } }
+]

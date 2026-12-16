@@ -1,0 +1,38 @@
+@font-face {
+  font-family: Overseer;
+  src: url("../../assets/Overseer.otf") format("opentype");
+  font-display: swap;
+}
+
+.fallout-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+  color: #d1f7d1;
+  background: #091109;
+  border: 1px solid #315331;
+  font-family: Overseer, monospace;
+}
+
+.fallout-panel header,
+.fallout-grid,
+.fallout-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  align-items: center;
+}
+
+.fallout-panel button,
+.fallout-panel input,
+.fallout-panel select {
+  padding: .45rem .65rem;
+  color: inherit;
+  background: #101d10;
+  border: 1px solid #385638;
+}
+
+.fallout-radiation-chip { color: #ffd34e; }
+.fallout-paperdoll { display: grid; grid-template-columns: repeat(2, minmax(4rem, 1fr)); gap: .5rem; }
+.fallout-portrait { display: grid; width: 4rem; aspect-ratio: 1; place-items: center; color: #57e65a; border: 1px solid currentColor; }
