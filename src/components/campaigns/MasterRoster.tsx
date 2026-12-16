@@ -194,7 +194,7 @@ export function MasterRoster({
             if (freshPlayer) {
               return {
                 ...actor,
-                attributes: rulesEngine === "pf2e" ? freshPlayer.attributes : undefined,
+                attributes: freshPlayer.attributes,
                 level: freshPlayer.level,
                 xp: freshPlayer.xp,
                 hitPoints: freshPlayer.hitPointsCurrent,
@@ -212,8 +212,8 @@ export function MasterRoster({
             if (freshNpc) {
               return {
                 ...actor,
-                attributes: rulesEngine === "pf2e" ? freshNpc.attributes : undefined,
-                pf2eAc: rulesEngine === "pf2e" ? freshNpc.pf2eStats?.ac : undefined,
+                attributes: freshNpc.attributes,
+                pf2eAc: freshNpc.pf2eStats?.ac,
                 level: freshNpc.level,
                 xp: freshNpc.xp,
                 hitPoints: freshNpc.hitPoints,
@@ -712,7 +712,7 @@ export function MasterRoster({
     (player: RosterPlayer): RosterActor => ({
       kind: "character",
       id: player.id,
-      attributes: rulesEngine === "pf2e" ? player.attributes : undefined,
+      attributes: player.attributes,
       name: player.name,
       imageUrl: player.imageUrl,
       level: player.level,
@@ -735,8 +735,8 @@ export function MasterRoster({
       ...roster.npcs.map((npc) => ({
         kind: "npc" as const,
         id: npc.id,
-        attributes: rulesEngine === "pf2e" ? npc.attributes : undefined,
-        pf2eAc: rulesEngine === "pf2e" ? npc.pf2eStats?.ac : undefined,
+        attributes: npc.attributes,
+        pf2eAc: npc.pf2eStats?.ac,
         name: npc.name,
         imageUrl: npc.imageUrl,
         level: npc.level,
