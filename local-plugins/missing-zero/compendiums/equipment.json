@@ -1,0 +1,13 @@
+[
+  { "slug": "rolo-de-filme", "name": "Rolo de Filme", "tags": ["equipamento"], "data": { "description": "Com imagens do passado." } },
+  { "slug": "gravador-de-audio", "name": "Gravador de Áudio", "tags": ["equipamento"], "data": { "description": "Com as últimas palavras de alguém." } },
+  { "slug": "canivete-militar", "name": "Canivete Militar", "tags": ["equipamento"], "data": { "description": "Encontrado revirando memórias." } },
+  { "slug": "lanterna", "name": "Lanterna", "tags": ["equipamento"], "data": { "description": "Pisca na presença do mal." } },
+  { "slug": "amuleto-religioso", "name": "Amuleto religioso", "tags": ["equipamento"], "data": { "description": "De uma fé que já não pertence ao habitante." } },
+  { "slug": "documentos-de-identificacao", "name": "Documentos de identificação", "tags": ["equipamento"], "data": { "description": "Falsos." } },
+  { "slug": "caderno", "name": "Caderno", "tags": ["equipamento"], "data": { "description": "Com anotações confusas sobre o futuro." } },
+  { "slug": "camera-filmadora", "name": "Câmera Filmadora", "tags": ["equipamento"], "data": { "description": "Já gravou coisas terríveis." } },
+  { "slug": "revolver", "name": "Revólver", "tags": ["equipamento"], "data": { "description": "Quase matou o habitante." } },
+  { "slug": "pe-de-cabra", "name": "Pé de Cabra", "tags": ["equipamento"], "data": { "description": "Roubado de alguém." } },
+  { "slug": "chaves", "name": "Chaves", "tags": ["equipamento"], "data": { "description": "De algum lugar próximo." } }
+]

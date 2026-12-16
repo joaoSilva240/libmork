@@ -1,0 +1,38 @@
+{
+  "id": "missing_zero",
+  "name": "MISSING — Edição ZERO",
+  "version": "1.0.0",
+  "sdkVersion": "^1.0.0",
+  "description": "Horror analógico e investigação minimalista: ficha pautada, Teia de Investigação e regras de teste 2d6.",
+  "author": { "name": "João Silva", "url": "https://github.com/joaoSilva240" },
+  "license": "UNLICENSED",
+  "repository": "https://github.com/joaoSilva240/libmork-system-missing-zero",
+  "categories": ["horror", "investigação", "rpg"],
+  "tags": ["missing", "2d6", "horror-analogico"],
+  "schemaVersion": 1,
+  "characterJsonSchema": {
+    "type": "object", "required": ["name", "status", "lines", "equipments"],
+    "properties": {
+      "name": { "type": "string", "minLength": 2 },
+      "status": { "enum": ["active", "missing"] },
+      "lines": { "type": "array", "items": { "type": "object" } },
+      "equipments": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "object" } }
+    }
+  },
+  "entries": { "client": "./client.mjs", "rules": "./rules.mjs", "styles": "./styles.css" },
+  "permissions": ["characters:read", "characters:write", "campaign:state:read", "campaign:state:write", "compendium:read", "compendium:write", "dice3d:roll", "pdf:open", "theme:apply", "session-log:write", "realtime:subscribe", "realtime:emit"],
+  "capabilities": { "characterSheet": true, "characterCreator": true, "shieldPanels": true, "sessionLogItem": true, "diceRoller": true, "compendiumEditor": true, "d20Combat": false, "securityLevel": "level1_declarative" },
+  "themes": [{
+    "id": "ruled-vhs", "label": "Arquivo pautado", "description": "Papel envelhecido, tinta azul e ruído de fita VHS.", "badge": "Edição ZERO", "target": "both", "isDefault": true, "scopeClass": "missing-zero-theme", "cssFile": "src/styles.css",
+    "tokens": { "mode": "dark", "colors": { "dominant": { "pure": "#11100d", "deep": "#1b1915", "dark": "#24211a", "container": "#302c22", "border": "#5a5140" }, "secondary": { "pure": "#fff4d7", "offwhite": "#e9dfc5", "muted": "#c5b99c", "border": "#625946", "card": "#211f19" }, "accent": { "primary": "#6d95b5", "vibrant": "#95bad7", "hover": "#b3d2e8", "dark": "#344e63", "glow": "rgba(109,149,181,.22)" } }, "fonts": { "heading": "Georgia, serif", "body": "Courier New, monospace" }, "ui": { "borderRadius": "sm", "textScale": "md", "iconScale": "md" }, "wcag": { "level": "AAA", "isAaaCompliant": true } }
+  }],
+  "compendiums": [
+    { "collectionType": "equipment", "label": "Equipamentos", "singularLabel": "Equipamento", "description": "Tabela de equipamento 2d6 incluída na ficha.", "seedFile": "compendiums/equipment.json", "searchableFields": ["name", "tags"], "tradable": false },
+    { "collectionType": "threats", "label": "Ameaças da mesa", "singularLabel": "Ameaça", "description": "Ameaças criadas pela mesa, com nível de perigo de 1 a 3.", "seedFile": "compendiums/threats.json", "searchableFields": ["name", "tags"], "facetFields": ["data.dangerLevel"] }
+  ],
+  "documents": [{
+    "docKey": "missing-zero-rulebook", "title": "MISSING — Edição ZERO (manual)", "description": "Slot para o exemplar do usuário; nenhum PDF comercial é distribuído.", "language": "pt-BR",
+    "source": { "type": "user-slot", "expectedEdition": "Edição ZERO", "required": false },
+    "bookmarks": [{ "key": "character", "label": "Registro do Habitante", "page": 8 }, { "key": "equipment", "label": "Equipamentos", "page": 9 }, { "key": "tests", "label": "Testes", "page": 13 }, { "key": "erasure", "label": "Apagamento", "page": 15 }, { "key": "epiphany", "label": "Epifania", "page": 20 }]
+  }]
+}
