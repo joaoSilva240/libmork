@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { pluginSecurityLevelSchema } from "./rules.js";
+import { pluginSecurityLevelSchema } from "./rules";
 import {
   pluginThemeTargetSchema,
   pluginThemeTokensSchema,
   type PluginThemeTarget,
   type PluginThemeTokens,
-} from "./theme.js";
+} from "./theme";
 
 /** Versão atual do contrato `@libmork/sdk`. */
 export const LIBMORK_SDK_VERSION = "1.0.0";

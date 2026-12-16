@@ -1,7 +1,7 @@
 import * as React from "react";
 import type * as ReactDomNamespace from "react-dom";
 import type { z } from "zod";
-import type { PluginThemeDefinition, PluginThemeMode, PluginThemeTokens } from "./theme.js";
+import type { PluginThemeDefinition, PluginThemeMode, PluginThemeTokens } from "./theme";
 
 /** Opções de requisição aceitas pelo cliente HTTP autenticado do Host. */
 export interface HostApiRequestOptions {

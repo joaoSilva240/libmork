@@ -1,8 +1,8 @@
 import type * as React from "react";
-import { validatePluginManifest, type PluginManifest } from "./manifest.js";
-import type { CharacterSummary, RulesEngineAdapter } from "./rules.js";
-import type { PluginThemeDefinition } from "./theme.js";
-import type { LibmorkHostBridge } from "./host.js";
+import { validatePluginManifest, type PluginManifest } from "./manifest";
+import type { CharacterSummary, RulesEngineAdapter } from "./rules";
+import type { PluginThemeDefinition } from "./theme";
+import type { LibmorkHostBridge } from "./host";
 
 /** Registro polimórfico de ficha persistido no MongoDB e entregue aos slots do plugin. */
 export interface PluginCharacterRecord<TData = Record<string, unknown>> {
