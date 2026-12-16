@@ -20,6 +20,10 @@ export const PLUGIN_ASSET_CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".json": "application/json; charset=utf-8",
 };
 
+export const PLUGIN_PDF_CONTENT_TYPES: Readonly<Record<string, string>> = {
+  ".pdf": "application/pdf",
+};
+
 export type PluginStorageErrorCode =
   | "INVALID_PLUGIN_ID"
   | "INVALID_VERSION"
@@ -58,12 +62,19 @@ export function getPluginsRootDir(): string {
   return path.resolve(configured);
 }
 
-export function getPluginAssetContentType(filePath: string): string | null {
+function getAllowedContentType(
+  filePath: string,
+  allowedMap: Readonly<Record<string, string>>,
+): string | null {
   const ext = path.extname(filePath).toLowerCase();
-  if (!ext || !Object.prototype.hasOwnProperty.call(PLUGIN_ASSET_CONTENT_TYPES, ext)) {
+  if (!ext || !Object.prototype.hasOwnProperty.call(allowedMap, ext)) {
     return null;
   }
-  return PLUGIN_ASSET_CONTENT_TYPES[ext];
+  return allowedMap[ext];
+}
+
+export function getPluginAssetContentType(filePath: string): string | null {
+  return getAllowedContentType(filePath, PLUGIN_ASSET_CONTENT_TYPES);
 }
 
 export function isAllowedPluginAssetExtension(filePath: string): boolean {
@@ -172,14 +183,11 @@ function assertContainedWithin(baseDir: string, targetPath: string): string {
   return rel;
 }
 
-/**
- * Resolve e valida o caminho seguro de um asset dentro de `${PLUGINS_DIR}/${pluginId}/${version}/`.
- * Bloqueia path traversal, null bytes, separadores inválidos e extensões não permitidas.
- */
-export function resolveSafePluginAssetPath(
+function resolveSafePluginFilePath(
   pluginId: string,
   version: string,
   assetSegments: string | readonly string[],
+  allowedContentTypes: Readonly<Record<string, string>>,
   rootDir?: string,
 ): ResolvedPluginAssetPath {
   if (
@@ -216,7 +224,7 @@ export function resolveSafePluginAssetPath(
   const relToPlugin = assertContainedWithin(pluginDir, filePath);
 
   const ext = path.extname(filePath).toLowerCase();
-  const contentType = getPluginAssetContentType(filePath);
+  const contentType = getAllowedContentType(filePath, allowedContentTypes);
   if (!contentType) {
     throw new PluginStorageError(
       "UNSUPPORTED_EXTENSION",
@@ -233,6 +241,44 @@ export function resolveSafePluginAssetPath(
     extension: ext,
     contentType,
   };
+}
+
+/**
+ * Resolve e valida o caminho seguro de um asset dentro de `${PLUGINS_DIR}/${pluginId}/${version}/`.
+ * Bloqueia path traversal, null bytes, separadores inválidos e extensões não permitidas.
+ */
+export function resolveSafePluginAssetPath(
+  pluginId: string,
+  version: string,
+  assetSegments: string | readonly string[],
+  rootDir?: string,
+): ResolvedPluginAssetPath {
+  return resolveSafePluginFilePath(
+    pluginId,
+    version,
+    assetSegments,
+    PLUGIN_ASSET_CONTENT_TYPES,
+    rootDir,
+  );
+}
+
+/**
+ * Resolve e valida o caminho seguro de um PDF empacotado dentro de `${PLUGINS_DIR}/${pluginId}/${version}/`.
+ * Reutiliza a proteção estrita anti-path-traversal aceitando exclusivamente extensão `.pdf`.
+ */
+export function resolveSafePluginPdfPath(
+  pluginId: string,
+  version: string,
+  relativePdfPath: string | readonly string[],
+  rootDir?: string,
+): ResolvedPluginAssetPath {
+  return resolveSafePluginFilePath(
+    pluginId,
+    version,
+    relativePdfPath,
+    PLUGIN_PDF_CONTENT_TYPES,
+    rootDir,
+  );
 }
 
 /**

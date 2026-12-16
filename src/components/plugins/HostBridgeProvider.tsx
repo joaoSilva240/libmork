@@ -31,7 +31,16 @@ import { getCsrfToken } from "@/lib/client/csrf";
 import { Button, Input, Modal, Spinner } from "@/components/ui";
 import { Toast } from "@/components/ui/Toast";
 import { defaultPluginRegistry, type PluginRegistry } from "@/lib/plugins/registry";
+import {
+  resolveBookmarkPage,
+  type ResolvedPluginDocument,
+} from "@/lib/library/plugin-document-types";
 import { generateUUID } from "@/lib/utils/uuid";
+import {
+  PluginPdfModalHost,
+  type PluginActivePdfState,
+  type PluginUnlinkedSlotState,
+} from "./PluginPdfModalHost";
 
 const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
@@ -55,6 +64,25 @@ interface InternalRealtimeCapability {
 }
 
 const realtimeCapabilities = new WeakMap<HostRealtimeBridge, InternalRealtimeCapability>();
+
+interface InternalPdfCapability {
+  openDocument: (
+    docKey: string,
+    options?: HostPdfOpenOptions,
+    scopedSystemId?: string,
+    scopedCampaignId?: string,
+  ) => Promise<void>;
+  isDocumentAvailable: (
+    docKey: string,
+    scopedSystemId?: string,
+    scopedCampaignId?: string,
+  ) => Promise<boolean>;
+}
+
+const INTERNAL_PDF_CAPABILITY = Symbol("libmork.internalPdfCapability");
+type HostPdfBridgeWithCapability = HostPdfBridge & {
+  [INTERNAL_PDF_CAPABILITY]?: InternalPdfCapability;
+};
 
 interface ToastItem {
   id: string;
@@ -321,30 +349,48 @@ export function createScopedHostBridge(
     return baseHost;
   }
 
-  const capability = realtimeCapabilities.get(baseHost.realtime);
-  if (capability) {
-    return {
-      ...baseHost,
-      realtime: createRealtimeBridge(capability, scope.systemId, scope.campaignId),
-    };
-  }
-
+  const realtimeCapability = realtimeCapabilities.get(baseHost.realtime);
+  const pdfCapability = (baseHost.pdf as HostPdfBridgeWithCapability)[INTERNAL_PDF_CAPABILITY];
   const prefix = scope.systemId ? `${scope.systemId}:` : "";
+
+  const scopedRealtime: HostRealtimeBridge = realtimeCapability
+    ? createRealtimeBridge(realtimeCapability, scope.systemId, scope.campaignId)
+    : {
+        emit<TPayload = unknown>(event: string, payload: TPayload) {
+          const namespaced =
+            prefix && !event.startsWith(prefix) ? `${prefix}${event}` : event;
+          baseHost.realtime.emit(namespaced, payload);
+        },
+        subscribe<TPayload = unknown>(event: string, handler: HostRealtimeHandler<TPayload>) {
+          const namespaced =
+            prefix && !event.startsWith(prefix) ? `${prefix}${event}` : event;
+          return baseHost.realtime.subscribe(namespaced, handler);
+        },
+        isConnected: () => baseHost.realtime.isConnected(),
+      };
+
+  const scopedPdf: HostPdfBridge = pdfCapability
+    ? {
+        openDocument: (docKey, options) =>
+          pdfCapability.openDocument(docKey, options, scope.systemId, scope.campaignId),
+        isDocumentAvailable: (docKey) =>
+          pdfCapability.isDocumentAvailable(docKey, scope.systemId, scope.campaignId),
+      }
+    : {
+        openDocument: (docKey, options) =>
+          baseHost.pdf.openDocument(docKey, {
+            ...options,
+            systemId: options?.systemId ?? scope.systemId,
+          }),
+        ...(baseHost.pdf.isDocumentAvailable
+          ? { isDocumentAvailable: (docKey: string) => baseHost.pdf.isDocumentAvailable!(docKey) }
+          : {}),
+      };
+
   return {
     ...baseHost,
-    realtime: {
-      emit<TPayload = unknown>(event: string, payload: TPayload) {
-        const namespaced =
-          prefix && !event.startsWith(prefix) ? `${prefix}${event}` : event;
-        baseHost.realtime.emit(namespaced, payload);
-      },
-      subscribe<TPayload = unknown>(event: string, handler: HostRealtimeHandler<TPayload>) {
-        const namespaced =
-          prefix && !event.startsWith(prefix) ? `${prefix}${event}` : event;
-        return baseHost.realtime.subscribe(namespaced, handler);
-      },
-      isConnected: () => baseHost.realtime.isConnected(),
-    },
+    realtime: scopedRealtime,
+    pdf: scopedPdf,
   };
 }
 
@@ -374,6 +420,8 @@ export function HostBridgeProvider({
   const socketCtx = useOptionalSocket();
   const themeCtx = useTheme();
   const [toasts, setToasts] = React.useState<ToastItem[]>([]);
+  const [activePdf, setActivePdf] = React.useState<PluginActivePdfState | null>(null);
+  const [unlinkedSlot, setUnlinkedSlot] = React.useState<PluginUnlinkedSlotState | null>(null);
   const mountedRef = React.useRef(true);
 
   React.useEffect(() => {
@@ -386,12 +434,16 @@ export function HostBridgeProvider({
   const onOpenPdfRef = React.useRef(onOpenPdf);
   const isPdfAvailableRef = React.useRef(isPdfAvailable);
   const onToastRef = React.useRef(onToast);
+  const activeSystemIdRef = React.useRef(activeSystemId);
+  const activeCampaignIdRef = React.useRef(activeCampaignId);
 
   useIsomorphicLayoutEffect(() => {
     onOpenPdfRef.current = onOpenPdf;
     isPdfAvailableRef.current = isPdfAvailable;
     onToastRef.current = onToast;
-  }, [onOpenPdf, isPdfAvailable, onToast]);
+    activeSystemIdRef.current = activeSystemId;
+    activeCampaignIdRef.current = activeCampaignId;
+  }, [onOpenPdf, isPdfAvailable, onToast, activeSystemId, activeCampaignId]);
 
   const removeToast = React.useCallback((id: string) => {
     if (!mountedRef.current) return;
@@ -427,49 +479,6 @@ export function HostBridgeProvider({
     [],
   );
 
-  const pdfBridge = React.useMemo<HostPdfBridge>(
-    () => ({
-      async openDocument(docKey, options) {
-        if (onOpenPdfRef.current) {
-          await onOpenPdfRef.current(docKey, options);
-          return;
-        }
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(
-            new CustomEvent("libmork:plugin-open-pdf", {
-              detail: { docKey, options },
-            }),
-          );
-        }
-      },
-      async isDocumentAvailable(docKey) {
-        if (isPdfAvailableRef.current) {
-          return Boolean(await isPdfAvailableRef.current(docKey));
-        }
-        return Boolean(onOpenPdfRef.current);
-      },
-    }),
-    [],
-  );
-
-  const themeBridge = React.useMemo<HostThemeBridge>(
-    () => ({
-      activeThemeId: themeCtx.theme.name,
-      mode: themeCtx.mode,
-      tokens: {
-        mode: themeCtx.theme.mode,
-        colors: themeCtx.theme.colors,
-        fonts: themeCtx.theme.fonts,
-        ui: themeCtx.theme.ui,
-      },
-      applyTheme: (themeId: string) => {
-        themeCtx.applyCampaignThemeOverride(themeId);
-      },
-      getAvailableThemes: () => registry.listPlugins().flatMap((plugin) => plugin.themes ?? []),
-    }),
-    [themeCtx, registry],
-  );
-
   const toastBridge = React.useMemo<HostToastBridge>(() => {
     const show = (message: string, options?: HostToastOptions) => {
       const type: HostToastType = options?.type ?? "info";
@@ -490,6 +499,164 @@ export function HostBridgeProvider({
       warning: (message: string, duration?: number) => show(message, { type: "warning", duration }),
     };
   }, []);
+
+  const pdfCapability = React.useMemo<InternalPdfCapability>(() => {
+    const fetchPluginDocs = async (
+      targetSystemId: string,
+      targetCampaignId?: string,
+    ): Promise<ResolvedPluginDocument[]> => {
+      const res = await apiBridge.get<
+        ResolvedPluginDocument[] | { success?: boolean; data?: ResolvedPluginDocument[] }
+      >(`/api/plugins/${encodeURIComponent(targetSystemId)}/documents`, {
+        query: targetCampaignId ? { campaignId: targetCampaignId } : undefined,
+      });
+
+      if (Array.isArray(res)) return res;
+      if (res && Array.isArray(res.data)) return res.data;
+      return [];
+    };
+
+    return {
+      async openDocument(docKey, options, scopedSystemId, scopedCampaignId) {
+        if (onOpenPdfRef.current) {
+          await onOpenPdfRef.current(docKey, options);
+          return;
+        }
+
+        const targetSystemId =
+          options?.systemId?.trim() || scopedSystemId || activeSystemIdRef.current?.trim();
+        const targetCampaignId = scopedCampaignId || activeCampaignIdRef.current?.trim();
+
+        if (!targetSystemId) {
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(
+              new CustomEvent("libmork:plugin-open-pdf", {
+                detail: { docKey, options },
+              }),
+            );
+          }
+          toastBridge.warning("Nenhum sistema ativo informado para abrir este documento PDF.");
+          return;
+        }
+
+        let docs: ResolvedPluginDocument[];
+        try {
+          docs = await fetchPluginDocs(targetSystemId, targetCampaignId);
+        } catch (error) {
+          const message =
+            error instanceof Error
+              ? error.message
+              : "Não foi possível consultar os documentos do plugin.";
+          toastBridge.error(message);
+          return;
+        }
+
+        const matchedDoc = docs.find((item) => item.docKey === docKey);
+        if (!matchedDoc) {
+          toastBridge.warning(
+            `Documento "${docKey}" não encontrado no plugin "${targetSystemId}".`,
+          );
+          return;
+        }
+
+        const pageResolution = resolveBookmarkPage(matchedDoc, {
+          page: options?.page,
+          bookmark: options?.bookmark,
+        });
+
+        if (matchedDoc.status === "unlinked" || !matchedDoc.available || !matchedDoc.url) {
+          toastBridge.warning(
+            `O documento "${matchedDoc.title}" ainda não está vinculado. Vincule seu PDF na Biblioteca para abrir.`,
+          );
+          if (mountedRef.current) {
+            setActivePdf(null);
+            setUnlinkedSlot({
+              systemId: matchedDoc.systemId || targetSystemId,
+              docKey: matchedDoc.docKey,
+              title: options?.title?.trim() || matchedDoc.title,
+              description: matchedDoc.description,
+              slotMetadata: matchedDoc.slotMetadata,
+              suggestedTags: matchedDoc.suggestedTags,
+              requestedPage: pageResolution.page ?? options?.page ?? null,
+              requestedBookmark: options?.bookmark ?? null,
+            });
+          }
+          return;
+        }
+
+        const resolvedProvider =
+          matchedDoc.sourceType === "bundled"
+            ? "plugin"
+            : matchedDoc.linkedDocument?.provider || matchedDoc.provider || "external";
+        const resolvedRawUrl = matchedDoc.linkedDocument?.externalUrl || matchedDoc.url;
+
+        if (mountedRef.current) {
+          setUnlinkedSlot(null);
+          setActivePdf({
+            title:
+              options?.title?.trim() || matchedDoc.linkedDocument?.title || matchedDoc.title,
+            documentId: matchedDoc.linkedDocument?.id ?? null,
+            provider: resolvedProvider,
+            url: resolvedRawUrl,
+            externalUrl: resolvedRawUrl,
+            systemId: matchedDoc.systemId || targetSystemId,
+            pluginDocKey: matchedDoc.docKey,
+            initialPage: pageResolution.page,
+          });
+        }
+      },
+
+      async isDocumentAvailable(docKey, scopedSystemId, scopedCampaignId) {
+        if (isPdfAvailableRef.current) {
+          return Boolean(await isPdfAvailableRef.current(docKey));
+        }
+        if (onOpenPdfRef.current) {
+          return true;
+        }
+
+        const targetSystemId = scopedSystemId || activeSystemIdRef.current?.trim();
+        const targetCampaignId = scopedCampaignId || activeCampaignIdRef.current?.trim();
+        if (!targetSystemId) {
+          return false;
+        }
+
+        try {
+          const docs = await fetchPluginDocs(targetSystemId, targetCampaignId);
+          const matchedDoc = docs.find((item) => item.docKey === docKey);
+          return Boolean(matchedDoc && matchedDoc.available && matchedDoc.status !== "unlinked");
+        } catch {
+          return false;
+        }
+      },
+    };
+  }, [apiBridge, toastBridge]);
+
+  const pdfBridge = React.useMemo<HostPdfBridge>(() => {
+    const bridge: HostPdfBridgeWithCapability = {
+      openDocument: (docKey, options) => pdfCapability.openDocument(docKey, options),
+      isDocumentAvailable: (docKey) => pdfCapability.isDocumentAvailable(docKey),
+      [INTERNAL_PDF_CAPABILITY]: pdfCapability,
+    };
+    return bridge;
+  }, [pdfCapability]);
+
+  const themeBridge = React.useMemo<HostThemeBridge>(
+    () => ({
+      activeThemeId: themeCtx.theme.name,
+      mode: themeCtx.mode,
+      tokens: {
+        mode: themeCtx.theme.mode,
+        colors: themeCtx.theme.colors,
+        fonts: themeCtx.theme.fonts,
+        ui: themeCtx.theme.ui,
+      },
+      applyTheme: (themeId: string) => {
+        themeCtx.applyCampaignThemeOverride(themeId);
+      },
+      getAvailableThemes: () => registry.listPlugins().flatMap((plugin) => plugin.themes ?? []),
+    }),
+    [themeCtx, registry],
+  );
 
   const sharedDeps = React.useMemo(
     () => ({
@@ -538,6 +705,12 @@ export function HostBridgeProvider({
   return (
     <HostBridgeContext.Provider value={hostBridge}>
       {children}
+      <PluginPdfModalHost
+        activePdf={activePdf}
+        unlinkedSlot={unlinkedSlot}
+        onClosePdf={() => setActivePdf(null)}
+        onCloseUnlinkedSlot={() => setUnlinkedSlot(null)}
+      />
       {toasts.length > 0 ? (
         <div
           aria-live="polite"

@@ -8,8 +8,11 @@ export const LIBRARY_PROVIDERS = [
   "kavita",
   "notion",
   "gitbook",
+  "plugin",
 ] as const;
 export type LibraryProvider = (typeof LIBRARY_PROVIDERS)[number];
+
+export const PLUGIN_DOC_KEY_REGEX = /^[a-z0-9][a-z0-9_-]{0,99}$/;
 
 export const LIBRARY_CATEGORIES = [
   "livro-base",
@@ -76,6 +79,8 @@ export const createLibraryDocumentSchema = z.object({
   tags: z.array(z.string()).optional().nullable(),
   isPublic: z.boolean().optional().default(true),
   campaignId: z.string().uuid("campaignId deve ser um UUID válido").optional().nullable(),
+  systemId: z.string().max(64).optional().nullable(),
+  pluginDocKey: z.string().max(100).optional().nullable(),
 });
 
 export type CreateLibraryDocumentInput = z.infer<typeof createLibraryDocumentSchema>;
@@ -86,3 +91,26 @@ export type CreateLibraryDocumentInput = z.infer<typeof createLibraryDocumentSch
 export const updateLibraryDocumentSchema = createLibraryDocumentSchema.partial();
 
 export type UpdateLibraryDocumentInput = z.infer<typeof updateLibraryDocumentSchema>;
+
+/**
+ * Schema de vinculação de um slot de PDF de plugin (`user-slot`) a um LibraryDocument.
+ * `libraryDocumentId: null` desvincula o slot.
+ */
+export const bindPluginDocumentSlotSchema = z.object({
+  docKey: z
+    .string()
+    .trim()
+    .min(1, "docKey é obrigatório")
+    .max(100, "docKey deve ter no máximo 100 caracteres")
+    .regex(
+      PLUGIN_DOC_KEY_REGEX,
+      "docKey deve iniciar com [a-z0-9] e conter apenas [a-z0-9_-]",
+    ),
+  libraryDocumentId: z
+    .string()
+    .uuid("libraryDocumentId deve ser um UUID válido")
+    .nullable(),
+  campaignId: z.string().uuid("campaignId deve ser um UUID válido").optional().nullable(),
+});
+
+export type BindPluginDocumentSlotInput = z.infer<typeof bindPluginDocumentSlotSchema>;

@@ -4,6 +4,7 @@ import { libraryDocuments } from "@/lib/db/schema";
 import { requireAuth } from "@/lib/auth/session";
 import { createLibraryDocumentSchema } from "@/lib/validators/library-document";
 import { OFFICIAL_LIBRARY_DOCUMENTS } from "@/lib/library/seeds";
+import { listActiveBundledPluginLibraryDocuments } from "@/lib/library/plugin-documents";
 import { getKavitaCatalog } from "@/lib/kavita/service";
 import { and, desc, eq, ilike, or } from "drizzle-orm";
 import { logger } from "@/lib/logger";
@@ -15,7 +16,8 @@ import { logger } from "@/lib/logger";
  * - category: filtro por categoria
  * - provider: filtro por provedor
  * - campaignId: filtro por campanha
- * Retorna documentos do banco de dados combinados com sementes oficiais.
+ * - systemId: filtro por sistema/plugin (ex: libmork, fallout_2d20)
+ * Retorna documentos do banco de dados combinados com sementes oficiais e PDFs bundled de plugins ativos.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -24,6 +26,11 @@ export async function GET(request: NextRequest) {
     const category = searchParams.get("category")?.trim();
     const provider = searchParams.get("provider")?.trim();
     const campaignId = searchParams.get("campaignId")?.trim();
+    const systemId = searchParams.get("systemId")?.trim();
+
+    const effectiveCategory = category && category !== "all" ? category : undefined;
+    const effectiveProvider = provider && provider !== "all" ? provider : undefined;
+    const effectiveSystemId = systemId && systemId !== "all" ? systemId : undefined;
 
     // Filtros para consulta no banco
     const conditions = [];
@@ -34,16 +41,20 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    if (category) {
-      conditions.push(eq(libraryDocuments.category, category));
+    if (effectiveCategory) {
+      conditions.push(eq(libraryDocuments.category, effectiveCategory));
     }
 
-    if (provider) {
-      conditions.push(eq(libraryDocuments.provider, provider));
+    if (effectiveProvider) {
+      conditions.push(eq(libraryDocuments.provider, effectiveProvider));
     }
 
     if (campaignId) {
       conditions.push(eq(libraryDocuments.campaignId, campaignId));
+    }
+
+    if (effectiveSystemId && libraryDocuments.systemId) {
+      conditions.push(eq(libraryDocuments.systemId, effectiveSystemId));
     }
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -59,10 +70,13 @@ export async function GET(request: NextRequest) {
       if (campaignId && doc.campaignId !== campaignId) {
         return false;
       }
-      if (category && doc.category !== category) {
+      if (effectiveCategory && doc.category !== effectiveCategory) {
         return false;
       }
-      if (provider && doc.provider !== provider) {
+      if (effectiveProvider && doc.provider !== effectiveProvider) {
+        return false;
+      }
+      if (effectiveSystemId && (doc.systemId ?? "libmork") !== effectiveSystemId) {
         return false;
       }
       if (q) {
@@ -79,8 +93,25 @@ export async function GET(request: NextRequest) {
     // Combina oficiais + documentos cadastrados
     let combinedDocuments = [...filteredSeeds, ...dbDocuments];
 
-    // Se o provedor for kavita ou all (e não filtrado por outra categoria incompatível)
-    if (!provider || provider === "all" || provider === "kavita") {
+    // Inclui PDFs bundled de plugins ativos quando não restrito a outro provedor ou campanha específica
+    if (!campaignId && (!effectiveProvider || effectiveProvider === "plugin")) {
+      try {
+        const pluginDocs = await listActiveBundledPluginLibraryDocuments({
+          systemId: effectiveSystemId,
+          category: effectiveCategory,
+          provider: effectiveProvider,
+          q,
+        });
+        if (pluginDocs.length > 0) {
+          combinedDocuments = [...combinedDocuments, ...pluginDocs];
+        }
+      } catch (pluginErr) {
+        logger.warn({ err: pluginErr }, "Falha ao carregar documentos bundled de plugins");
+      }
+    }
+
+    // Se o provedor for kavita ou all (sem filtro específico de sistema)
+    if ((!effectiveProvider || effectiveProvider === "kavita") && !effectiveSystemId) {
       try {
         const kavitaRes = await getKavitaCatalog(q || undefined);
         if (kavitaRes.configured && kavitaRes.items.length > 0) {
@@ -111,10 +142,9 @@ export async function GET(request: NextRequest) {
           });
 
           // Filtra por categoria caso especificado
-          const filteredKavita =
-            category && category !== "all"
-              ? kavitaDocs.filter((d) => d.category === category)
-              : kavitaDocs;
+          const filteredKavita = effectiveCategory
+            ? kavitaDocs.filter((d) => d.category === effectiveCategory)
+            : kavitaDocs;
 
           combinedDocuments = [...combinedDocuments, ...filteredKavita];
         }
@@ -178,6 +208,8 @@ export async function POST(request: NextRequest) {
       tags,
       isPublic,
       campaignId,
+      systemId,
+      pluginDocKey,
     } = validation.data;
 
     const [newDoc] = await db
@@ -193,6 +225,8 @@ export async function POST(request: NextRequest) {
         isOfficial: false,
         isPublic: isPublic ?? true,
         campaignId: campaignId ?? null,
+        systemId: systemId?.trim() || null,
+        pluginDocKey: pluginDocKey?.trim() || null,
       })
       .returning();
 

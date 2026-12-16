@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { defaultPluginRegistry } from "@/lib/plugins/registry";
 import type { LibraryDocument } from "@/types";
 import { Button, Spinner } from "@/components/ui";
 import { PdfViewerModal } from "./PdfViewerModal";
@@ -29,6 +30,7 @@ export function LibraryDocuments({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedProvider, setSelectedProvider] = useState<string>("all");
+  const [selectedSystem, setSelectedSystem] = useState<string>("all");
 
   // Usuário autenticado
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -99,6 +101,7 @@ export function LibraryDocuments({
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
       if (selectedCategory !== "all") params.set("category", selectedCategory);
       if (selectedProvider !== "all") params.set("provider", selectedProvider);
+      if (selectedSystem !== "all") params.set("systemId", selectedSystem);
 
       const url = `/api/library/documents${params.toString() ? `?${params.toString()}` : ""}`;
       const res = await fetch(url, { credentials: "include" });
@@ -118,7 +121,28 @@ export function LibraryDocuments({
     } finally {
       setIsLoading(false);
     }
-  }, [campaignId, searchQuery, selectedCategory, selectedProvider]);
+  }, [campaignId, searchQuery, selectedCategory, selectedProvider, selectedSystem]);
+
+  const systemOptions = useMemo(() => {
+    const map = new Map<string, string>([
+      ["libmork", "Libmork"],
+      ["pf2e", "Pathfinder 2e"],
+      ["fallout_2d20", "Fallout 2d20"],
+      ["missing_zero", "MISSING — Edição ZERO"],
+    ]);
+
+    for (const plugin of defaultPluginRegistry.listPlugins()) {
+      map.set(plugin.manifest.id, plugin.manifest.name);
+    }
+
+    for (const doc of documents) {
+      if (doc.systemId && !map.has(doc.systemId)) {
+        map.set(doc.systemId, doc.systemId);
+      }
+    }
+
+    return Array.from(map.entries()).map(([id, label]) => ({ id, label }));
+  }, [documents]);
 
   useEffect(() => {
     loadDocuments();
@@ -243,6 +267,21 @@ export function LibraryDocuments({
                 <option value="outro">Outro</option>
               </select>
 
+              {/* Filtro de Sistema */}
+              <select
+                aria-label="Filtrar por sistema"
+                value={selectedSystem}
+                onChange={(e) => setSelectedSystem(e.target.value)}
+                className="rounded-xl border border-gray-800 bg-gray-900 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+              >
+                <option value="all">Todos os Sistemas</option>
+                {systemOptions.map((sys) => (
+                  <option key={sys.id} value={sys.id}>
+                    {sys.label}
+                  </option>
+                ))}
+              </select>
+
               {/* Filtro de Provedor */}
               <select
                 value={selectedProvider}
@@ -250,6 +289,7 @@ export function LibraryDocuments({
                 className="rounded-xl border border-gray-800 bg-gray-900 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
               >
                 <option value="all">Todos Provedores</option>
+                <option value="plugin">Plugin do Sistema</option>
                 <option value="s3">Bucket S3 / Upload</option>
                 <option value="kavita">Kavita (OPDS)</option>
                 <option value="external">Externo</option>
@@ -292,7 +332,10 @@ export function LibraryDocuments({
               <span className="text-4xl mb-2">📜</span>
               <h4 className="text-sm font-semibold text-gray-300">Nenhum documento encontrado</h4>
               <p className="text-xs text-gray-500 mt-1 max-w-sm">
-                {searchQuery || selectedCategory !== "all" || selectedProvider !== "all"
+                {searchQuery ||
+                selectedCategory !== "all" ||
+                selectedProvider !== "all" ||
+                selectedSystem !== "all"
                   ? "Tente ajustar os filtros ou os termos de busca."
                   : "Nenhum livro ou documento disponível no momento."}
               </p>
@@ -309,6 +352,7 @@ export function LibraryDocuments({
                 // Provedor formatado com badge
                 const providerColors: Record<string, string> = {
                   s3: "bg-indigo-950/80 text-indigo-300 border-indigo-800",
+                  plugin: "bg-fuchsia-950/80 text-fuchsia-300 border-fuchsia-800",
                   kavita: "bg-amber-950/80 text-amber-300 border-amber-800",
                   smb: "bg-emerald-950/80 text-emerald-300 border-emerald-800",
                   gdrive: "bg-blue-950/80 text-blue-300 border-blue-800",
@@ -344,17 +388,28 @@ export function LibraryDocuments({
                     <div className="absolute inset-0 z-20 flex flex-col justify-between p-3.5 bg-gradient-to-t from-black/95 via-gray-950/90 to-black/80 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-active:opacity-100 transition-all duration-200">
                       {/* Topo do Overlay: Badges */}
                       <div className="flex items-center justify-between gap-1">
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md border uppercase tracking-wide ${badgeClass}`}
-                        >
-                          {doc.provider === "s3" ? "S3" : doc.provider}
-                        </span>
+                        <div className="flex items-center gap-1 min-w-0">
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-md border uppercase tracking-wide ${badgeClass}`}
+                          >
+                            {doc.provider === "s3"
+                              ? "S3"
+                              : doc.provider === "plugin"
+                                ? "PLUGIN"
+                                : doc.provider}
+                          </span>
+                          {doc.systemId ? (
+                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-purple-950/70 text-purple-200 border border-purple-800/60 truncate">
+                              {doc.systemId}
+                            </span>
+                          ) : null}
+                        </div>
                         {doc.isOfficial ? (
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-950/80 text-amber-300 border border-amber-800">
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-950/80 text-amber-300 border border-amber-800 shrink-0">
                             OFICIAL
                           </span>
                         ) : (
-                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-gray-800/80 text-gray-300 border border-gray-700">
+                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-gray-800/80 text-gray-300 border border-gray-700 shrink-0">
                             {doc.category}
                           </span>
                         )}
@@ -400,16 +455,22 @@ export function LibraryDocuments({
                               href={
                                 doc.provider === "s3"
                                   ? `/api/library/documents/${encodeURIComponent(doc.id)}/file`
-                                  : doc.provider === "smb"
-                                    ? `/api/library/documents/stream?file=${encodeURIComponent(doc.externalUrl)}`
-                                    : doc.provider === "kavita" &&
-                                        doc.externalUrl.startsWith("/api/library/kavita/proxy")
+                                  : doc.provider === "plugin"
+                                    ? doc.externalUrl.startsWith("/api/plugins/")
                                       ? doc.externalUrl
-                                      : doc.provider === "kavita" &&
-                                          !doc.externalUrl &&
-                                          doc.webReaderUrl
-                                        ? doc.webReaderUrl
+                                      : doc.systemId && doc.pluginDocKey
+                                        ? `/api/plugins/${encodeURIComponent(doc.systemId)}/documents/${encodeURIComponent(doc.pluginDocKey)}/file`
                                         : doc.externalUrl
+                                    : doc.provider === "smb"
+                                      ? `/api/library/documents/stream?file=${encodeURIComponent(doc.externalUrl)}`
+                                      : doc.provider === "kavita" &&
+                                          doc.externalUrl.startsWith("/api/library/kavita/proxy")
+                                        ? doc.externalUrl
+                                        : doc.provider === "kavita" &&
+                                            !doc.externalUrl &&
+                                            doc.webReaderUrl
+                                          ? doc.webReaderUrl
+                                          : doc.externalUrl
                               }
                               target="_blank"
                               rel="noopener noreferrer"
@@ -426,7 +487,10 @@ export function LibraryDocuments({
                         </div>
 
                         {/* Edição / Exclusão (Apenas para docs locais NÃO oficiais e usuários autenticados) */}
-                        {!doc.isOfficial && doc.provider !== "kavita" && isAuthenticated && (
+                        {!doc.isOfficial &&
+                          doc.provider !== "kavita" &&
+                          doc.provider !== "plugin" &&
+                          isAuthenticated && (
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
@@ -477,6 +541,8 @@ export function LibraryDocuments({
           pdfProxyUrl={viewingDoc.pdfProxyUrl}
           acquisitionUrl={viewingDoc.acquisitionUrl}
           webReaderUrl={viewingDoc.webReaderUrl}
+          systemId={viewingDoc.systemId}
+          pluginDocKey={viewingDoc.pluginDocKey}
         />
       )}
 

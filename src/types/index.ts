@@ -389,6 +389,8 @@ export interface LibraryDocument {
   isOfficial: boolean;
   isPublic: boolean;
   campaignId: string | null;
+  systemId?: string | null;
+  pluginDocKey?: string | null;
   createdAt: Date;
   updatedAt: Date;
   pdfProxyUrl?: string | null;

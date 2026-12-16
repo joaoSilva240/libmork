@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { createLibraryDocumentSchema, updateLibraryDocumentSchema } from "../library-document";
+import {
+  bindPluginDocumentSlotSchema,
+  createLibraryDocumentSchema,
+  updateLibraryDocumentSchema,
+} from "../library-document";
 
 describe("LibraryDocument Validators", () => {
   describe("createLibraryDocumentSchema", () => {
@@ -14,6 +18,8 @@ describe("LibraryDocument Validators", () => {
         tags: ["dnd", "5e", "regras"],
         isPublic: true,
         campaignId: "550e8400-e29b-41d4-a716-446655440000",
+        systemId: "dnd5e",
+        pluginDocKey: "core-rulebook",
       };
 
       const result = createLibraryDocumentSchema.safeParse(input);
@@ -21,7 +27,21 @@ describe("LibraryDocument Validators", () => {
       if (result.success) {
         expect(result.data.title).toBe("D&D 5e - Livro do Jogador");
         expect(result.data.provider).toBe("external");
+        expect(result.data.systemId).toBe("dnd5e");
+        expect(result.data.pluginDocKey).toBe("core-rulebook");
       }
+    });
+
+    it("aceita provider 'plugin' com systemId e pluginDocKey opcionais", () => {
+      const result = createLibraryDocumentSchema.safeParse({
+        title: "Guia Rápido Fallout 2d20",
+        externalUrl: "/api/plugins/fallout_2d20/documents/quickstart/file",
+        provider: "plugin",
+        category: "livro-base",
+        systemId: "fallout_2d20",
+        pluginDocKey: "quickstart",
+      });
+      expect(result.success).toBe(true);
     });
 
     it("valida caminhos relativos e smb:// em externalUrl", () => {
@@ -98,6 +118,7 @@ describe("LibraryDocument Validators", () => {
     it("permite atualização parcial", () => {
       const result = updateLibraryDocumentSchema.safeParse({
         title: "Novo Título Atualizado",
+        systemId: "pf2e",
       });
       expect(result.success).toBe(true);
     });
@@ -107,6 +128,61 @@ describe("LibraryDocument Validators", () => {
         provider: "unknown",
       });
       expect(result.success).toBe(false);
+    });
+  });
+
+  describe("bindPluginDocumentSlotSchema", () => {
+    it("valida vínculo global e por campanha, além de desvínculo com null", () => {
+      const globalBind = bindPluginDocumentSlotSchema.safeParse({
+        docKey: "core-rulebook",
+        libraryDocumentId: "550e8400-e29b-41d4-a716-446655440000",
+      });
+      expect(globalBind.success).toBe(true);
+
+      const campaignBind = bindPluginDocumentSlotSchema.safeParse({
+        docKey: "core_rulebook_2",
+        libraryDocumentId: "550e8400-e29b-41d4-a716-446655440000",
+        campaignId: "660e8400-e29b-41d4-a716-446655440000",
+      });
+      expect(campaignBind.success).toBe(true);
+
+      const unbind = bindPluginDocumentSlotSchema.safeParse({
+        docKey: "core-rulebook",
+        libraryDocumentId: null,
+        campaignId: null,
+      });
+      expect(unbind.success).toBe(true);
+    });
+
+    it("rejeita docKey inválido, UUID malformado ou campaignId inválido", () => {
+      expect(
+        bindPluginDocumentSlotSchema.safeParse({
+          docKey: "../escape",
+          libraryDocumentId: "550e8400-e29b-41d4-a716-446655440000",
+        }).success,
+      ).toBe(false);
+
+      expect(
+        bindPluginDocumentSlotSchema.safeParse({
+          docKey: "UPPERCASE",
+          libraryDocumentId: "550e8400-e29b-41d4-a716-446655440000",
+        }).success,
+      ).toBe(false);
+
+      expect(
+        bindPluginDocumentSlotSchema.safeParse({
+          docKey: "core-rulebook",
+          libraryDocumentId: "not-a-uuid",
+        }).success,
+      ).toBe(false);
+
+      expect(
+        bindPluginDocumentSlotSchema.safeParse({
+          docKey: "core-rulebook",
+          libraryDocumentId: null,
+          campaignId: "not-a-uuid",
+        }).success,
+      ).toBe(false);
     });
   });
 });

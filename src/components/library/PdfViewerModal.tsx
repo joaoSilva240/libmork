@@ -15,15 +15,53 @@ interface PdfViewerModalProps {
   pdfProxyUrl?: string | null;
   acquisitionUrl?: string | null;
   webReaderUrl?: string | null;
+  initialPage?: number | null;
+  systemId?: string | null;
+  pluginDocKey?: string | null;
+}
+
+/**
+ * Anexa ou substitui `#page=N` de forma segura na URL de visualização de PDF,
+ * preservando query parameters e evitando duplicação do fragmento de página.
+ */
+export function appendPdfPageHash(url: string, initialPage?: number | null): string {
+  if (typeof initialPage !== "number" || !Number.isFinite(initialPage)) {
+    return url;
+  }
+
+  const pageNum = Math.floor(initialPage);
+  if (pageNum < 1) {
+    return url;
+  }
+
+  const hashIndex = url.indexOf("#");
+  if (hashIndex === -1) {
+    return `${url}#page=${pageNum}`;
+  }
+
+  const base = url.slice(0, hashIndex);
+  const rawHash = url.slice(hashIndex + 1);
+  if (!rawHash) {
+    return `${base}#page=${pageNum}`;
+  }
+
+  if (/(?:^|&)page=\d+/i.test(rawHash)) {
+    const updatedHash = rawHash.replace(/(^|&)page=\d+/i, `$1page=${pageNum}`);
+    return `${base}#${updatedHash}`;
+  }
+
+  return `${base}#${rawHash}&page=${pageNum}`;
 }
 
 /**
  * Converte a URL do documento para o link apropriado de visualização em iframe:
+ * - Se provider === "plugin": /api/plugins/{systemId}/documents/{docKey}/file (ou URL direta de plugin)
  * - Se provider === "s3": /api/library/documents/{id}/file (streaming autenticado com Range 206)
  * - Se provider === "smb": /api/library/documents/stream?file={encodeURIComponent(externalUrl)}
  * - Se provider === "gdrive" ou url do Google Drive: converte para /preview se necessário
  * - Se provider === "kavita": SEMPRE aponta para /api/library/kavita/proxy?url=...&type=pdf APENAS quando há pdfProxyUrl/acquisitionUrl real
  * - Se for URL já pronta ou externa: usa a URL indicada
+ * Quando `initialPage >= 1` for informada, anexa `#page=N` de forma segura.
  */
 export function resolvePdfEmbedUrl(doc: {
   id?: string | null;
@@ -34,8 +72,35 @@ export function resolvePdfEmbedUrl(doc: {
   pdfProxyUrl?: string | null;
   acquisitionUrl?: string | null;
   webReaderUrl?: string | null;
+  systemId?: string | null;
+  pluginDocKey?: string | null;
+  initialPage?: number | null;
 }): { embedUrl: string | null; isDirectEmbedPossible: boolean } {
   const provider = (doc.provider || "").toLowerCase();
+  const withPage = (resolvedUrl: string) => ({
+    embedUrl: appendPdfPageHash(resolvedUrl, doc.initialPage),
+    isDirectEmbedPossible: true,
+  });
+
+  // Provedor Plugin: streaming autenticado de PDF bundled
+  if (provider === "plugin") {
+    const rawDirect = [doc.externalUrl, doc.url].find(
+      (c) => typeof c === "string" && c.trim().startsWith("/api/plugins/"),
+    );
+    if (rawDirect) {
+      return withPage(rawDirect.trim());
+    }
+
+    const sysId = (doc.systemId || "").trim();
+    const docKey = (doc.pluginDocKey || "").trim();
+    if (sysId && docKey) {
+      return withPage(
+        `/api/plugins/${encodeURIComponent(sysId)}/documents/${encodeURIComponent(docKey)}/file`,
+      );
+    }
+
+    return { embedUrl: null, isDirectEmbedPossible: false };
+  }
 
   // Provedor S3 / Storage interno: rota autenticada de streaming por ID
   if (provider === "s3") {
@@ -43,15 +108,12 @@ export function resolvePdfEmbedUrl(doc: {
       (c) => typeof c === "string" && c.trim().startsWith("/api/library/documents/"),
     );
     if (rawDirect) {
-      return { embedUrl: rawDirect.trim(), isDirectEmbedPossible: true };
+      return withPage(rawDirect.trim());
     }
 
     const docId = (doc.id || doc.documentId || "").trim();
     if (docId) {
-      return {
-        embedUrl: `/api/library/documents/${encodeURIComponent(docId)}/file`,
-        isDirectEmbedPossible: true,
-      };
+      return withPage(`/api/library/documents/${encodeURIComponent(docId)}/file`);
     }
 
     return { embedUrl: null, isDirectEmbedPossible: false };
@@ -89,7 +151,7 @@ export function resolvePdfEmbedUrl(doc: {
     rawCandidate.startsWith("smb:\\")
   ) {
     const streamUrl = `/api/library/documents/stream?file=${encodeURIComponent(rawCandidate)}`;
-    return { embedUrl: streamUrl, isDirectEmbedPossible: true };
+    return withPage(streamUrl);
   }
 
   // Kavita OPDS: se for endpoint de proxy (/api/library/kavita/proxy) ou link direto de aquisição do Kavita
@@ -104,7 +166,7 @@ export function resolvePdfEmbedUrl(doc: {
       if (rawCandidate.includes("url=")) {
         const hasType = rawCandidate.includes("type=");
         const embedUrl = hasType ? rawCandidate : `${rawCandidate}&type=pdf`;
-        return { embedUrl, isDirectEmbedPossible: true };
+        return withPage(embedUrl);
       }
     }
 
@@ -119,7 +181,7 @@ export function resolvePdfEmbedUrl(doc: {
     const cleanTarget = targetUrl.trim();
     if (cleanTarget) {
       const embedUrl = `/api/library/kavita/proxy?url=${encodeURIComponent(cleanTarget)}&type=pdf`;
-      return { embedUrl, isDirectEmbedPossible: true };
+      return withPage(embedUrl);
     }
 
     return { embedUrl: null, isDirectEmbedPossible: false };
@@ -140,14 +202,11 @@ export function resolvePdfEmbedUrl(doc: {
     } else if (!embedUrl.endsWith("/preview")) {
       embedUrl = embedUrl.replace(/\/?$/, "/preview");
     }
-    return { embedUrl, isDirectEmbedPossible: true };
+    return withPage(embedUrl);
   }
 
   // Se for Notion ou GitBook ou outro serviço externo que pode bloquear X-Frame-Options
-  return {
-    embedUrl: rawCandidate,
-    isDirectEmbedPossible: true,
-  };
+  return withPage(rawCandidate);
 }
 
 export function PdfViewerModal({
@@ -161,6 +220,9 @@ export function PdfViewerModal({
   pdfProxyUrl,
   acquisitionUrl,
   webReaderUrl,
+  initialPage,
+  systemId,
+  pluginDocKey,
 }: PdfViewerModalProps) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -182,7 +244,15 @@ export function PdfViewerModal({
     pdfProxyUrl,
     acquisitionUrl,
     webReaderUrl,
+    systemId,
+    pluginDocKey,
+    initialPage,
   });
+
+  const normalizedInitialPage =
+    typeof initialPage === "number" && Number.isFinite(initialPage) && Math.floor(initialPage) >= 1
+      ? Math.floor(initialPage)
+      : null;
 
   const rawTargetCandidates = [pdfProxyUrl, acquisitionUrl, externalUrl, url];
   let rawTarget: string | null = null;
@@ -202,7 +272,7 @@ export function PdfViewerModal({
   }
 
   let originalLink: string | null = null;
-  if (provider === "s3" && embedUrl) {
+  if ((provider === "s3" || provider === "plugin") && embedUrl) {
     originalLink = embedUrl;
   } else if (rawTarget) {
     if (provider === "smb") {
@@ -214,7 +284,11 @@ export function PdfViewerModal({
     }
   }
 
-  const downloadLink = provider === "s3" && embedUrl ? `${embedUrl}?download=1` : null;
+  const baseEmbedUrl = embedUrl ? embedUrl.split("#")[0] : null;
+  const downloadLink =
+    (provider === "s3" || provider === "plugin") && baseEmbedUrl
+      ? `${baseEmbedUrl}?download=1`
+      : null;
   const kavitaWebLink = webReaderUrl || (url && url.includes("incognitoMode=") ? url : null);
 
   return (
@@ -242,6 +316,9 @@ export function PdfViewerModal({
               </h2>
               <p className="text-xs text-accent-hover truncate">
                 Provedor: <span className="uppercase font-semibold">{provider}</span>
+                {normalizedInitialPage ? (
+                  <span className="ml-2 text-secondary-muted">• Página {normalizedInitialPage}</span>
+                ) : null}
               </p>
             </div>
           </div>
