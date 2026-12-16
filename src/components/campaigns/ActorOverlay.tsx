@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import {
   Backpack,
   BookOpen,
@@ -37,6 +38,9 @@ import {
 import { recordPf2eAttack, pf2eAttackExpression } from "@/lib/engine/pf2e-rules";
 import { resolveNpcPinAttack, doubleDamageDice, type NpcPinAttack } from "@/lib/engine/npc-attack";
 import { d20s, showDice3D, type Dice3DDie } from "@/lib/dice3d";
+import { PluginSlotRenderer } from "@/components/plugins/PluginSlotRenderer";
+import { defaultPluginRegistry } from "@/lib/plugins/registry";
+import { RULES_ENGINES } from "@/lib/utils/constants";
 
 export type RosterCondition = {
   junctionId: string;
@@ -155,6 +159,15 @@ export function ActorOverlay({
   const isFallout = rulesEngine === "fallout_2d20" || actor.system === "fallout_2d20";
   // Sistema de regras da campanha: sem `rulesEngine` disponível, cai no Libmork.
   const gameSystem = getGameSystemForRulesEngine(rulesEngine);
+  const actorPlugin = useSyncExternalStore(
+    (notify) =>
+      defaultPluginRegistry.subscribeRegistry((event) => {
+        if (event.pluginId === actor.system) notify();
+      }),
+    () => (actor.system ? defaultPluginRegistry.getPlugin(actor.system) : undefined),
+    () => (actor.system ? defaultPluginRegistry.getPlugin(actor.system) : undefined),
+  );
+  const actorPluginId = actorPlugin?.manifest.id ?? null;
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -1394,11 +1407,40 @@ export function ActorOverlay({
     );
   }
 
+  if (actorPluginId && defaultPluginRegistry.getPluginSlot(actorPluginId, "character.actorOverlay")) {
+    return (
+      <PluginSlotRenderer
+        systemId={actorPluginId}
+        campaignId={campaignId}
+        slot="character.actorOverlay"
+        componentProps={{
+          actorId: actor.id,
+          actorKind: actor.kind,
+          campaignId,
+          canEdit: true,
+          onClose,
+          onUpdate: onChanged,
+        }}
+      />
+    );
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3"
       onClick={onClose}
     >
+      {actor.system &&
+        !RULES_ENGINES.some((engine) => engine === actor.system) &&
+        !actorPlugin && (
+          <div className="absolute left-4 right-4 top-4 z-10 rounded-lg border border-amber-700 bg-amber-950/95 p-3 text-sm text-amber-100">
+            O plugin <strong>{actor.system}</strong> desta ficha não está carregado. Os controles
+            genéricos continuam disponíveis.
+            <Link href="/master/systems" className="ml-2 underline">
+              Abrir Loja de Sistemas
+            </Link>
+          </div>
+        )}
       <div
         className="flex max-h-[88vh] w-full max-w-5xl flex-col rounded-xl border border-secondary-border bg-secondary-card p-4 text-secondary-pure shadow-2xl"
         onClick={(e) => e.stopPropagation()}
