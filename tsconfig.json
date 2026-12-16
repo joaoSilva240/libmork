@@ -19,7 +19,8 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@libmork/sdk": ["./packages/sdk/src/index.ts"]
     }
   },
   "include": [
@@ -30,5 +31,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "dist-electron", "release", "electron"]
+  "exclude": ["node_modules", "dist-electron", "release", "electron", "packages/sdk/dist"]
 }
