@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, CassetteTape, Radiation, Shield, Swords } from "lucide-react";
 import { PlayerHeader, PLAYER_HEADER_OFFSET_CLASS } from "@/components/player/PlayerHeader";
@@ -9,8 +9,11 @@ import { MissingHabitantCreateForm } from "@/components/systems/missing/MissingH
 import { FalloutCharacterWizard } from "@/components/systems/fallout";
 import { Pf2eCharacterWizard } from "@/components/systems/pf2e";
 import { Spinner } from "@/components/ui";
+import { defaultPluginRegistry } from "@/lib/plugins/registry";
+import { PluginSlotRenderer } from "@/components/plugins/PluginSlotRenderer";
+import type { CharacterSummary } from "@libmork/sdk";
 
-type SelectableSystem = "libmork" | "missing_zero" | "fallout_2d20" | "pf2e";
+type SelectableSystem = string;
 
 function NewCharacterContent() {
   const router = useRouter();
@@ -25,13 +28,85 @@ function NewCharacterContent() {
         ? "fallout_2d20"
         : systemParam === "pf2e" || systemParam === "pathfinder"
           ? "pf2e"
-          : "libmork"
+          : systemParam === "d20_mod" || systemParam === "dual_d20_sum"
+            ? "libmork"
+          : systemParam
     : null;
 
   const [selectedSystem, setSelectedSystem] = useState<SelectableSystem | null>(initialSystem);
+  const [pluginError, setPluginError] = useState<string | null>(null);
+  const [pluginDefinitions, setPluginDefinitions] = useState(() => defaultPluginRegistry.listPlugins());
+  useEffect(
+    () =>
+      defaultPluginRegistry.subscribeRegistry(() =>
+        setPluginDefinitions(defaultPluginRegistry.listPlugins()),
+      ),
+    [],
+  );
+  const selectedPlugin = selectedSystem
+    ? pluginDefinitions.find(
+        (plugin) => plugin.manifest.id === selectedSystem && plugin.character.creator,
+      )
+    : undefined;
 
-  const content =
-    selectedSystem === "libmork" ? (
+  const submitPluginCharacter = async (
+    systemId: string,
+    payload: { data: Record<string, unknown>; summary: CharacterSummary },
+  ) => {
+    setPluginError(null);
+    try {
+      const response = await fetch(`/api/plugins/${encodeURIComponent(systemId)}/characters`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ campaignId, data: payload.data, summary: payload.summary }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.success) {
+        setPluginError(result?.error ?? "Não foi possível salvar a ficha.");
+        return;
+      }
+      router.push("/player");
+    } catch {
+      setPluginError("Erro de conexão ao salvar a ficha. Tente novamente.");
+    }
+  };
+
+  const content = selectedPlugin ? (
+    <div className="mx-auto w-full max-w-5xl px-4 py-6">
+      {pluginError && (
+        <p role="alert" className="mb-4 rounded border border-red-500/40 bg-red-950/30 p-3 text-sm">
+          {pluginError}
+        </p>
+      )}
+      <PluginSlotRenderer
+        systemId={selectedPlugin.manifest.id}
+        slot="character.creator"
+        componentProps={{
+          systemId: selectedPlugin.manifest.id,
+          campaignId,
+          onSubmit: (payload: { data: Record<string, unknown>; summary: CharacterSummary }) =>
+            submitPluginCharacter(selectedPlugin.manifest.id, payload),
+          onCancel: !systemParam ? () => setSelectedSystem(null) : undefined,
+        }}
+      />
+    </div>
+  ) : selectedSystem && !["libmork", "missing_zero", "fallout_2d20", "pf2e"].includes(selectedSystem) ? (
+    <div className="mx-auto max-w-xl px-4 py-12 text-center">
+      <h2 className="text-xl font-bold">Sistema indisponível</h2>
+      <p className="mt-2 text-sm text-secondary-muted">
+        O plugin necessário para criar esta ficha não está carregado. Seus dados podem ser exportados
+        pelo sistema que criou a ficha; tente novamente quando o plugin estiver disponível.
+      </p>
+      <button
+        type="button"
+        onClick={() => setSelectedSystem(null)}
+        className="mt-5 rounded border border-secondary-border px-4 py-2 text-sm"
+      >
+        Voltar aos sistemas
+      </button>
+    </div>
+  ) : selectedSystem === "libmork" ? (
       <CharacterWizard />
     ) : selectedSystem === "missing_zero" ? (
       <MissingHabitantCreateForm
@@ -64,6 +139,33 @@ function NewCharacterContent() {
             Escolha as regras e o estilo de jogo para iniciar a criação da sua ficha.
           </p>
         </div>
+
+        {pluginDefinitions.some((plugin) => plugin.character.creator) && (
+          <section className="mb-6" aria-label="Sistemas instalados">
+            <h3 className="mb-3 text-sm font-semibold text-secondary-pure">
+              Sistemas instalados
+            </h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {pluginDefinitions
+                .filter((plugin) => plugin.character.creator)
+                .map((plugin) => (
+                  <button
+                    key={plugin.manifest.id}
+                    type="button"
+                    onClick={() => setSelectedSystem(plugin.manifest.id)}
+                    className="rounded-xl border border-secondary-border bg-secondary-card p-4 text-left hover:border-accent"
+                  >
+                    <span className="font-semibold text-secondary-pure">
+                      {plugin.manifest.name}
+                    </span>
+                    <span className="mt-1 block text-xs text-secondary-muted">
+                      {plugin.manifest.description}
+                    </span>
+                  </button>
+                ))}
+            </div>
+          </section>
+        )}
 
         <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2 xl:grid-cols-4">
           {/* Card A: Libmork Clássico (d20) */}

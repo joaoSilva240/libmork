@@ -12,9 +12,9 @@ import {
   getCharacterNoun,
   getCreationSystem,
   getRulesEngineLabel,
-  type CreationSystem,
 } from "@/lib/systems/rules-engine";
 import { Button } from "@/components/ui";
+import { defaultPluginRegistry } from "@/lib/plugins/registry";
 
 type SessionUser = {
   id: string;
@@ -70,9 +70,30 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<{ data: T;
 
 /** Carrega apenas as fichas do mesmo sistema da campanha, prontas para vínculo. */
 async function loadSelectableCharacters(
-  system: CreationSystem,
+  system: string,
   campaignId: string,
 ): Promise<SelectableCharacter[]> {
+  const plugin = defaultPluginRegistry.getPlugin(system);
+  if (plugin?.character.creator) {
+    const { data } = await fetchJson<
+      Array<{
+        id: string;
+        campaignId?: string | null;
+        summary: { name: string; subtitle?: string; level?: number };
+      }>
+    >(`/api/plugins/${encodeURIComponent(system)}/characters`);
+    return data
+      .filter((character) => character.campaignId !== campaignId)
+      .map((character) => ({
+        id: character.id,
+        name: character.summary.name,
+        subtitle:
+          character.summary.subtitle ??
+          (character.summary.level
+            ? `Nível ${character.summary.level}`
+            : plugin.manifest.name),
+      }));
+  }
   if (system === "missing_zero") {
     const { data } = await fetchJson<MissingHabitant[]>("/api/systems/missing/habitants");
     return data
@@ -112,8 +133,11 @@ function capitalize(value: string): string {
 
 export function InviteClient({ invite, token }: InviteClientProps) {
   const router = useRouter();
-  const creationSystem = getCreationSystem(invite.rulesEngine);
-  const noun = getCharacterNoun(invite.rulesEngine);
+  const plugin = defaultPluginRegistry.getPlugin(invite.rulesEngine);
+  const creationSystem = plugin ? invite.rulesEngine : getCreationSystem(invite.rulesEngine);
+  const noun = plugin
+    ? { singular: "personagem", plural: "personagens" }
+    : getCharacterNoun(invite.rulesEngine);
   const createHref = getCharacterCreationHref(invite.rulesEngine, invite.campaignId);
 
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -205,7 +229,7 @@ export function InviteClient({ invite, token }: InviteClientProps) {
           </p>
           <h1 className="text-2xl font-bold text-secondary-pure">{invite.campaignName}</h1>
           <p className="mt-1 text-sm text-secondary-muted">
-            Motor: {getRulesEngineLabel(invite.rulesEngine)}
+            Motor: {plugin?.manifest.name ?? getRulesEngineLabel(invite.rulesEngine)}
             {invite.pvpEnabled ? " · PvP ativado" : ""}
           </p>
           {error && (
