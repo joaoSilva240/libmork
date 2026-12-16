@@ -379,7 +379,11 @@ export class PluginLoader {
     }
 
     this.loaded.delete(pluginId);
-    const removedFromRegistry = this.registry.unregisterPlugin(pluginId);
+    // A loader owns only registrations it created. In particular, unloading a
+    // local or installed plugin must never remove a built-in with the same ID.
+    const removedFromRegistry = record
+      ? this.registry.unregisterPlugin(pluginId)
+      : false;
 
     return Boolean(record) || removedFromRegistry;
   }

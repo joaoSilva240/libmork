@@ -20,6 +20,7 @@ import CsrfInit from "@/components/CsrfInit";
 import Dice3DLayer from "@/components/dice/Dice3DLayer";
 import MotionProvider from "@/components/motion/MotionProvider";
 import DesktopNotifier from "@/components/desktop/DesktopNotifier";
+import PluginRuntimeBootstrap from "@/components/plugins/PluginRuntimeBootstrap";
 import "./globals.css";
 
 const cinzel = Cinzel({
@@ -135,6 +136,7 @@ export default function RootLayout({
       <body className="antialiased" suppressHydrationWarning>
         <QueryProvider>
           <ThemeProvider>
+            <PluginRuntimeBootstrap />
             <SocketProvider>
               {children}
               <DesktopNotifier />

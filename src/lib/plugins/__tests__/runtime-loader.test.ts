@@ -172,6 +172,16 @@ describe("PluginLoader", () => {
     expect(loader.isLoaded("cyber-rpg")).toBe(false);
   });
 
+  it("não remove uma entrada built-in quando não existe registro runtime próprio", async () => {
+    const registry = new PluginRegistry();
+    const builtin = createTestPlugin({ id: "core-system" });
+    registry.registerPlugin(builtin, { source: "builtin" });
+    const loader = new PluginLoader({ registry, importer: async () => ({}) });
+
+    expect(await loader.unloadPlugin("core-system")).toBe(false);
+    expect(registry.getPluginEntry("core-system")?.source).toBe("builtin");
+  });
+
   it("deduplica carregamentos concorrentes por id@version", async () => {
     const registry = new PluginRegistry();
     const plugin = createTestPlugin({ id: "dup-rpg", version: "2.1.0" });
