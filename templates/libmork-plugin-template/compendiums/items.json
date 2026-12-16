@@ -1,0 +1,40 @@
+[
+  {
+    "slug": "steel-blade",
+    "name": "Lâmina de Aço",
+    "tags": ["arma", "corpo-a-corpo"],
+    "data": {
+      "category": "Arma",
+      "rarity": "Comum",
+      "weight": 2,
+      "cost": 15,
+      "damage": "1d8 + Força",
+      "description": "Espada curta equilibrada usada por sentinelas e batedores."
+    }
+  },
+  {
+    "slug": "storm-lantern",
+    "name": "Lanterna Blindada",
+    "tags": ["equipamento", "iluminação"],
+    "data": {
+      "category": "Equipamento",
+      "rarity": "Comum",
+      "weight": 1,
+      "cost": 8,
+      "description": "Lanterna à prova de vento e chuva com reserva de óleo para 6 horas."
+    }
+  },
+  {
+    "slug": "vital-tonic",
+    "name": "Tônico Restaurador",
+    "tags": ["consumível", "cura"],
+    "data": {
+      "category": "Consumível",
+      "rarity": "Incomum",
+      "weight": 0.5,
+      "cost": 25,
+      "healing": "1d6 + 2",
+      "description": "Elixir alquímico concentrado que restaura vitalidade rapidamente."
+    }
+  }
+]

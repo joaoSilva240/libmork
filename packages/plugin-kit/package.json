@@ -1,0 +1,33 @@
+{
+  "name": "@libmork/plugin-kit",
+  "version": "1.0.0",
+  "description": "CLI e ferramentas de build, dev, validação e empacotamento (.lmpkg) para plugins de sistemas do Libmork.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "libmork-plugin": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@libmork/sdk": "^1.0.0",
+    "esbuild": "^0.25.0",
+    "zod": "^4.0.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

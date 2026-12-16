@@ -1,0 +1,27 @@
+{
+  "name": "libmork-plugin-template",
+  "version": "1.0.0",
+  "description": "Template oficial de plugin de sistema de RPG para o Libmork.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "libmork-plugin dev",
+    "build": "libmork-plugin build",
+    "validate": "libmork-plugin validate",
+    "pack": "libmork-plugin pack",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@libmork/plugin-kit": "^1.0.0",
+    "@libmork/sdk": "^1.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "lucide-react": "^1.37.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.8",
+    "zod": "^4.0.0"
+  }
+}

@@ -12,6 +12,10 @@ const dev = process.env.NODE_ENV !== "production";
 const hostname = process.env.HOSTNAME || "localhost";
 const initialPort = parseInt(process.env.PORT || "3000", 10);
 
+const PLUGIN_SYSTEM_ID_REGEX = /^[a-z0-9][a-z0-9_-]{1,63}$/;
+const PLUGIN_EVENT_NAME_REGEX = /^[a-z0-9][a-z0-9._:-]{0,63}$/i;
+const MAX_PLUGIN_PAYLOAD_BYTES = 64 * 1024;
+
 function findAvailablePort(startPort) {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
@@ -542,6 +546,53 @@ findAvailablePort(initialPort)
         socket.on("fallout:radiation-update", (payload) => {
           if (!payload || !payload.campaignId) return;
           io.to(`campaign:${payload.campaignId}`).emit("fallout:radiation-updated", payload);
+        });
+
+        // Canal namespaced genérico de plugins (Issue #121)
+        socket.on("plugin:emit", (envelope) => {
+          if (!envelope || typeof envelope !== "object" || Array.isArray(envelope)) return;
+          const { campaignId, systemId, event, payload } = envelope;
+
+          if (
+            typeof campaignId !== "string" ||
+            campaignId.trim().length === 0 ||
+            campaignId.length > 128
+          ) {
+            return;
+          }
+
+          const room = `campaign:${campaignId}`;
+          if (!socket.rooms.has(room)) return;
+
+          if (typeof systemId !== "string" || !PLUGIN_SYSTEM_ID_REGEX.test(systemId)) {
+            return;
+          }
+
+          if (typeof event !== "string" || !PLUGIN_EVENT_NAME_REGEX.test(event)) {
+            return;
+          }
+
+          try {
+            const normalizedPayload = payload === undefined ? null : payload;
+            const serialized = JSON.stringify(normalizedPayload);
+            if (
+              typeof serialized !== "string" ||
+              Buffer.byteLength(serialized, "utf8") > MAX_PLUGIN_PAYLOAD_BYTES
+            ) {
+              return;
+            }
+
+            io.to(room).emit("plugin:event", {
+              campaignId,
+              systemId,
+              event,
+              payload: normalizedPayload,
+              senderSocketId: socket.id,
+              timestamp: new Date().toISOString(),
+            });
+          } catch {
+            // Ignora payloads não serializáveis em JSON
+          }
         });
 
         // Sair explicitamente de uma campanha

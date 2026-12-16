@@ -9,6 +9,7 @@ import { LmEmblem } from "@/components/brand/LmEmblem";
 import { getSafeRedirect } from "@/lib/auth/redirect";
 import { getStaticAssetUrl } from "@/lib/storage/static-assets";
 import { useSocket } from "@/context/SocketContext";
+import { ShieldCheck } from "lucide-react";
 
 const BUTTON_IMAGES = [
   getStaticAssetUrl("/Buttons/Button 1.png"),
@@ -278,7 +279,8 @@ function LoginForm() {
               </Button>
             </Form>
           ) : (
-            <div className="flex flex-col items-center justify-center space-y-4 rounded-xl border border-gray-800 bg-gray-950/60 p-6 text-center">
+            <div className="relative flex min-h-[330px] flex-col items-center justify-center space-y-4 overflow-hidden rounded-2xl border border-purple-400/20 bg-gradient-to-b from-purple-950/35 via-gray-950/90 to-gray-950/70 p-5 text-center shadow-[0_18px_50px_rgba(0,0,0,0.22)] sm:p-6">
+              <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-purple-300/70 to-transparent" />
               {isQrLoading ? (
                 <div className="py-12">
                   <Spinner size="lg" />
@@ -312,18 +314,16 @@ function LoginForm() {
                 </div>
               ) : (
                 <>
-                  <div className="rounded-2xl border-4 border-purple-500/30 bg-white p-3 shadow-[0_0_25px_rgba(168,85,247,0.2)]">
-                    {qrAuthUrl && <QRCodeSVG value={qrAuthUrl} size={180} />}
+                  <div className="w-[min(264px,calc(100vw-96px))] rounded-[1.4rem] border border-white/80 bg-white p-3 shadow-[0_12px_36px_rgba(168,85,247,0.24)] ring-4 ring-purple-400/10">
+                    {qrAuthUrl && <QRCodeSVG value={qrAuthUrl} size={240} marginSize={1} className="h-auto w-full" />}
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-white">
                       Escaneie com a câmera do celular
                     </p>
-                    <p className="text-xs text-gray-400 mt-1">
-                      Você precisa estar logado no aplicativo/navegador do celular para autorizar.
-                    </p>
                   </div>
-                  <div className="inline-flex items-center gap-2 rounded-full border border-purple-900/60 bg-purple-950/40 px-3 py-1 text-xs text-purple-300">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-purple-300/15 bg-purple-400/10 px-3 py-1.5 text-xs text-purple-100">
+                    <ShieldCheck className="h-3.5 w-3.5 text-purple-300" aria-hidden="true" />
                     <span>⏱️ Expira em:</span>
                     <span className="font-mono font-bold">{qrCountdown}s</span>
                   </div>

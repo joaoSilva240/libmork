@@ -25,6 +25,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      "@libmork/sdk": path.resolve(__dirname, "./packages/sdk/src/index.ts"),
     },
   },
 });

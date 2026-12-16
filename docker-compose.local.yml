@@ -13,6 +13,9 @@ services:
     image: libmork:local
     container_name: libmork-app-local
     restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
     ports:
       - "3210:3000"
     # extra_hosts permite fallback para host.docker.internal se NINEROUTER_URL=100.83.170.1 falhar
@@ -27,6 +30,8 @@ services:
         required: false
     environment:
       # DATABASE_URL e AUTH_SECRET são carregados de .env.local via env_file.
+      - MONGODB_URI=${MONGODB_URI:-mongodb://mongodb:27017/libmork}
+      - MONGODB_DB_NAME=${MONGODB_DB_NAME:-libmork}
       - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3210}
       - NODE_ENV=production
       # NINEROUTER_* sobrescritos por env_file/.env.local se definidos; fallback padrão
@@ -58,6 +63,24 @@ services:
       retries: 3
       start_period: 30s
 
+  mongodb:
+    image: mongo:7
+    container_name: libmork-mongodb-local
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
+    volumes:
+      - libmork-mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
 volumes:
   libmork-uploads:
+    driver: local
+  libmork-mongo-data:
     driver: local

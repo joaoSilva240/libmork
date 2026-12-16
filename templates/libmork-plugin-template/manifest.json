@@ -1,0 +1,160 @@
+{
+  "id": "example-system",
+  "name": "Sistema Exemplo (Template)",
+  "version": "1.0.0",
+  "sdkVersion": "^1.0.0",
+  "description": "Template oficial para criação de plugins de sistema de RPG do Libmork com ficha, escudo, tema, compêndio e regras isomórficas.",
+  "author": {
+    "name": "Libmork Team",
+    "url": "https://github.com/joaoSilva240/libmork"
+  },
+  "license": "MIT",
+  "categories": ["template", "rpg-system"],
+  "tags": ["example", "starter", "plugin"],
+  "schemaVersion": 1,
+  "characterJsonSchema": {
+    "type": "object",
+    "required": ["name", "archetype", "level", "attributes", "hp", "energy"],
+    "properties": {
+      "name": { "type": "string", "minLength": 1 },
+      "archetype": { "type": "string", "minLength": 1 },
+      "level": { "type": "integer", "minimum": 1 },
+      "attributes": {
+        "type": "object",
+        "properties": {
+          "might": { "type": "integer", "minimum": 1, "maximum": 20 },
+          "agility": { "type": "integer", "minimum": 1, "maximum": 20 },
+          "mind": { "type": "integer", "minimum": 1, "maximum": 20 }
+        }
+      },
+      "hp": {
+        "type": "object",
+        "properties": {
+          "current": { "type": "integer" },
+          "max": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "energy": {
+        "type": "object",
+        "properties": {
+          "current": { "type": "integer", "minimum": 0 },
+          "max": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "notes": { "type": "string" }
+    }
+  },
+  "entries": {
+    "client": "./client.mjs",
+    "rules": "./rules.mjs",
+    "styles": "./styles.css"
+  },
+  "permissions": [
+    "characters:read",
+    "characters:write",
+    "campaign:state:read",
+    "campaign:state:write",
+    "compendium:read",
+    "realtime:emit",
+    "realtime:subscribe",
+    "dice3d:roll",
+    "pdf:open",
+    "theme:apply"
+  ],
+  "capabilities": {
+    "characterSheet": true,
+    "characterCreator": true,
+    "shieldPanels": true,
+    "d20Combat": false,
+    "securityLevel": "level1_declarative"
+  },
+  "themes": [
+    {
+      "id": "amber-dusk",
+      "label": "Âmbar Crepúsculo",
+      "description": "Tema escuro de exemplo com contraste WCAG AAA e acentos âmbar.",
+      "badge": "Template",
+      "target": "both",
+      "isDefault": true,
+      "tokens": {
+        "mode": "dark",
+        "colors": {
+          "dominant": {
+            "pure": "#09090b",
+            "deep": "#111116",
+            "dark": "#18181f",
+            "container": "#21212b",
+            "border": "#2e2e3d"
+          },
+          "secondary": {
+            "pure": "#ffffff",
+            "offwhite": "#f4f4f7",
+            "muted": "#c9c9d6",
+            "border": "#3c3c4f",
+            "card": "#171720"
+          },
+          "accent": {
+            "primary": "#d97706",
+            "vibrant": "#f59e0b",
+            "hover": "#fbbf24",
+            "dark": "#92400e",
+            "glow": "rgba(245, 158, 11, 0.28)"
+          }
+        },
+        "fonts": {
+          "heading": "Georgia, serif",
+          "body": "system-ui, -apple-system, sans-serif"
+        },
+        "ui": {
+          "borderRadius": "md",
+          "textScale": "md",
+          "iconScale": "md"
+        },
+        "wcag": {
+          "level": "AAA",
+          "isAaaCompliant": true
+        }
+      }
+    }
+  ],
+  "compendiums": [
+    {
+      "collectionType": "items",
+      "label": "Itens e Equipamentos",
+      "singularLabel": "Item",
+      "description": "Catálogo inicial de equipamentos do sistema exemplo.",
+      "icon": "backpack",
+      "seedFile": "compendiums/items.json",
+      "searchableFields": ["name", "tags"],
+      "facetFields": ["data.category", "data.rarity"],
+      "tradable": true
+    }
+  ],
+  "documents": [
+    {
+      "docKey": "core-rulebook",
+      "title": "Livro Básico (Slot do Mestre)",
+      "description": "Vincule seu próprio PDF comercial/pessoal para habilitar atalhos de página na ficha e no escudo.",
+      "language": "pt-BR",
+      "source": {
+        "type": "user-slot",
+        "expectedEdition": "1ª Edição",
+        "required": false
+      },
+      "bookmarks": [
+        {
+          "key": "character-creation",
+          "label": "Criação de Personagem",
+          "page": 4,
+          "section": "Capítulo 1"
+        },
+        {
+          "key": "combat",
+          "label": "Regras de Combate",
+          "page": 12,
+          "section": "Capítulo 2"
+        }
+      ]
+    }
+  ]
+}
