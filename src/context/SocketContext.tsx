@@ -152,6 +152,21 @@ export interface CampaignInviteRevokedPayload {
   userId: string;
 }
 
+export interface PluginRealtimeEventPayload<TPayload = unknown> {
+  campaignId: string;
+  systemId: string;
+  event: string;
+  payload: TPayload;
+  senderSocketId?: string;
+  timestamp?: string;
+}
+
+interface PluginSubscriberEntry {
+  systemId: string;
+  event: string;
+  handler: (eventData: PluginRealtimeEventPayload<unknown>) => void;
+}
+
 interface SocketContextValue {
   socket: Socket | null;
   isConnected: boolean;
@@ -286,6 +301,19 @@ interface SocketContextValue {
   subscribeFalloutRadiationUpdate: (
     callback: (payload: FalloutRadiationBroadcast) => void,
   ) => () => void;
+
+  // Canal namespaced de Plugins (Issue #121)
+  emitPluginEvent: <TPayload = unknown>(
+    campaignId: string,
+    systemId: string,
+    event: string,
+    payload: TPayload,
+  ) => void;
+  subscribePluginEvent: <TPayload = unknown>(
+    systemId: string,
+    event: string,
+    handler: (eventData: PluginRealtimeEventPayload<TPayload>) => void,
+  ) => () => void;
 }
 
 const SocketContext = createContext<SocketContextValue | undefined>(undefined);
@@ -346,6 +374,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
   const assetActivatedSubscribersRef = useRef<Set<(asset: CampaignAsset) => void>>(new Set());
   const assetDeactivatedSubscribersRef = useRef<Set<() => void>>(new Set());
   const assetStateSubscribersRef = useRef<Set<(asset: CampaignAsset | null) => void>>(new Set());
+  const pluginEventSubscribersRef = useRef<Set<PluginSubscriberEntry>>(new Set());
 
   useEffect(() => {
     // Inicializa a conexão Socket.IO na mesma origem
@@ -505,6 +534,23 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
         assetStateSubscribersRef.current.forEach((handler) => handler(asset));
       },
     );
+
+    socketInstance.on("plugin:event", (eventData: PluginRealtimeEventPayload) => {
+      if (
+        !eventData ||
+        typeof eventData.systemId !== "string" ||
+        typeof eventData.event !== "string"
+      ) {
+        return;
+      }
+      pluginEventSubscribersRef.current.forEach((entry) => {
+        const matchesSystem = entry.systemId === "*" || entry.systemId === eventData.systemId;
+        const matchesEvent = entry.event === "*" || entry.event === eventData.event;
+        if (matchesSystem && matchesEvent) {
+          entry.handler(eventData);
+        }
+      });
+    });
 
     return () => {
       socketInstance.disconnect();
@@ -1422,6 +1468,48 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     [socket],
   );
 
+  // ============================= Plugins (Issue #121) =============================
+
+  const emitPluginEvent = useCallback(
+    <TPayload = unknown>(
+      campaignId: string,
+      systemId: string,
+      event: string,
+      payload: TPayload,
+    ) => {
+      if (!campaignId || !systemId || !event) return;
+      const currentSocket = socketRef.current || socket;
+      if (currentSocket) {
+        currentSocket.emit("plugin:emit", {
+          campaignId,
+          systemId,
+          event,
+          payload,
+        });
+      }
+    },
+    [socket],
+  );
+
+  const subscribePluginEvent = useCallback(
+    <TPayload = unknown>(
+      systemId: string,
+      event: string,
+      handler: (eventData: PluginRealtimeEventPayload<TPayload>) => void,
+    ) => {
+      const entry: PluginSubscriberEntry = {
+        systemId,
+        event,
+        handler: handler as (eventData: PluginRealtimeEventPayload<unknown>) => void,
+      };
+      pluginEventSubscribersRef.current.add(entry);
+      return () => {
+        pluginEventSubscribersRef.current.delete(entry);
+      };
+    },
+    [],
+  );
+
   const contextValue = useMemo<SocketContextValue>(
     () => ({
       socket,
@@ -1507,6 +1595,8 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       subscribeFalloutDiceRoll,
       emitFalloutRadiationUpdate,
       subscribeFalloutRadiationUpdate,
+      emitPluginEvent,
+      subscribePluginEvent,
     }),
     [
       socket,
@@ -1592,6 +1682,8 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       subscribeFalloutDiceRoll,
       emitFalloutRadiationUpdate,
       subscribeFalloutRadiationUpdate,
+      emitPluginEvent,
+      subscribePluginEvent,
     ],
   );
 
@@ -1604,4 +1696,8 @@ export function useSocket() {
     throw new Error("useSocket deve ser usado dentro de um SocketProvider");
   }
   return context;
+}
+
+export function useOptionalSocket(): SocketContextValue | null {
+  return useContext(SocketContext) ?? null;
 }
