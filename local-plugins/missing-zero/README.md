@@ -6,7 +6,7 @@ O pacote contém manifesto e slots, ficha/criação/cartão, painéis A Voz, Tei
 
 ## Desenvolvimento
 
-Instale `@libmork/sdk`, `@libmork/plugin-kit`, React, Zod e dependências de desenvolvimento; depois execute `npm run typecheck`, `npm test`, `npm run validate` e `npm run build`. O host já carrega plugins habilitados e oferece recarga local. O SDK e o plugin-kit ainda não estão publicados no npm, então a instalação standalone aguarda a publicação desses pacotes.
+Instale `@libmork/sdk`, `@libmork/plugin-kit`, React, Zod e as dependências de desenvolvimento; depois execute `npm run typecheck`, `npm test`, `npm run validate` e `npm run build`. Os pacotes públicos estão disponíveis no npm (`@libmork/sdk@1.0.0` e `@libmork/plugin-kit@1.0.1`). O host carrega plugins habilitados e oferece recarga local para builds de desenvolvimento.
 
 ## Migração de dados
 
