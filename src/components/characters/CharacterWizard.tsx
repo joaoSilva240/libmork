@@ -2,9 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AncestryPreviewDialog, attributeSummary } from "@/components/characters/AncestryPreviewDialog";
+import {
+  AncestryPreviewDialog,
+  attributeSummary,
+} from "@/components/characters/AncestryPreviewDialog";
 import { getAncestryBannerArt } from "@/lib/content/ancestry-banner-art";
-import { Backpack, Check, Minus, Plus, Sparkles, X, Zap } from "lucide-react";
+import { Backpack, Check, Link2, Minus, Plus, Sparkles, Upload, X, Zap } from "lucide-react";
 import {
   ATTRIBUTES,
   ATTRIBUTE_BASE_VALUE,
@@ -28,6 +31,7 @@ import {
   useRacesQuery,
 } from "@/hooks/queries/useMetadataQueries";
 import { LmAttributeIcon } from "@/components/assets";
+import { isValidMediaUrl } from "@/lib/validators/media-url";
 
 // =============================================================================
 // Types
@@ -388,6 +392,13 @@ export function CharacterWizard() {
           }
           if (wizardData.name.length > 100) {
             addToast("Nome deve ter no máximo 100 caracteres.", "warning");
+            return false;
+          }
+          if (wizardData.imageUrl && !isValidMediaUrl(wizardData.imageUrl)) {
+            addToast(
+              "Link de imagem inválido. Use http(s):// ou um caminho /api/uploads/...",
+              "warning",
+            );
             return false;
           }
           return true;
@@ -761,6 +772,8 @@ function WizardStepBasicInfo({
   onImageFileChange: (file: File | null) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [avatarMode, setAvatarMode] = useState<"url" | "upload">(data.imageUrl ? "url" : "upload");
+  const [urlTouched, setUrlTouched] = useState(false);
   return (
     <div className="mx-auto max-w-3xl space-y-5 rounded-xl border border-secondary-border bg-secondary-card p-4 sm:p-6 shadow-md">
       <div>
@@ -800,7 +813,9 @@ function WizardStepBasicInfo({
             <span className="text-[11px] font-medium text-secondary-muted">
               <span
                 className={
-                  data.description.length >= 480 ? "text-amber-500 font-bold" : "text-secondary-muted"
+                  data.description.length >= 480
+                    ? "text-amber-500 font-bold"
+                    : "text-secondary-muted"
                 }
               >
                 {data.description.length}
@@ -812,10 +827,40 @@ function WizardStepBasicInfo({
       </div>
 
       <div className="space-y-1.5">
-        <label className="block text-sm font-medium text-secondary-pure">
-          Imagem / Avatar{" "}
-          <span className="text-xs font-normal text-secondary-muted">(opcional)</span>
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label className="block text-sm font-medium text-secondary-pure">
+            Imagem / Avatar{" "}
+            <span className="text-xs font-normal text-secondary-muted">(opcional)</span>
+          </label>
+          <div className="inline-flex rounded-lg border border-secondary-border bg-dominant-deep p-0.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setAvatarMode("url")}
+              aria-pressed={avatarMode === "url"}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium transition-colors ${
+                avatarMode === "url"
+                  ? "bg-accent text-white"
+                  : "text-secondary-muted hover:text-secondary-pure"
+              }`}
+            >
+              <Link2 className="h-3 w-3" aria-hidden="true" />
+              <span>Link</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAvatarMode("upload")}
+              aria-pressed={avatarMode === "upload"}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium transition-colors ${
+                avatarMode === "upload"
+                  ? "bg-accent text-white"
+                  : "text-secondary-muted hover:text-secondary-pure"
+              }`}
+            >
+              <Upload className="h-3 w-3" aria-hidden="true" />
+              <span>Arquivo</span>
+            </button>
+          </div>
+        </div>
         <div className="flex flex-wrap items-center gap-4">
           {/* Preview */}
           {pendingImagePreview || data.imageUrl ? (
@@ -847,27 +892,56 @@ function WizardStepBasicInfo({
             </div>
           )}
 
-          <div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => {
-                const file = e.target.files?.[0] ?? null;
-                onImageFileChange(file);
-                if (fileInputRef.current) fileInputRef.current.value = "";
-              }}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="min-h-[40px] rounded-lg border border-secondary-border bg-dominant-container px-3.5 py-2 text-xs font-semibold text-secondary-pure hover:border-accent hover:text-accent transition-all cursor-pointer touch-manipulation"
-            >
-              {pendingImagePreview || data.imageUrl ? "Trocar imagem" : "Enviar imagem"}
-            </button>
-            <p className="mt-1 text-[10px] text-secondary-muted">JPG, PNG ou WEBP · máx. 5MB</p>
-          </div>
+          {avatarMode === "upload" ? (
+            <div key="avatar-upload">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => {
+                  const file = e.target.files?.[0] ?? null;
+                  onImageFileChange(file);
+                  if (fileInputRef.current) fileInputRef.current.value = "";
+                }}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="min-h-[40px] rounded-lg border border-secondary-border bg-dominant-container px-3.5 py-2 text-xs font-semibold text-secondary-pure hover:border-accent hover:text-accent transition-all cursor-pointer touch-manipulation"
+              >
+                {pendingImagePreview || data.imageUrl ? "Trocar imagem" : "Enviar imagem"}
+              </button>
+              <p className="mt-1 text-[10px] text-secondary-muted">JPG, PNG ou WEBP · máx. 5MB</p>
+            </div>
+          ) : (
+            <div key="avatar-url" className="min-w-0 flex-1">
+              <input
+                type="url"
+                aria-label="Link da imagem do avatar"
+                placeholder="https://exemplo.com/retrato.jpg"
+                value={data.imageUrl ?? ""}
+                onBlur={() => setUrlTouched(true)}
+                onChange={(e) => {
+                  const url = e.target.value;
+                  if (url) onImageFileChange(null);
+                  updateData({ imageUrl: url || null });
+                }}
+                className="min-h-[40px] w-full rounded-lg border border-secondary-border bg-secondary-input px-3 py-2 font-mono text-xs text-secondary-pure placeholder:text-secondary-muted focus:border-accent focus:outline-none"
+              />
+              <p
+                className={`mt-1 text-[10px] ${
+                  urlTouched && data.imageUrl && !isValidMediaUrl(data.imageUrl)
+                    ? "text-red-400"
+                    : "text-secondary-muted"
+                }`}
+              >
+                {urlTouched && data.imageUrl && !isValidMediaUrl(data.imageUrl)
+                  ? "Use http(s):// ou um caminho /api/uploads/..."
+                  : "Aceita http(s):// ou /api/uploads/..."}
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </div>
